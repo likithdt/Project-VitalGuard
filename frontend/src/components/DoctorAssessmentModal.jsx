@@ -1,4 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import {
+  ClipboardList,
+  Play,
+  Search,
+  Building2,
+  Zap,
+  AlertTriangle,
+  Siren,
+  Ambulance,
+  X,
+  Check
+} from 'lucide-react';
 import API, { useApiResource } from '../services/api';
 import { useRealtimeRefresh } from '../services/websocket';
 import ConfirmModal from './ConfirmModal';
@@ -179,56 +191,66 @@ const DoctorAssessmentModal = ({
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <StatusBadge status={effEmergency?.severity || 'CRITICAL'} size="sm" />
-            <button onClick={onClose} className="btn btn-ghost" style={{ padding: '4px 8px' }}>✕</button>
+            <button type="button" onClick={onClose} className="btn btn-ghost" style={{ padding: '4px 8px' }} aria-label="Close modal">
+              <X size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
           </div>
         </div>
 
         {/* Patient & Sensor Readings Overview Banner */}
         <div style={{
-          background: 'var(--color-gray-50)',
-          borderBottom: '1px solid var(--color-gray-200)',
+          background: 'var(--surface-subtle)',
+          borderBottom: '1px solid var(--line)',
           padding: '12px 20px',
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
           gap: '12px',
-          fontSize: '11px'
+          fontSize: '12px'
         }}>
           <div>
-            <span style={{ color: 'var(--color-gray-500)', fontWeight: 600 }}>Patient:</span>
-            <div style={{ fontWeight: 800, color: 'var(--color-gray-900)', fontSize: '12px' }}>{patientDisplayName}</div>
-            <div style={{ color: 'var(--color-gray-500)' }}>UID: {effEmergency?.patientUid || 'N/A'}</div>
+            <span style={{ color: 'var(--mute)', fontWeight: 600 }}>Patient:</span>
+            <div style={{ fontWeight: 700, color: 'var(--ink)', fontSize: '13px' }}>{patientDisplayName}</div>
+            <div style={{ color: 'var(--mute)' }}>UID: {effEmergency?.patientUid || 'N/A'}</div>
           </div>
           <div>
-            <span style={{ color: 'var(--color-gray-500)', fontWeight: 600 }}>Detected Vitals:</span>
-            <div style={{ fontWeight: 700, color: 'var(--color-critical)' }}>{effEmergency?.detectedVitals || 'Monitoring Telemetry Active'}</div>
+            <span style={{ color: 'var(--mute)', fontWeight: 600 }}>Detected Vitals:</span>
+            <div style={{ fontWeight: 700, color: 'var(--red-ink)' }}>{effEmergency?.detectedVitals || 'Monitoring Telemetry Active'}</div>
           </div>
           <div>
-            <span style={{ color: 'var(--color-gray-500)', fontWeight: 600 }}>Reported Symptoms:</span>
-            <div style={{ fontWeight: 700, color: 'var(--color-gray-800)' }}>{effEmergency?.symptoms || effEmergency?.symptomDescription || 'Cardiac / Acute Distress'}</div>
+            <span style={{ color: 'var(--mute)', fontWeight: 600 }}>Reported Symptoms:</span>
+            <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{effEmergency?.symptoms || effEmergency?.symptomDescription || 'Cardiac / Acute Distress'}</div>
           </div>
           <div>
-            <span style={{ color: 'var(--color-gray-500)', fontWeight: 600 }}>Assessment Status:</span>
+            <span style={{ color: 'var(--mute)', fontWeight: 600 }}>Assessment Status:</span>
             <div><StatusBadge status={localStatus || assessment.status} size="sm" /></div>
           </div>
         </div>
 
         {!isSubmitted && !isInProgress && (
-          <div className="modal-body" style={{ padding: '24px 20px', textAlign: 'center', background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', borderRadius: 'var(--radius-md)', margin: '16px 20px' }}>
-            <div style={{ fontSize: '24px', marginBottom: '8px' }}>📋</div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-warning-text)' }}>
+          <div className="modal-body" style={{ padding: '24px 20px', textAlign: 'center', background: 'var(--amber-bg)', border: '1px solid var(--amber)', borderRadius: '10px', margin: '16px 20px' }}>
+            <div style={{ display: 'inline-flex', color: 'var(--amber-ink)', marginBottom: '8px' }} aria-hidden="true">
+              <ClipboardList size={18} strokeWidth={1.8} />
+            </div>
+            <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--amber-ink)' }}>
               Assessment Ready to Begin
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '4px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>
               Begin clinical evaluation for {patientDisplayName}. Sensor readings and patient profile are loaded.
             </div>
             <button
+              type="button"
               onClick={handleStart}
               disabled={isStarting}
               className="btn btn-critical"
-              style={{ marginTop: '14px', fontWeight: 800, padding: '10px 28px', fontSize: '13px' }}
+              style={{ marginTop: '14px', fontWeight: 700, padding: '10px 28px', fontSize: '13px' }}
               data-testid="start-assessment-modal-btn"
             >
-              {isStarting ? 'Starting...' : '▶ Start Assessment Now'}
+              {isStarting ? 'Starting...' : (
+                <>
+                  <Play size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Start Assessment Now</span>
+                </>
+              )}
             </button>
           </div>
         )}
@@ -260,13 +282,13 @@ const DoctorAssessmentModal = ({
               {activeSection === 'initial' && (
                 <div style={{ animation: 'fadeIn 0.2s ease' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                    <span style={{ fontSize: '20px' }}>🔍</span>
-                    <h4 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
+                    <Search size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                    <h4 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink)', margin: 0 }}>
                       Initial Assessment
                     </h4>
                     {isCritical && (
-                      <span style={{ fontSize: '10px', background: 'var(--color-critical-bg)', color: 'var(--color-critical)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
-                        CRITICAL PRIORITY
+                      <span style={{ fontSize: '11px', background: 'var(--red-bg)', color: 'var(--red-ink)', padding: '2px 8px', borderRadius: '999px', fontWeight: 700 }}>
+                        Critical priority
                       </span>
                     )}
                   </div>
@@ -303,8 +325,9 @@ const DoctorAssessmentModal = ({
                     </select>
                     {errors.consciousnessLevel && <div className="error-text">{errors.consciousnessLevel}</div>}
                     {(isUnresponsive || formData.consciousnessLevel === 'UNRESPONSIVE' || formData.consciousnessLevel === 'COMA') && (
-                      <div style={{ marginTop: '8px', padding: '10px', background: 'var(--color-critical-bg)', border: '1px solid var(--color-critical-border)', borderRadius: 'var(--radius-md)', color: 'var(--color-critical)', fontSize: '12px', fontWeight: 700 }}>
-                        ⚠️ UNRESPONSIVE PATIENT - PRIORITIZE EMERGENCY ESCALATION. Do not delay action awaiting questionnaire completion.
+                      <div style={{ marginTop: '8px', padding: '10px', background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: '10px', color: 'var(--red-ink)', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
+                        <span>UNRESPONSIVE PATIENT - PRIORITIZE EMERGENCY ESCALATION. Do not delay action awaiting questionnaire completion.</span>
                       </div>
                     )}
                   </div>
@@ -326,8 +349,9 @@ const DoctorAssessmentModal = ({
                     </select>
                     {errors.breathingStatus && <div className="error-text">{errors.breathingStatus}</div>}
                     {(isBreathingAbsent || formData.breathingStatus === 'ABSENT' || formData.breathingStatus === 'AGONAL') && (
-                      <div style={{ marginTop: '8px', padding: '10px', background: 'var(--color-critical-bg)', border: '1px solid var(--color-critical-border)', borderRadius: 'var(--radius-md)', color: 'var(--color-critical)', fontSize: '12px', fontWeight: 700 }}>
-                        🚨 ABSENT/AGONAL BREATHING - IMMEDIATE RESUSCITATION REQUIRED. Activate emergency protocols NOW.
+                      <div style={{ marginTop: '8px', padding: '10px', background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: '10px', color: 'var(--red-ink)', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Siren size={18} strokeWidth={1.8} aria-hidden="true" />
+                        <span>ABSENT/AGONAL BREATHING - IMMEDIATE RESUSCITATION REQUIRED. Activate emergency protocols NOW.</span>
                       </div>
                     )}
                   </div>
@@ -378,26 +402,26 @@ const DoctorAssessmentModal = ({
               {activeSection === 'clinical' && (
                 <div style={{ animation: 'fadeIn 0.2s ease' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                    <span style={{ fontSize: '20px' }}>🏥</span>
-                    <h4 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
+                    <Building2 size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                    <h4 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink)', margin: 0 }}>
                       Clinical Observations
                     </h4>
                   </div>
 
                   <div style={{ marginBottom: '16px' }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--mute)', marginBottom: '6px' }}>
                       Review the actual sensor readings and their timestamps
                     </label>
-                    <div style={{ background: 'var(--color-gray-50)', border: '1px solid var(--color-gray-200)', borderRadius: 'var(--radius-md)', padding: '12px', fontSize: '12px', fontFamily: 'monospace', color: 'var(--color-gray-700)', maxHeight: '200px', overflowY: 'auto' }}>
-                      <div style={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-gray-900)' }}>AI-Detected Vitals:</div>
+                    <div style={{ background: 'var(--surface-subtle)', border: '1px solid var(--line)', borderRadius: '10px', padding: '12px', fontSize: '12px', fontFamily: 'monospace', color: 'var(--ink)', maxHeight: '200px', overflowY: 'auto' }}>
+                      <div style={{ fontWeight: 700, marginBottom: '8px', color: 'var(--ink)' }}>AI-Detected Vitals:</div>
                       <div>{effEmergency?.detectedVitals || 'HR: 145, SpO2: 82%, Temp: 39.8°C'}</div>
-                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--color-gray-900)' }}>Symptoms:</div>
+                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--ink)' }}>Symptoms:</div>
                       <div>{effEmergency?.symptoms || 'Chest pain, dyspnea'}</div>
-                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--color-gray-900)' }}>Description:</div>
+                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--ink)' }}>Description:</div>
                       <div>{effEmergency?.symptomDescription || 'Severe chest pressure radiating to left arm'}</div>
-                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--color-gray-900)' }}>Risk Score:</div>
+                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--ink)' }}>Risk Score:</div>
                       <div>{effEmergency?.riskScore || 90}/100 ({effEmergency?.severity || 'CRITICAL'})</div>
-                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--color-gray-900)' }}>Target Department:</div>
+                      <div style={{ marginTop: '8px', fontWeight: 700, color: 'var(--ink)' }}>Target Department:</div>
                       <div>{effEmergency?.requiredDepartment || 'Emergency'}</div>
                     </div>
                   </div>
@@ -458,15 +482,15 @@ const DoctorAssessmentModal = ({
               {activeSection === 'action' && (
                 <div style={{ animation: 'fadeIn 0.2s ease' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-                    <span style={{ fontSize: '20px' }}>⚡</span>
-                    <h4 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
+                    <Zap size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                    <h4 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink)', margin: 0 }}>
                       Next Action & Ambulance Decision
                     </h4>
                   </div>
 
                   <div style={{ marginBottom: '20px' }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', marginBottom: '10px' }}>
-                      Select the next clinical action <span style={{ color: 'var(--color-critical)' }}>*</span>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--ink)', marginBottom: '10px' }}>
+                      Select the next clinical action <span style={{ color: 'var(--red)' }}>*</span>
                     </label>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {NEXT_ACTION_OPTIONS.map(opt => (
@@ -474,9 +498,9 @@ const DoctorAssessmentModal = ({
                           key={opt.value}
                           style={{
                             display: 'flex', alignItems: 'flex-start', gap: '10px',
-                            padding: '12px', border: `1px solid ${formData.nextAction === opt.value ? 'var(--color-primary)' : 'var(--color-gray-200)'}`,
-                            borderRadius: 'var(--radius-md)', cursor: 'pointer',
-                            background: formData.nextAction === opt.value ? 'var(--color-primary-bg)' : 'var(--color-white)',
+                            padding: '12px', border: `1px solid ${formData.nextAction === opt.value ? 'var(--blue)' : 'var(--line)'}`,
+                            borderRadius: '10px', cursor: 'pointer',
+                            background: formData.nextAction === opt.value ? 'var(--blue-bg)' : 'var(--card)',
                             transition: 'all 0.15s ease'
                           }}
                         >
@@ -486,12 +510,12 @@ const DoctorAssessmentModal = ({
                             value={opt.value}
                             checked={formData.nextAction === opt.value}
                             onChange={() => handleChange('nextAction', opt.value)}
-                            style={{ marginTop: '2px', accentColor: 'var(--color-primary)' }}
+                            style={{ marginTop: '2px', accentColor: 'var(--blue)' }}
                             disabled={isSubmitted}
                           />
                           <div>
-                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-gray-900)' }}>{opt.label}</div>
-                            <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{opt.description}</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink)' }}>{opt.label}</div>
+                            <div style={{ fontSize: '12px', color: 'var(--mute)' }}>{opt.description}</div>
                           </div>
                         </label>
                       ))}
@@ -499,9 +523,9 @@ const DoctorAssessmentModal = ({
                     {errors.nextAction && <div className="error-text" style={{ marginTop: '8px' }}>{errors.nextAction}</div>}
                   </div>
 
-                  <div style={{ marginBottom: '20px', padding: '16px', background: 'var(--color-gray-50)', border: '1px solid var(--color-gray-200)', borderRadius: 'var(--radius-md)' }}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', marginBottom: '10px' }}>
-                      Is ambulance transport required? <span style={{ color: 'var(--color-critical)' }}>*</span>
+                  <div style={{ marginBottom: '20px', padding: '16px', background: 'var(--surface-subtle)', border: '1px solid var(--line)', borderRadius: '10px' }}>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--ink)', marginBottom: '10px' }}>
+                      Is ambulance transport required? <span style={{ color: 'var(--red)' }}>*</span>
                     </label>
                     <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
@@ -512,9 +536,9 @@ const DoctorAssessmentModal = ({
                           checked={formData.requiresAmbulance === true}
                           onChange={() => handleChange('requiresAmbulance', true)}
                           disabled={isSubmitted}
-                          style={{ accentColor: 'var(--color-critical)', width: '18px', height: '18px' }}
+                          style={{ accentColor: 'var(--red)', width: '18px', height: '18px' }}
                         />
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-critical)' }}>YES - Dispatch Ambulance</span>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--red-ink)' }}>YES - Dispatch Ambulance</span>
                       </label>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                         <input
@@ -524,14 +548,24 @@ const DoctorAssessmentModal = ({
                           checked={formData.requiresAmbulance === false}
                           onChange={() => handleChange('requiresAmbulance', false)}
                           disabled={isSubmitted}
-                          style={{ accentColor: 'var(--color-primary)', width: '18px', height: '18px' }}
+                          style={{ accentColor: 'var(--blue)', width: '18px', height: '18px' }}
                         />
-                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-primary)' }}>NO - Continue Without Ambulance</span>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--blue-ink)' }}>NO - Continue Without Ambulance</span>
                       </label>
                     </div>
                     {errors.requiresAmbulance && <div className="error-text" style={{ marginTop: '8px' }}>{errors.requiresAmbulance}</div>}
-                    <div style={{ marginTop: '10px', fontSize: '11px', color: 'var(--color-gray-500)' }}>
-                      {formData.requiresAmbulance === true ? '🚑 Ambulance will be dispatched immediately upon submission' : formData.requiresAmbulance === false ? '🏥 No ambulance dispatch - patient managed on-site or via alternative transport' : ''}
+                    <div style={{ marginTop: '10px', fontSize: '12px', color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      {formData.requiresAmbulance === true ? (
+                        <>
+                          <Ambulance size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
+                          <span>Ambulance will be dispatched immediately upon submission</span>
+                        </>
+                      ) : formData.requiresAmbulance === false ? (
+                        <>
+                          <Building2 size={18} strokeWidth={1.8} style={{ color: 'var(--teal)' }} aria-hidden="true" />
+                          <span>No ambulance dispatch - patient managed on-site or via alternative transport</span>
+                        </>
+                      ) : ''}
                     </div>
                   </div>
 
@@ -558,10 +592,12 @@ const DoctorAssessmentModal = ({
               )}
 
               {isSubmitted && (
-                <div style={{ textAlign: 'center', padding: '24px', background: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)', borderRadius: 'var(--radius-md)', color: 'var(--color-success)' }}>
-                  <div style={{ fontSize: '32px', marginBottom: '8px' }}>✓</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800 }}>Assessment Submitted Successfully</div>
-                  <div style={{ fontSize: '12px', marginTop: '4px', opacity: 0.8 }}>
+                <div style={{ textAlign: 'center', padding: '24px', background: 'var(--teal-bg)', border: '1px solid var(--teal)', borderRadius: '10px', color: 'var(--teal-ink)' }}>
+                  <div style={{ display: 'inline-flex', marginBottom: '8px' }} aria-hidden="true">
+                    <Check size={18} strokeWidth={1.8} />
+                  </div>
+                  <div style={{ fontSize: '16px', fontWeight: 700 }}>Assessment Submitted Successfully</div>
+                  <div style={{ fontSize: '12px', marginTop: '4px', opacity: 0.85 }}>
                     Submitted at {assessment.submittedAt ? new Date(assessment.submittedAt).toLocaleString() : 'now'} •
                     Ambulance: {assessment.ambulanceDecision === 'REQUIRED' ? 'Dispatched' : assessment.ambulanceDecision === 'NOT_REQUIRED' ? 'Not Required' : 'Pending'}
                   </div>

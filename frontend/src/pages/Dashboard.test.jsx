@@ -77,11 +77,11 @@ describe('queue response regression', () => {
     // Check Clinical Med-AI Chat Advisor renders
     expect(await screen.findByText('Clinical Med-AI Chat Advisor')).toBeTruthy();
     expect(screen.getByText('Intelligent clinical triage, symptom analysis & emergency guidance')).toBeTruthy();
-    expect(screen.getByText('💓 I feel racing heart palpitations')).toBeTruthy();
+    expect(screen.getByText('I feel racing heart palpitations')).toBeTruthy();
 
     // Click quick prompt chip
-    fireEvent.click(screen.getByText('💓 I feel racing heart palpitations'));
-    expect(await screen.findByText('💓 I feel racing heart palpitations', { selector: '.med-ai-bubble div' })).toBeTruthy();
+    fireEvent.click(screen.getByText('I feel racing heart palpitations'));
+    expect(await screen.findByText('I feel racing heart palpitations', { selector: '.med-ai-bubble div' })).toBeTruthy();
   });
 
   it('renders Family Dashboard with linked family members and telemetry', async () => {
@@ -186,6 +186,6 @@ describe('queue response regression', () => {
     // Verify UI transitions to active emergency dispatch
     expect(await screen.findByText(/ACTIVE EMERGENCY DISPATCH: SOS-207/)).toBeTruthy();
     expect(screen.getAllByText(/Apollo Hospital/).length).toBeGreaterThan(0);
-    expect(screen.getByText('🚑 Start Journey (En Route)')).toBeTruthy();
+    expect(screen.getByText('Start Journey (En Route)')).toBeTruthy();
   });
 });

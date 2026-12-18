@@ -182,7 +182,7 @@ describe('AdminDashboard Component', () => {
       </MemoryRouter>
     );
 
-    const docTabButton = screen.getByText(/👨‍⚕️ Doctors/i);
+    const docTabButton = screen.getByRole('button', { name: 'Doctors' });
     fireEvent.click(docTabButton);
 
     await waitFor(() => {
@@ -199,7 +199,7 @@ describe('AdminDashboard Component', () => {
       </MemoryRouter>
     );
 
-    const adminTabButton = screen.getByText(/🏥 Hospital Admins/i);
+    const adminTabButton = screen.getByRole('button', { name: 'Hospital Admins' });
     fireEvent.click(adminTabButton);
 
     await waitFor(() => {
@@ -216,7 +216,7 @@ describe('AdminDashboard Component', () => {
       </MemoryRouter>
     );
 
-    const driverTabButton = screen.getByText(/🚑 Ambulance Drivers/i);
+    const driverTabButton = screen.getByRole('button', { name: 'Ambulance Drivers' });
     fireEvent.click(driverTabButton);
 
     await waitFor(() => {
@@ -279,14 +279,14 @@ describe('AdminDashboard Component', () => {
     });
 
     // 1. Resolve Incident
-    const resolveBtn = screen.getByText(/✓ Resolve Incident/i);
+    const resolveBtn = screen.getByText(/Resolve Incident/i);
     fireEvent.click(resolveBtn);
     await waitFor(() => {
       expect(API.post).toHaveBeenCalledWith('/emergencies/99/resolve');
     });
 
     // 2. Cancel Incident Modal
-    const cancelBtn = screen.getByText(/✕ Cancel Incident/i);
+    const cancelBtn = screen.getByText(/Cancel Incident/i);
     fireEvent.click(cancelBtn);
     await waitFor(() => {
       expect(screen.getByText(/Are you sure you want to cancel this emergency request\?/i)).toBeDefined();
@@ -303,7 +303,7 @@ describe('AdminDashboard Component', () => {
     });
 
     // 3. Hospital Override / Architecture Details Modal
-    const hospBtn = screen.getByText(/🏥 Hospital Details \/ Override/i);
+    const hospBtn = screen.getByText(/Hospital Details \/ Override/i);
     fireEvent.click(hospBtn);
     await waitFor(() => {
       expect(screen.getByText(/Automated Clinical Triage & Architectural Contract/i)).toBeDefined();

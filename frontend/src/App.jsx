@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Shield, AlertTriangle } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -15,10 +16,13 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: '#f8f9fb', fontFamily: 'sans-serif' }}>
+      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: 'var(--bg)' }}>
         <div style={{ textAlign: 'center' }}>
-          <h2>🛡️ VitalGuard</h2>
-          <p style={{ color: '#475569' }}>Authenticating user session...</p>
+          <h2 style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--ink)' }}>
+            <Shield size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+            <span>VitalGuard</span>
+          </h2>
+          <p style={{ color: 'var(--mute)', marginTop: '6px' }}>Authenticating user session...</p>
         </div>
       </div>
     );
@@ -44,14 +48,16 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   // Validate required resource relationships
   if (user?.role === 'HOSPITAL_ADMIN' && !user.hospitalId) {
     return (
-      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: '#f8f9fb', fontFamily: 'sans-serif', padding: '20px' }}>
-        <div className="saas-card" style={{ maxWidth: '480px', padding: '40px', textAlign: 'center' }}>
-          <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
-          <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '12px' }}>Missing Hospital Association</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
+      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: 'var(--bg)', padding: '20px' }}>
+        <div className="card" style={{ maxWidth: '480px', padding: '40px', textAlign: 'center' }}>
+          <div style={{ display: 'inline-flex', color: 'var(--amber)', marginBottom: '16px' }} aria-hidden="true">
+            <AlertTriangle size={18} strokeWidth={1.8} />
+          </div>
+          <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)', marginBottom: '12px' }}>Missing Hospital Association</h2>
+          <p style={{ color: 'var(--mute)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
             Your Hospital Admin account is not linked to a hospital. Please contact the system administrator to assign you to a hospital.
           </p>
-          <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>User: {user.fullName} ({user.email})</p>
+          <p style={{ color: 'var(--mute)', fontSize: '12px' }}>User: {user.fullName} ({user.email})</p>
         </div>
       </div>
     );
@@ -59,14 +65,16 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
   if (user?.role === 'AMBULANCE_DRIVER' && !user.ambulanceId) {
     return (
-      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: '#f8f9fb', fontFamily: 'sans-serif', padding: '20px' }}>
-        <div className="saas-card" style={{ maxWidth: '480px', padding: '40px', textAlign: 'center' }}>
-          <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
-          <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '12px' }}>Missing Ambulance Association</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
+      <div style={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: 'var(--bg)', padding: '20px' }}>
+        <div className="card" style={{ maxWidth: '480px', padding: '40px', textAlign: 'center' }}>
+          <div style={{ display: 'inline-flex', color: 'var(--amber)', marginBottom: '16px' }} aria-hidden="true">
+            <AlertTriangle size={18} strokeWidth={1.8} />
+          </div>
+          <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)', marginBottom: '12px' }}>Missing Ambulance Association</h2>
+          <p style={{ color: 'var(--mute)', fontSize: '14px', lineHeight: 1.6, marginBottom: '24px' }}>
             Your Ambulance Driver account is not linked to an ambulance. Please contact the system administrator to assign you to an ambulance.
           </p>
-          <p style={{ color: 'var(--text-muted)', fontSize: '12px' }}>User: {user.fullName} ({user.email})</p>
+          <p style={{ color: 'var(--mute)', fontSize: '12px' }}>User: {user.fullName} ({user.email})</p>
         </div>
       </div>
     );

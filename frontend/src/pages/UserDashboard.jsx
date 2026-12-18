@@ -1,5 +1,26 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useInRouterContext } from 'react-router-dom';
+import {
+  Compass,
+  Bot,
+  Zap,
+  Siren,
+  Brain,
+  Check,
+  Pencil,
+  Save,
+  HeartPulse,
+  Wind,
+  Thermometer,
+  BarChart3,
+  Ambulance,
+  User,
+  Play,
+  Map as MapIcon,
+  ClipboardList,
+  AlertTriangle,
+  X
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API, { isActiveEmergency, useApiResource } from '../services/api';
 import { useRealtimeRefresh } from '../services/websocket';
@@ -277,7 +298,7 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         spo2 < 90
       ) {
         isUrgent = true;
-        aiText = `🚨 URGENT CLINICAL ALERT: Symptoms matching acute cardiac distress or severe vital instability detected. Your current telemetry displays HR: ${hr} BPM and SpO2: ${spo2}%. Chest pain and rapid arrhythmias require immediate intervention. Do not attempt to drive yourself. Press the EMERGENCY SOS button below immediately to dispatch the nearest emergency unit.`;
+        aiText = `URGENT CLINICAL ALERT: Symptoms matching acute cardiac distress or severe vital instability detected. Your current telemetry displays HR: ${hr} BPM and SpO2: ${spo2}%. Chest pain and rapid arrhythmias require immediate intervention. Do not attempt to drive yourself. Press the EMERGENCY SOS button below immediately to dispatch the nearest emergency unit.`;
       } else if (
         lower.includes('palpitation') ||
         lower.includes('pulse') ||
@@ -285,7 +306,7 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         lower.includes('racing') ||
         hr > 100
       ) {
-        aiText = `💓 Cardiac Telemetry Evaluation: Your recorded heart rate is currently ${hr} BPM. Resting pulse above 100 BPM (tachycardia) can be caused by dehydration, anxiety, caffeine, or an arrhythmia. Sit in a comfortable position, take slow diaphragmatic breaths, and drink water. If you feel lightheaded, nauseous, or feel chest heaviness, trigger the SOS dispatcher right away.`;
+        aiText = `Cardiac Telemetry Evaluation: Your recorded heart rate is currently ${hr} BPM. Resting pulse above 100 BPM (tachycardia) can be caused by dehydration, anxiety, caffeine, or an arrhythmia. Sit in a comfortable position, take slow diaphragmatic breaths, and drink water. If you feel lightheaded, nauseous, or feel chest heaviness, trigger the SOS dispatcher right away.`;
       } else if (
         lower.includes('breath') ||
         lower.includes('oxygen') ||
@@ -295,9 +316,9 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
       ) {
         if (spo2 < 94) {
           isUrgent = true;
-          aiText = `🫁 Respiratory Warning: Your oxygen saturation is currently ${spo2}% (Normal baseline is ≥ 95%). Oxygen levels below 94% indicate compromised gas exchange. Please sit upright, loosen any restrictive clothing, and seek urgent clinical assistance if you struggle to speak full sentences.`;
+          aiText = `Respiratory Warning: Your oxygen saturation is currently ${spo2}% (Normal baseline is ≥ 95%). Oxygen levels below 94% indicate compromised gas exchange. Please sit upright, loosen any restrictive clothing, and seek urgent clinical assistance if you struggle to speak full sentences.`;
         } else {
-          aiText = `🫁 Respiratory Evaluation: Your current SpO2 is nominal at ${spo2}%. Normal arterial oxygen saturation remains between 95% and 100%. If shortness of breath persists despite nominal oxygenation, it may be related to bronchospasm, hyperventilation, or anxiety. Keep monitoring your vitals.`;
+          aiText = `Respiratory Evaluation: Your current SpO2 is nominal at ${spo2}%. Normal arterial oxygen saturation remains between 95% and 100%. If shortness of breath persists despite nominal oxygenation, it may be related to bronchospasm, hyperventilation, or anxiety. Keep monitoring your vitals.`;
         }
       } else if (
         lower.includes('fever') ||
@@ -305,7 +326,7 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         lower.includes('chills') ||
         temp > 38.0
       ) {
-        aiText = `🌡️ Thermal Telemetry Evaluation: Recorded body temperature is ${temp}°C. ${temp >= 38.0 ? 'A temperature above 38.0°C denotes an active pyrexic response (fever).' : 'Your temperature is currently within safe limits.'} Stay well-hydrated, monitor for stiff neck or severe headache, and log new vitals every 30 minutes to track progression.`;
+        aiText = `Thermal Telemetry Evaluation: Recorded body temperature is ${temp}°C. ${temp >= 38.0 ? 'A temperature above 38.0°C denotes an active pyrexic response (fever).' : 'Your temperature is currently within safe limits.'} Stay well-hydrated, monitor for stiff neck or severe headache, and log new vitals every 30 minutes to track progression.`;
       } else if (
         lower.includes('baseline') ||
         lower.includes('anomaly') ||
@@ -315,13 +336,13 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         const blHrMin = Math.round(aiBaseline?.normalHeartRateMin || 60);
         const blHrMax = Math.round(aiBaseline?.normalHeartRateMax || 100);
         const blSpo2 = Math.round(aiBaseline?.normalSpo2Min || 95);
-        aiText = `📊 Personalized Baseline Analysis: Your historical baseline thresholds are established as: Normal HR: ${blHrMin}-${blHrMax} BPM, SpO2 floor: ≥ ${blSpo2}%, Temperature: ${(aiBaseline?.normalTemperatureMin || 36.0).toFixed(1)}-${(aiBaseline?.normalTemperatureMax || 37.5).toFixed(1)}°C. Your current readings are within ${hr >= blHrMin && hr <= blHrMax ? 'stable physiological parameters' : 'anomalous deviation'}. Unified Risk Score: ${aiAssessment?.riskScore || 14}/100.`;
+        aiText = `Personalized Baseline Analysis: Your historical baseline thresholds are established as: Normal HR: ${blHrMin}-${blHrMax} BPM, SpO2 floor: ≥ ${blSpo2}%, Temperature: ${(aiBaseline?.normalTemperatureMin || 36.0).toFixed(1)}-${(aiBaseline?.normalTemperatureMax || 37.5).toFixed(1)}°C. Your current readings are within ${hr >= blHrMin && hr <= blHrMax ? 'stable physiological parameters' : 'anomalous deviation'}. Unified Risk Score: ${aiAssessment?.riskScore || 14}/100.`;
       } else if (
         lower.includes('sos') ||
         lower.includes('emergency') ||
         lower.includes('when should i')
       ) {
-        aiText = `🚑 VitalGuard Emergency Protocol: Trigger Emergency SOS immediately if you experience: 1) Crushing or squeezing chest pain, 2) Sudden weakness, speech difficulty, or facial drooping, 3) Acute shortness of breath, 4) Heart rate exceeding 130 BPM at rest, 5) Unexplained loss of consciousness. VitalGuard automatically alerts the nearest emergency department and coordinates live ambulance dispatch.`;
+        aiText = `VitalGuard Emergency Protocol: Trigger Emergency SOS immediately if you experience: 1) Crushing or squeezing chest pain, 2) Sudden weakness, speech difficulty, or facial drooping, 3) Acute shortness of breath, 4) Heart rate exceeding 130 BPM at rest, 5) Unexplained loss of consciousness. VitalGuard automatically alerts the nearest emergency department and coordinates live ambulance dispatch.`;
       } else {
         aiText = `VitalGuard Med-AI Clinical Assessment: I have logged your inquiry ("${textToSend}"). Current vital parameters (HR: ${hr} BPM, SpO2: ${spo2}%, Temp: ${temp}°C) indicate ${aiAssessment?.severity === 'CRITICAL' ? 'CRITICAL INSTABILITY' : 'a stable clinical profile'}. Please remember that this is an AI-assisted triage companion and not a formal medical diagnosis. If you feel sudden discomfort, utilize the Emergency SOS trigger at any moment.`;
       }
@@ -522,34 +543,40 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
             }}>
               {getGreeting()}, {user?.fullName?.split(' ')[0] || 'Patient'}
             </h2>
-            <p style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-gray-500)' }}>
+            <p style={{ fontSize: '14px', color: 'var(--mute)' }}>
               Your health and emergency care, all in one place.
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', flexWrap: 'wrap' }}>
             <button
+              type="button"
               onClick={() => switchTab('tracking')}
               className="btn btn-secondary btn-sm"
-              style={{ fontWeight: 700 }}
+              style={{ fontWeight: 600 }}
               title="Open Live GPS Route Tracking"
             >
-              🧭 Live Route Tracking
+              <Compass size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>Live Route Tracking</span>
             </button>
             <button
+              type="button"
               onClick={() => switchTab('chat')}
               className="btn btn-primary btn-sm"
               title="Open Med-AI Chat Advisor"
             >
-              🤖 Consult Med-AI Advisor
+              <Bot size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>Consult Med-AI Advisor</span>
             </button>
             <button
+              type="button"
               onClick={startSimulation}
               disabled={simulating || activeSos}
               className="btn btn-secondary btn-sm"
               title="Simulate critical triage telemetry"
             >
-              ⚡ {simulating ? 'Simulating...' : 'Test Emergency Simulation'}
+              <Zap size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>{simulating ? 'Simulating...' : 'Test Emergency Simulation'}</span>
             </button>
           </div>
         </div>
@@ -557,21 +584,21 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         {/* Simulator active alert */}
         {simulating && (
           <div style={{
-            background: 'var(--color-secondary-bg)',
-            border: '1px solid var(--color-secondary-border)',
-            borderRadius: 'var(--radius-lg)',
+            background: 'var(--blue-bg)',
+            border: '1px solid var(--blue)',
+            borderRadius: '12px',
             padding: '12px 16px',
             marginBottom: 'var(--space-5)',
             display: 'flex',
             alignItems: 'center',
             gap: '12px'
           }}>
-            <span style={{ fontSize: '20px' }}>⚡</span>
+            <Zap size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
             <div>
-              <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--color-secondary)' }}>
+              <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--blue-ink)' }}>
                 Simulation Mode Active
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
+              <div style={{ fontSize: '12px', color: 'var(--mute)' }}>
                 {simStep}
               </div>
             </div>
@@ -603,7 +630,6 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
               label="Heart Rate"
               value={latestVital?.heartRate ?? 78}
               unit="BPM"
-              icon="❤️"
               status={getVitalStatus('hr', latestVital?.heartRate ?? 78)}
             />
 
@@ -612,7 +638,6 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
               label="SpO2"
               value={latestVital?.spo2 ?? 98}
               unit="%"
-              icon="🫁"
               status={getVitalStatus('spo2', latestVital?.spo2 ?? 98)}
             />
 
@@ -621,7 +646,6 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
               label="Temperature"
               value={latestVital?.temperature ?? 36.7}
               unit="°C"
-              icon="🌡️"
               status={getVitalStatus('temp', latestVital?.temperature ?? 36.7)}
             />
 
@@ -630,7 +654,6 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
               label="AI Risk Score"
               value={riskScore}
               unit="/100"
-              icon="🤖"
               status={severity === 'CRITICAL' ? 'critical' : severity === 'HIGH' ? 'warning' : 'normal'}
             />
           </div>
@@ -640,12 +663,13 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         {!activeSos && (
           <div style={{ marginBottom: 'var(--space-8)' }}>
             <button
+              type="button"
               onClick={handleEmergencyClick}
               className="btn-emergency-hero"
               aria-label="Request immediate medical assistance"
             >
               <div className="btn-emergency-hero-title">
-                <span>🚨</span>
+                <Siren size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>EMERGENCY SOS</span>
               </div>
               <div className="btn-emergency-hero-subtitle">
@@ -666,8 +690,8 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           <div className="med-ai-monitor-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '20px' }}>🧠</span>
-                <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
+                <Brain size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--ink)', margin: 0 }}>
                   Med-AI Predictive Health Monitor
                 </h3>
               </div>
@@ -740,8 +764,8 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
                   ))}
                 </ul>
               ) : (
-                <div style={{ fontSize: '13px', color: 'var(--color-success)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>✓</span>
+                <div style={{ fontSize: '13px', color: 'var(--teal-ink)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Check size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Continuous vitals telemetry aligns with nominal baseline parameters.</span>
                 </div>
               )}
@@ -750,14 +774,16 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
             {/* Action Bar */}
             <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
               <button
+                type="button"
                 onClick={() => switchTab('chat')}
                 className="btn btn-secondary btn-sm w-full"
               >
-                🤖 Consult Med-AI Chat Advisor
+                <Bot size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Consult Med-AI Chat Advisor</span>
               </button>
             </div>
 
-            <p style={{ fontSize: '10px', color: 'var(--color-gray-400)', fontStyle: 'italic', margin: 0 }}>
+            <p style={{ fontSize: '11px', color: 'var(--mute)', fontStyle: 'italic', margin: 0 }}>
               AI-assisted clinical triage support. Prototype model — does not substitute emergency medical diagnosis.
             </p>
           </div>
@@ -765,11 +791,11 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           {/* Log Vitals Card */}
           <div className="card">
             <div className="card-header">
-              <h3 className="card-title">
-                <span>✍️</span>
+              <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Pencil size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                 <span>Log Current Vitals</span>
               </h3>
-              <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Personal record</span>
+              <span style={{ fontSize: '12px', color: 'var(--mute)' }}>Personal record</span>
             </div>
             <div className="card-content">
               <form onSubmit={postVital} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
@@ -816,7 +842,8 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
 
                 <div style={{ gridColumn: '1 / -1', marginTop: '4px' }}>
                   <button type="submit" className="btn btn-primary w-full">
-                    💾 Record Vitals & Update AI Telemetry
+                    <Save size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Record Vitals & Update AI Telemetry</span>
                   </button>
                 </div>
               </form>
@@ -827,36 +854,35 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         {/* Live Route Tracking Quick Access Banner */}
         <div style={{
           marginTop: 'var(--space-6)',
-          background: 'linear-gradient(135deg, #0B1F3A 0%, #1E3A8A 100%)',
-          borderRadius: 'var(--radius-xl, 16px)',
-          padding: 'var(--space-5, 20px) var(--space-6, 24px)',
+          background: 'linear-gradient(135deg, #0A1630 0%, #0D2145 100%)',
+          borderRadius: '16px',
+          padding: '20px 24px',
           color: '#FFFFFF',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 'var(--space-4, 16px)',
-          boxShadow: '0 4px 20px rgba(11, 31, 58, 0.25)'
+          gap: '16px',
+          boxShadow: 'var(--shadow-card)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{
               width: '48px',
               height: '48px',
-              borderRadius: '50%',
+              borderRadius: '12px',
               background: 'rgba(255, 255, 255, 0.12)',
-              border: '1.5px solid rgba(255, 255, 255, 0.25)',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '24px'
-            }}>
-              🧭
+              justifyContent: 'center'
+            }} aria-hidden="true">
+              <Compass size={18} strokeWidth={1.8} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#FFFFFF' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#FFFFFF' }}>
                 Live GPS Route & Movement Tracking
               </h3>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#93C5FD' }}>
+              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#CBD5E1' }}>
                 Track your real-time GPS movement, route breadcrumbs and navigate to emergency medical centers.
               </p>
             </div>
@@ -864,16 +890,15 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           <button
             type="button"
             onClick={() => switchTab('tracking')}
-            className="btn btn-primary"
+            className="btn btn-success"
             style={{
-              background: '#0D9488',
-              borderColor: '#14B8A6',
-              fontWeight: 800,
+              fontWeight: 700,
               padding: '10px 20px',
-              borderRadius: 'var(--radius-lg, 10px)'
+              borderRadius: '10px'
             }}
           >
-            ▶ Start Live Route Tracking
+            <Play size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>Start Live Route Tracking</span>
           </button>
         </div>
       </div>
@@ -887,13 +912,13 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
       <div className="med-ai-chat-header">
         <div className="med-ai-chat-header-title">
           <div className="med-ai-chat-avatar-badge" aria-hidden="true">
-            🤖
+            <Bot size={18} strokeWidth={1.8} />
           </div>
           <div className="med-ai-header-text">
             <h3>
               <span>Clinical Med-AI Chat Advisor</span>
-              <span style={{ fontSize: '10px', background: 'rgba(16, 185, 129, 0.25)', color: '#a7f3d0', padding: '2px 8px', borderRadius: '12px' }}>
-                LIVE READY
+              <span style={{ fontSize: '11px', background: 'rgba(15, 165, 147, 0.25)', color: '#A7F3D0', padding: '2px 8px', borderRadius: '999px' }}>
+                Live ready
               </span>
             </h3>
             <p>Intelligent clinical triage, symptom analysis & emergency guidance</p>
@@ -902,9 +927,18 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
 
         {/* Live Telemetry Pill */}
         <div className="med-ai-telemetry-pill">
-          <span>❤️ {latestVital?.heartRate ?? 78} BPM</span>
-          <span>🫁 {latestVital?.spo2 ?? 98}%</span>
-          <span>🌡️ {latestVital?.temperature ?? 36.7}°C</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <HeartPulse size={16} strokeWidth={1.8} aria-hidden="true" />
+            <span>{latestVital?.heartRate ?? 78} BPM</span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <Wind size={16} strokeWidth={1.8} aria-hidden="true" />
+            <span>{latestVital?.spo2 ?? 98}%</span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <Thermometer size={16} strokeWidth={1.8} aria-hidden="true" />
+            <span>{latestVital?.temperature ?? 36.7}°C</span>
+          </span>
         </div>
       </div>
 
@@ -914,32 +948,40 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           <strong>Medical Notice:</strong> Med-AI analyzes telemetry for clinical advisory support only. For chest crushing pain or severe distress, trigger immediate SOS.
         </div>
         <button
+          type="button"
           onClick={handleEmergencyClick}
           className="btn btn-critical btn-xs"
           style={{ whiteSpace: 'nowrap' }}
         >
-          🚨 Immediate SOS
+          <Siren size={16} strokeWidth={1.8} aria-hidden="true" />
+          <span>Immediate SOS</span>
         </button>
       </div>
 
       {/* Quick Prompts Chips */}
       <div className="med-ai-quick-prompts">
         {[
-          '🚨 Evaluate my current cardiac vitals',
-          '💓 I feel racing heart palpitations',
-          '🫁 Shortness of breath when resting',
-          '🌡️ High fever and dizziness advice',
-          '📊 Explain my personalized baseline',
-          '🚑 When should I trigger emergency SOS?'
-        ].map((prompt, idx) => (
-          <button
-            key={idx}
-            className="med-ai-prompt-chip"
-            onClick={() => handleSendChat(prompt)}
-          >
-            {prompt}
-          </button>
-        ))}
+          { Icon: Siren, text: 'Evaluate my current cardiac vitals' },
+          { Icon: HeartPulse, text: 'I feel racing heart palpitations' },
+          { Icon: Wind, text: 'Shortness of breath when resting' },
+          { Icon: Thermometer, text: 'High fever and dizziness advice' },
+          { Icon: BarChart3, text: 'Explain my personalized baseline' },
+          { Icon: Ambulance, text: 'When should I trigger emergency SOS?' }
+        ].map((prompt, idx) => {
+          const PromptIcon = prompt.Icon;
+          return (
+            <button
+              key={idx}
+              type="button"
+              className="med-ai-prompt-chip"
+              onClick={() => handleSendChat(prompt.text)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <PromptIcon size={16} strokeWidth={1.8} aria-hidden="true" />
+              <span>{prompt.text}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Messages Scroll Area */}
@@ -947,17 +989,20 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         {chatMessages.map((msg) => (
           <div key={msg.id} className={`med-ai-msg-row ${msg.sender === 'AI' ? 'ai' : 'user'}`}>
             <div className={`med-ai-msg-avatar ${msg.sender === 'AI' ? 'ai' : 'user'}`} aria-hidden="true">
-              {msg.sender === 'AI' ? '🤖' : '👤'}
+              {msg.sender === 'AI' ? <Bot size={18} strokeWidth={1.8} /> : <User size={18} strokeWidth={1.8} />}
             </div>
             <div className="med-ai-bubble">
               <div style={{ whiteSpace: 'pre-line' }}>{msg.text}</div>
 
               {msg.urgent && (
                 <button
+                  type="button"
                   onClick={handleEmergencyClick}
                   className="med-ai-bubble-urgent-btn"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
-                  🚨 TRIGGER EMERGENCY SOS DISPATCH NOW
+                  <Siren size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <span>TRIGGER EMERGENCY SOS DISPATCH NOW</span>
                 </button>
               )}
 
@@ -971,7 +1016,9 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
 
         {isAiTyping && (
           <div className="med-ai-msg-row ai">
-            <div className="med-ai-msg-avatar ai" aria-hidden="true">🤖</div>
+            <div className="med-ai-msg-avatar ai" aria-hidden="true">
+              <Bot size={18} strokeWidth={1.8} />
+            </div>
             <div className="med-ai-typing-indicator">
               <span>Med-AI is analyzing clinical telemetry</span>
               <div className="med-ai-dot" />
@@ -1002,12 +1049,14 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           Send
         </button>
         <button
+          type="button"
           onClick={handleEmergencyClick}
           className="btn btn-critical"
-          style={{ borderRadius: 'var(--radius-full)', padding: '10px 16px' }}
+          style={{ borderRadius: '999px', padding: '10px 16px' }}
           title="Trigger emergency SOS"
         >
-          🚨 SOS
+          <Siren size={18} strokeWidth={1.8} aria-hidden="true" />
+          <span>SOS</span>
         </button>
       </div>
     </div>
@@ -1020,23 +1069,27 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         <div style={{ maxWidth: '640px', margin: '0 auto' }}>
           <div className="card">
             <div className="card-header">
-              <h3 className="card-title">
-                <span>🚨</span>
+              <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Siren size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
                 <span>Immediate Medical SOS</span>
               </h3>
             </div>
             <div className="card-content">
-              <p style={{ color: 'var(--color-gray-600)', marginBottom: 'var(--space-5)', textAlign: 'center' }}>
+              <p style={{ color: 'var(--mute)', marginBottom: 'var(--space-5)', textAlign: 'center' }}>
                 If you or someone nearby is experiencing acute symptoms, initiate an emergency dispatch immediately.
               </p>
 
               <button
+                type="button"
                 onClick={handleEmergencyClick}
                 className="btn-emergency-hero"
                 style={{ padding: 'var(--space-6)' }}
               >
-                <span style={{ fontSize: '20px' }}>🚨 TRIGGER EMERGENCY SOS DISPATCH</span>
-                <span style={{ fontSize: '13px', opacity: 0.9, marginTop: '4px' }}>
+                <span className="btn-emergency-hero-title">
+                  <Siren size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>TRIGGER EMERGENCY SOS DISPATCH</span>
+                </span>
+                <span className="btn-emergency-hero-subtitle">
                   Connects to Hospital Emergency Dispatch Center
                 </span>
               </button>
@@ -1055,13 +1108,13 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-3)', width: '100%' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '22px' }}>🚨</span>
-                  <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-critical)' }}>
+                  <Siren size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
+                  <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--red-ink)' }}>
                     ACTIVE EMERGENCY (SOS-{activeSos.id})
                   </span>
                   <StatusBadge status={activeSos.severity || 'CRITICAL'} size="sm" />
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--color-gray-500)', marginTop: '4px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>
                   Incident registered: {new Date(activeSos.createdAt || Date.now()).toLocaleTimeString()}
                 </div>
               </div>
@@ -1073,7 +1126,7 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
                 className="btn btn-cancel-emergency"
                 aria-label="Cancel Emergency"
               >
-                <span aria-hidden="true" style={{ fontWeight: 800 }}>✕</span>
+                <X size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>Cancel Emergency</span>
               </button>
             </div>
@@ -1114,11 +1167,12 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         <div className="dashboard-map-grid">
           <div>
             <div style={{ marginBottom: 'var(--space-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                🗺️ Live Ambulance Tracking
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+                <MapIcon size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                <span>Live Ambulance Tracking</span>
               </h3>
-              <span style={{ fontSize: '12px', color: 'var(--color-secondary)', fontWeight: 600 }}>
-                📍 Patient • 🚑 Ambulance • 🏥 Hospital
+              <span style={{ fontSize: '12px', color: 'var(--teal-ink)', fontWeight: 600 }}>
+                Patient • Ambulance • Hospital
               </span>
             </div>
 
@@ -1141,8 +1195,8 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           {/* Section 4: Emergency Response Timeline */}
           <div className="card">
             <div className="card-header">
-              <h3 className="card-title">
-                <span>📋</span>
+              <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <ClipboardList size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                 <span>Response Progress</span>
               </h3>
               <StatusBadge status={trackingData?.status || activeSos.status} size="sm" />
@@ -1159,36 +1213,35 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         {/* Live Route Tracking Quick Access Banner */}
         <div style={{
           marginTop: 'var(--space-6)',
-          background: 'linear-gradient(135deg, #0B1F3A 0%, #1E3A8A 100%)',
-          borderRadius: 'var(--radius-xl, 16px)',
-          padding: 'var(--space-5, 20px) var(--space-6, 24px)',
+          background: 'linear-gradient(135deg, #0A1630 0%, #0D2145 100%)',
+          borderRadius: '16px',
+          padding: '20px 24px',
           color: '#FFFFFF',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 'var(--space-4, 16px)',
-          boxShadow: '0 4px 20px rgba(11, 31, 58, 0.25)'
+          gap: '16px',
+          boxShadow: 'var(--shadow-card)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{
               width: '48px',
               height: '48px',
-              borderRadius: '50%',
+              borderRadius: '12px',
               background: 'rgba(255, 255, 255, 0.12)',
-              border: '1.5px solid rgba(255, 255, 255, 0.25)',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '24px'
-            }}>
-              🧭
+              justifyContent: 'center'
+            }} aria-hidden="true">
+              <Compass size={18} strokeWidth={1.8} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#FFFFFF' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 700, color: '#FFFFFF' }}>
                 Live GPS Route & Movement Tracking
               </h3>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#93C5FD' }}>
+              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#CBD5E1' }}>
                 Track your real-time GPS movement, route breadcrumbs and navigate to emergency medical centers.
               </p>
             </div>
@@ -1196,16 +1249,15 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           <button
             type="button"
             onClick={() => switchTab('tracking')}
-            className="btn btn-primary"
+            className="btn btn-success"
             style={{
-              background: '#0D9488',
-              borderColor: '#14B8A6',
-              fontWeight: 800,
+              fontWeight: 700,
               padding: '10px 20px',
-              borderRadius: 'var(--radius-lg, 10px)'
+              borderRadius: '10px'
             }}
           >
-            ▶ Start Live Route Tracking
+            <Play size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>Start Live Route Tracking</span>
           </button>
         </div>
       </div>
@@ -1216,11 +1268,11 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
   const renderHistoryTab = () => (
     <div className="card">
       <div className="card-header">
-        <h3 className="card-title">
-          <span>📋</span>
+        <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <ClipboardList size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
           <span>Past Emergency Incident Logs</span>
         </h3>
-        <span style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+        <span style={{ fontSize: '12px', color: 'var(--mute)' }}>
           {pastEmergencies.length} records
         </span>
       </div>
@@ -1231,12 +1283,12 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>SOS ID</th>
-                  <th>Date & Time</th>
-                  <th>Severity</th>
-                  <th>Department</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th scope="col">SOS ID</th>
+                  <th scope="col">Date & Time</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -1270,7 +1322,7 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           </div>
         ) : (
           <EmptyState
-            icon="📋"
+            icon={<ClipboardList size={18} strokeWidth={1.8} aria-hidden="true" />}
             title="No historical events recorded."
             message="Your emergency incident history will appear here once recorded."
           />
@@ -1334,9 +1386,9 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           role="status"
           aria-live="polite"
           style={{
-            background: cancellationNotification.type === 'success' ? 'var(--color-success-bg, #ECFDF5)' : 'var(--color-critical-bg, #FEF2F2)',
-            border: `1.5px solid ${cancellationNotification.type === 'success' ? 'var(--color-success-border, #A7F3D0)' : 'var(--color-critical-border, #FECACA)'}`,
-            borderRadius: 'var(--radius-lg, 12px)',
+            background: cancellationNotification.type === 'success' ? 'var(--teal-bg)' : 'var(--red-bg)',
+            border: `1px solid ${cancellationNotification.type === 'success' ? 'var(--teal)' : 'var(--red)'}`,
+            borderRadius: '12px',
             padding: '12px 18px',
             marginBottom: 'var(--space-4, 16px)',
             display: 'flex',
@@ -1347,18 +1399,18 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '20px' }}>
-              {cancellationNotification.type === 'success' ? '✓' : '⚠️'}
+            <span style={{ color: cancellationNotification.type === 'success' ? 'var(--teal)' : 'var(--red)', display: 'inline-flex' }} aria-hidden="true">
+              {cancellationNotification.type === 'success' ? <Check size={18} strokeWidth={1.8} /> : <AlertTriangle size={18} strokeWidth={1.8} />}
             </span>
             <div>
               <div style={{
                 fontSize: '13px',
-                fontWeight: 800,
-                color: cancellationNotification.type === 'success' ? 'var(--color-success, #059669)' : 'var(--color-critical, #DC2626)'
+                fontWeight: 700,
+                color: cancellationNotification.type === 'success' ? 'var(--teal-ink)' : 'var(--red-ink)'
               }}>
                 {cancellationNotification.type === 'success' ? 'Emergency Request Cancelled' : 'Cancellation Warning'}
               </div>
-              <div style={{ fontSize: '13px', color: 'var(--color-gray-700, #334155)', marginTop: '2px' }}>
+              <div style={{ fontSize: '13px', color: 'var(--ink)', marginTop: '2px' }}>
                 {cancellationNotification.message}
               </div>
             </div>
@@ -1367,10 +1419,10 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
             type="button"
             onClick={() => setCancellationNotification(null)}
             className="btn btn-ghost btn-sm"
-            style={{ color: 'var(--color-gray-500)', fontSize: '16px' }}
+            style={{ color: 'var(--mute)' }}
             aria-label="Dismiss notification"
           >
-            ✕
+            <X size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
       )}

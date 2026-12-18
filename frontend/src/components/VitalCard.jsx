@@ -1,4 +1,5 @@
 import React from 'react';
+import { HeartPulse, Wind, Thermometer, Stethoscope, Droplet, Cpu } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 
 /**
@@ -10,37 +11,37 @@ const VITAL_CONFIGS = {
   hr: {
     title: 'Heart Rate',
     unit: 'BPM',
-    icon: '❤️',
+    Icon: HeartPulse,
     normal: '60 - 100 BPM'
   },
   spo2: {
     title: 'SpO2 Oxygen',
     unit: '%',
-    icon: '🫁',
+    Icon: Wind,
     normal: '95 - 100%'
   },
   temp: {
     title: 'Temperature',
     unit: '°C',
-    icon: '🌡️',
+    Icon: Thermometer,
     normal: '36.1 - 37.2°C'
   },
   bp: {
     title: 'Blood Pressure',
     unit: 'mmHg',
-    icon: '🩺',
+    Icon: Stethoscope,
     normal: '120/80 mmHg'
   },
   glucose: {
     title: 'Blood Glucose',
     unit: 'mg/dL',
-    icon: '🩸',
+    Icon: Droplet,
     normal: '70 - 140 mg/dL'
   },
   risk: {
     title: 'AI Risk Score',
     unit: '/100',
-    icon: '🤖',
+    Icon: Cpu,
     normal: '< 30 Low Risk'
   }
 };
@@ -59,10 +60,11 @@ const VitalCard = ({
   const config = VITAL_CONFIGS[type] || VITAL_CONFIGS.hr;
   const displayTitle = label || config.title;
   const displayUnit = unit || config.unit;
-  const displayIcon = icon || config.icon;
+  const VitalIcon = config.Icon;
   const displayValue = value != null ? value : '--';
 
   const statusClass = status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'success';
+  const iconColor = status === 'critical' ? 'var(--red)' : status === 'warning' ? 'var(--amber)' : 'var(--teal)';
 
   return (
     <div
@@ -72,7 +74,9 @@ const VitalCard = ({
     >
       <div className="vital-header">
         <div className="vital-icon-title">
-          <span style={{ fontSize: '18px' }}>{displayIcon}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', color: iconColor }} aria-hidden="true">
+            {icon && typeof icon !== 'string' ? icon : <VitalIcon size={18} strokeWidth={1.8} />}
+          </span>
           <span className="vital-title">{displayTitle}</span>
         </div>
         <StatusBadge
@@ -95,7 +99,7 @@ const VitalCard = ({
             alignItems: 'center',
             gap: '2px',
             fontWeight: 700,
-            color: trendUp ? 'var(--color-critical)' : 'var(--color-success)'
+            color: trendUp ? 'var(--red-ink)' : 'var(--teal-ink)'
           }}>
             {trendUp ? '↑' : '↓'} {trend}
           </span>

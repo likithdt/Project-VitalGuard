@@ -1,5 +1,31 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, useInRouterContext } from 'react-router-dom';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  X,
+  Siren,
+  RefreshCw,
+  Clock,
+  Check,
+  Lock,
+  User,
+  Building2,
+  Stethoscope,
+  Ambulance,
+  Flag,
+  Shield,
+  MapPin,
+  Star,
+  Radio,
+  HeartPulse,
+  Wind,
+  Map as MapIcon,
+  ScrollText,
+  ClipboardList,
+  Bed,
+  Info
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API from '../services/api';
 import Sidebar from '../components/Sidebar';
@@ -493,45 +519,50 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
               style={{ marginBottom: 'var(--space-5)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '18px' }}>{feedback.type === 'error' ? '⚠️' : '✅'}</span>
+                <span style={{ display: 'inline-flex', color: feedback.type === 'error' ? 'var(--red)' : 'var(--teal)' }} aria-hidden="true">
+                  {feedback.type === 'error' ? <AlertTriangle size={18} strokeWidth={1.8} /> : <CheckCircle2 size={18} strokeWidth={1.8} />}
+                </span>
                 <span style={{ fontWeight: 700 }}>{feedback.message}</span>
               </div>
               <button 
+                type="button"
                 onClick={() => setFeedback(null)} 
                 className="btn btn-ghost btn-sm"
-                style={{ fontSize: '14px', padding: '2px 8px' }}
+                style={{ padding: '4px 8px' }}
+                aria-label="Dismiss alert"
               >
-                ✕
+                <X size={18} strokeWidth={1.8} aria-hidden="true" />
               </button>
             </div>
           )}
 
           {/* Real-time Incoming Emergency Banner Alert */}
           {newEmergencyAlert && (
-            <div className="alert alert-critical" style={{
+            <div className="critical-panel" style={{
               marginBottom: 'var(--space-5)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               padding: '14px 20px',
-              borderRadius: 'var(--radius-lg)',
-              boxShadow: '0 4px 18px rgba(220, 38, 38, 0.15)',
-              border: '2px solid var(--color-critical)',
+              borderRadius: '14px',
+              border: '1.5px solid var(--red)',
               animation: 'fadeIn 0.2s ease-out'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '24px' }}>🚨</span>
+                <span style={{ color: 'var(--red)', display: 'inline-flex' }} aria-hidden="true">
+                  <Siren size={18} strokeWidth={1.8} />
+                </span>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <strong style={{ fontSize: '14px', color: '#991B1B' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: '14px', color: 'var(--red-ink)' }}>
                       NEW EMERGENCY SOS DETECTED: SOS-{newEmergencyAlert.id}
                     </strong>
                     <StatusBadge status={newEmergencyAlert.severity} size="sm" />
-                    <span style={{ fontSize: '12px', background: '#DC2626', color: 'white', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
+                    <span style={{ fontSize: '12px', background: 'var(--red)', color: '#FFFFFF', padding: '1px 6px', borderRadius: '6px', fontWeight: 700 }}>
                       Risk {newEmergencyAlert.riskScore}/100
                     </span>
                   </div>
-                  <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '2px' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
                     Patient: <strong>{newEmergencyAlert.patientName}</strong> ({newEmergencyAlert.patientUid}) • Status: <strong>{newEmergencyAlert.status}</strong>
                   </div>
                 </div>
@@ -539,6 +570,7 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
 
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <button
+                  type="button"
                   onClick={() => {
                     handleTabChange('emergencies');
                     const target = uniqueEmergencies.find(e => e.id === newEmergencyAlert.id);
@@ -546,16 +578,18 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     setNewEmergencyAlert(null);
                   }}
                   className="btn btn-critical btn-sm"
-                  style={{ fontWeight: 800 }}
+                  style={{ fontWeight: 700 }}
                 >
                   Open Incident Command →
                 </button>
                 <button
+                  type="button"
                   onClick={() => setNewEmergencyAlert(null)}
                   className="btn btn-ghost btn-sm"
-                  style={{ fontSize: '16px', color: 'var(--color-gray-500)' }}
+                  style={{ color: 'var(--mute)' }}
+                  aria-label="Close banner"
                 >
-                  ✕
+                  <X size={18} strokeWidth={1.8} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -571,47 +605,48 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)', flexWrap: 'wrap', gap: 'var(--space-3)', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span className="badge badge-low" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <span className="badge badge-low" style={{ fontSize: '11px' }}>
                       ROLE: SYSTEM_ADMIN
                     </span>
-                    <span style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--mute)' }}>
                       Platform ID: {user?.uid || 'SYS_01'}
                     </span>
                     <div style={{
-                      background: wsConnected ? 'var(--color-success-bg, #ECFDF5)' : 'var(--color-warning-bg, #FFFBEB)',
-                      border: `1px solid ${wsConnected ? 'var(--color-success-border, #A7F3D0)' : 'var(--color-warning-border, #FDE68A)'}`,
-                      padding: '3px 10px',
-                      borderRadius: '16px',
+                      background: wsConnected ? 'var(--teal-bg)' : 'var(--amber-bg)',
+                      border: `1px solid ${wsConnected ? 'var(--teal)' : 'var(--amber)'}`,
+                      padding: '4px 10px',
+                      borderRadius: '999px',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
                       fontSize: '11px',
                       fontWeight: 700,
-                      color: wsConnected ? 'var(--color-success, #059669)' : 'var(--color-warning, #D97706)'
+                      color: wsConnected ? 'var(--teal-ink)' : 'var(--amber-ink)'
                     }}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: wsConnected ? '#10B981' : '#F59E0B' }} />
+                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: wsConnected ? 'var(--teal)' : 'var(--amber)' }} />
                       <span>{wsConnected ? 'LIVE COMMAND NETWORK SYNCHRONIZED' : 'RECONNECTING TELEMETRY...'}</span>
                     </div>
                   </div>
-                  <h1 style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-gray-900)', marginTop: '4px' }}>
+                  <h1 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--ink)', marginTop: '6px', letterSpacing: '-0.02em' }}>
                     System Administration & Security Control
                   </h1>
-                  <p style={{ color: 'var(--color-gray-500)', fontSize: '13px', marginTop: '2px' }}>
+                  <p style={{ color: 'var(--mute)', fontSize: '14px', marginTop: '2px' }}>
                     Privileged user provisioning, hospital federation, and multi-tenant resource authorization
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => { fetchAllData(); wsRefresh(); }} className="btn btn-secondary btn-sm" title="Refresh all registry data">
-                    🔄 Sync State
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button type="button" onClick={() => { fetchAllData(); wsRefresh(); }} className="btn btn-secondary btn-sm" title="Refresh all registry data">
+                    <RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Sync State</span>
                   </button>
-                  <button onClick={() => setActiveModal('register-doctor')} className="btn btn-primary btn-sm">
+                  <button type="button" onClick={() => setActiveModal('register-doctor')} className="btn btn-primary btn-sm">
                     + Register Doctor
                   </button>
-                  <button onClick={() => setActiveModal('register-admin')} className="btn btn-primary btn-sm">
+                  <button type="button" onClick={() => setActiveModal('register-admin')} className="btn btn-primary btn-sm">
                     + Register Hospital Admin
                   </button>
-                  <button onClick={() => setActiveModal('register-driver')} className="btn btn-primary btn-sm">
+                  <button type="button" onClick={() => setActiveModal('register-driver')} className="btn btn-primary btn-sm">
                     + Register Driver
                   </button>
                 </div>
@@ -628,66 +663,96 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                 minWidth: 0,
                 boxSizing: 'border-box'
               }}>
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid var(--color-primary)' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Total Users</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: 'var(--color-primary)', marginTop: '4px' }}>
-                    {stats?.totalUsers ?? '...'}
+                <div className="stat-card accent-primary">
+                  <div>
+                    <div className="stat-card-label">Total Users</div>
+                    <div className="stat-card-value" style={{ color: 'var(--blue-ink)' }}>
+                      {stats?.totalUsers ?? '...'}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>Registered accounts</div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Registered accounts</div>
+                  <div className="stat-card-icon primary" aria-hidden="true">
+                    <User size={18} strokeWidth={1.8} />
+                  </div>
                 </div>
 
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #0284c7' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Active Doctors</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#0284c7', marginTop: '4px' }}>
-                    {stats?.activeDoctors ?? '...'}
+                <div className="stat-card accent-info">
+                  <div>
+                    <div className="stat-card-label">Active Doctors</div>
+                    <div className="stat-card-value" style={{ color: 'var(--blue-ink)' }}>
+                      {stats?.activeDoctors ?? '...'}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>Verified physicians</div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Verified physicians</div>
+                  <div className="stat-card-icon info" aria-hidden="true">
+                    <Stethoscope size={18} strokeWidth={1.8} />
+                  </div>
                 </div>
 
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #10b981' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Hospitals</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
-                    {stats?.hospitals ?? '...'}
+                <div className="stat-card accent-success">
+                  <div>
+                    <div className="stat-card-label">Hospitals</div>
+                    <div className="stat-card-value success">
+                      {stats?.hospitals ?? '...'}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>Active hospital hubs</div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Active hospital hubs</div>
+                  <div className="stat-card-icon success" aria-hidden="true">
+                    <Building2 size={18} strokeWidth={1.8} />
+                  </div>
                 </div>
 
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #f59e0b' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Ambulances</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#f59e0b', marginTop: '4px' }}>
-                    {stats?.ambulances ?? '...'}
+                <div className="stat-card accent-warning">
+                  <div>
+                    <div className="stat-card-label">Ambulances</div>
+                    <div className="stat-card-value" style={{ color: 'var(--amber-ink)' }}>
+                      {stats?.ambulances ?? '...'}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>Active fleet units</div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Active fleet units</div>
+                  <div className="stat-card-icon warning" aria-hidden="true">
+                    <Ambulance size={18} strokeWidth={1.8} />
+                  </div>
                 </div>
 
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #8b5cf6' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Ambulance Drivers</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#8b5cf6', marginTop: '4px' }}>
-                    {stats?.ambulanceDrivers ?? '...'}
+                <div className="stat-card accent-primary">
+                  <div>
+                    <div className="stat-card-label">Ambulance Drivers</div>
+                    <div className="stat-card-value">
+                      {stats?.ambulanceDrivers ?? '...'}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>Assigned personnel</div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Assigned personnel</div>
+                  <div className="stat-card-icon primary" aria-hidden="true">
+                    <User size={18} strokeWidth={1.8} />
+                  </div>
                 </div>
 
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #ef4444' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Active Emergencies</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#ef4444', marginTop: '4px' }}>
-                    {uniqueEmergencies.length}
+                <div className="stat-card accent-critical">
+                  <div>
+                    <div className="stat-card-label">Active Emergencies</div>
+                    <div className="stat-card-value critical">
+                      {uniqueEmergencies.length}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '4px' }}>Live SOS dispatches</div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Live SOS dispatches</div>
+                  <div className="stat-card-icon critical" aria-hidden="true">
+                    <Siren size={18} strokeWidth={1.8} />
+                  </div>
                 </div>
               </div>
 
               {/* Pending Approval / Registration Requests Banner */}
               {pendingApprovals && pendingApprovals.length > 0 && (
-                <div className="card" style={{ marginBottom: 'var(--space-4)', border: '1px solid #f59e0b', backgroundColor: '#fffbeb', padding: 'var(--space-4)' }}>
+                <div className="card" style={{ marginBottom: 'var(--space-4)', border: '1px solid var(--amber)', backgroundColor: 'var(--amber-bg)', padding: 'var(--space-4)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '20px' }}>⏳</span>
+                      <Clock size={18} strokeWidth={1.8} style={{ color: 'var(--amber-ink)' }} aria-hidden="true" />
                       <div>
-                        <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#92400e' }}>
+                        <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--amber-ink)' }}>
                           Pending Registration & Activation Requests ({pendingApprovals.length})
                         </h3>
-                        <p style={{ fontSize: '12px', color: '#b45309' }}>
+                        <p style={{ fontSize: '12px', color: 'var(--amber-ink)' }}>
                           These privileged accounts require System Admin approval before they can authenticate into their dashboards.
                         </p>
                       </div>
@@ -695,31 +760,33 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   </div>
 
                   <div className="table-wrapper">
-                    <table className="data-table" style={{ background: 'white' }}>
+                    <table className="data-table" style={{ background: 'var(--card)' }}>
                       <thead>
                         <tr>
-                          <th>Name</th>
-                          <th>Email</th>
-                          <th>Requested Role</th>
-                          <th>Association</th>
-                          <th>Status</th>
-                          <th>Action</th>
+                          <th scope="col">Name</th>
+                          <th scope="col">Email</th>
+                          <th scope="col">Requested Role</th>
+                          <th scope="col">Association</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">Action</th>
                         </tr>
                       </thead>
                       <tbody>
                         {pendingApprovals.map(p => (
                           <tr key={p.id}>
-                            <td style={{ fontWeight: 800 }}>{p.fullName || 'Unnamed User'}</td>
+                            <td style={{ fontWeight: 700 }}>{p.fullName || 'Unnamed User'}</td>
                             <td>{p.email}</td>
                             <td><StatusBadge status={p.role} size="sm" /></td>
                             <td>{p.hospitalId ? `Hospital #${p.hospitalId}` : p.ambulanceId ? `Ambulance #${p.ambulanceId}` : 'Platform'}</td>
                             <td><StatusBadge status="PENDING" size="sm" /></td>
                             <td style={{ display: 'flex', gap: '6px' }}>
-                              <button onClick={() => handleApproveUser(p.id)} className="btn btn-primary btn-sm" style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}>
-                                ✓ APPROVE
+                              <button type="button" onClick={() => handleApproveUser(p.id)} className="btn btn-success btn-sm">
+                                <Check size={16} strokeWidth={1.8} aria-hidden="true" />
+                                <span>APPROVE</span>
                               </button>
-                              <button onClick={() => handleRejectUser(p.id)} className="btn btn-secondary btn-sm" style={{ color: '#ef4444' }}>
-                                ✕ REJECT
+                              <button type="button" onClick={() => handleRejectUser(p.id)} className="btn btn-secondary btn-sm" style={{ color: 'var(--red-ink)' }}>
+                                <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                <span>REJECT</span>
                               </button>
                             </td>
                           </tr>
@@ -731,29 +798,30 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
               )}
               
               {/* Security and Approval Architecture Banner */}
-              <div className="card" style={{ padding: 'var(--space-5)', background: 'linear-gradient(135deg, #0a2540 0%, #1e3a8a 100%)', color: 'white', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
+              <div className="card" style={{ padding: 'var(--space-5)', background: 'linear-gradient(135deg, #0A1630 0%, #0D2145 100%)', color: '#FFFFFF', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
                   <div style={{ maxWidth: '800px', minWidth: 0, flex: '1 1 300px' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.1)', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, marginBottom: '8px' }}>
-                      🔒 MANDATORY BACKEND AUTHORIZATION
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.1)', padding: '4px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>
+                      <Lock size={14} strokeWidth={1.8} aria-hidden="true" />
+                      <span>MANDATORY BACKEND AUTHORIZATION</span>
                     </div>
-                    <h2 style={{ fontSize: '20px', fontWeight: 900, color: 'white', marginBottom: '8px' }}>
+                    <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#FFFFFF', marginBottom: '8px' }}>
                       Strict Privileged Registration & Zero Public Privilege Escalation
                     </h2>
-                    <p style={{ fontSize: '13px', color: '#cbd5e1', lineHeight: 1.6 }}>
+                    <p style={{ fontSize: '13px', color: '#CBD5E1', lineHeight: 1.6 }}>
                       In VitalGuard, privileged clinical and dispatch roles (<strong>DOCTOR</strong>, <strong>HOSPITAL_ADMIN</strong>, <strong>AMBULANCE_DRIVER</strong>, <strong>SYSTEM_ADMIN</strong>) are strictly forbidden from self-registering via the public portal. The backend verifies account activation before issuing sessions; unauthorized attempts to login receive: <em>"Your account has not been registered by the system administrator."</em>
                     </p>
                   </div>
-                  <div style={{ background: 'rgba(255,255,255,0.08)', padding: '12px 18px', borderRadius: 'var(--radius-lg)', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)', flexShrink: 0 }}>
-                    <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#93c5fd', fontWeight: 800 }}>Account Status Gate</div>
-                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>ACTIVE REQUIRED</div>
-                    <div style={{ fontSize: '10px', color: '#cbd5e1', marginTop: '4px' }}>PENDING / SUSPENDED = 403</div>
+                  <div style={{ background: 'rgba(255,255,255,0.08)', padding: '12px 18px', borderRadius: '14px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)', flexShrink: 0 }}>
+                    <div style={{ fontSize: '11px', color: '#93C5FD', fontWeight: 700 }}>Account Status Gate</div>
+                    <div style={{ fontSize: '18px', fontWeight: 800, color: '#5EEAD4', marginTop: '4px' }}>ACTIVE REQUIRED</div>
+                    <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '4px' }}>PENDING / SUSPENDED = 403</div>
                   </div>
                 </div>
 
                 {/* Emergency Flow Diagram */}
                 <div style={{ marginTop: 'var(--space-5)', paddingTop: 'var(--space-4)', borderTop: '1px solid rgba(255,255,255,0.15)', width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#93c5fd', marginBottom: '10px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#93C5FD', marginBottom: '10px' }}>
                     Live Emergency System Pipeline
                   </div>
                   <div style={{
@@ -764,46 +832,46 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     gap: '12px',
                     background: 'rgba(0,0,0,0.2)',
                     padding: '12px 16px',
-                    borderRadius: 'var(--radius-md)',
+                    borderRadius: '12px',
                     width: '100%',
                     maxWidth: '100%',
                     minWidth: 0,
                     boxSizing: 'border-box'
                   }}>
                     <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>👤</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>1. Patient</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Biometric SOS / Vitals</div>
+                      <div style={{ display: 'inline-flex', color: '#93C5FD', marginBottom: '4px' }} aria-hidden="true"><User size={18} strokeWidth={1.8} /></div>
+                      <div style={{ fontSize: '12px', fontWeight: 700 }}>1. Patient</div>
+                      <div style={{ fontSize: '11px', color: '#94A3B8' }}>Biometric SOS / Vitals</div>
                     </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
+                    <span style={{ color: '#38BDF8' }}>➔</span>
                     <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🚨</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>2. Emergency Request</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>AI Risk Triage</div>
+                      <div style={{ display: 'inline-flex', color: '#FCA5A5', marginBottom: '4px' }} aria-hidden="true"><Siren size={18} strokeWidth={1.8} /></div>
+                      <div style={{ fontSize: '12px', fontWeight: 700 }}>2. Emergency Request</div>
+                      <div style={{ fontSize: '11px', color: '#94A3B8' }}>AI Risk Triage</div>
                     </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
+                    <span style={{ color: '#38BDF8' }}>➔</span>
                     <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🏢</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>3. Hospital Hub</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Beds & Dept Allocated</div>
+                      <div style={{ display: 'inline-flex', color: '#5EEAD4', marginBottom: '4px' }} aria-hidden="true"><Building2 size={18} strokeWidth={1.8} /></div>
+                      <div style={{ fontSize: '12px', fontWeight: 700 }}>3. Hospital Hub</div>
+                      <div style={{ fontSize: '11px', color: '#94A3B8' }}>Beds & Dept Allocated</div>
                     </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
+                    <span style={{ color: '#38BDF8' }}>➔</span>
                     <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>👨‍⚕️</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>4. Specialist Doctor</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Duty Team Assigned</div>
+                      <div style={{ display: 'inline-flex', color: '#93C5FD', marginBottom: '4px' }} aria-hidden="true"><Stethoscope size={18} strokeWidth={1.8} /></div>
+                      <div style={{ fontSize: '12px', fontWeight: 700 }}>4. Specialist Doctor</div>
+                      <div style={{ fontSize: '11px', color: '#94A3B8' }}>Duty Team Assigned</div>
                     </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
+                    <span style={{ color: '#38BDF8' }}>➔</span>
                     <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🚑</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>5. Ambulance Unit</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>GPS Route Tracking</div>
+                      <div style={{ display: 'inline-flex', color: '#FDE68A', marginBottom: '4px' }} aria-hidden="true"><Ambulance size={18} strokeWidth={1.8} /></div>
+                      <div style={{ fontSize: '12px', fontWeight: 700 }}>5. Ambulance Unit</div>
+                      <div style={{ fontSize: '11px', color: '#94A3B8' }}>GPS Route Tracking</div>
                     </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
+                    <span style={{ color: '#38BDF8' }}>➔</span>
                     <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🏁</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>6. Driver Pickup</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Transit to Hospital</div>
+                      <div style={{ display: 'inline-flex', color: '#5EEAD4', marginBottom: '4px' }} aria-hidden="true"><Flag size={18} strokeWidth={1.8} /></div>
+                      <div style={{ fontSize: '12px', fontWeight: 700 }}>6. Driver Pickup</div>
+                      <div style={{ fontSize: '11px', color: '#94A3B8' }}>Transit to Hospital</div>
                     </div>
                   </div>
                 </div>
@@ -813,20 +881,22 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
                 <div className="card" style={{ padding: 'var(--space-4)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '24px' }}>👨‍⚕️</span>
+                    <span style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--blue-bg)', color: 'var(--blue-ink)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
+                      <Stethoscope size={18} strokeWidth={1.8} />
+                    </span>
                     <div>
-                      <h3 style={{ fontSize: '15px', fontWeight: 800 }}>Doctor Management</h3>
-                      <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>Register and assign specialist doctors</p>
+                      <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Doctor Management</h3>
+                      <p style={{ fontSize: '12px', color: 'var(--mute)' }}>Register and assign specialist doctors</p>
                     </div>
                   </div>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginBottom: '14px', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '12px', color: 'var(--mute)', marginBottom: '14px', lineHeight: 1.5 }}>
                     Register verified physicians, assign them to affiliated hospitals, and activate/deactivate emergency response privileges.
                   </p>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => setActiveModal('register-doctor')} className="btn btn-primary btn-sm">
+                    <button type="button" onClick={() => setActiveModal('register-doctor')} className="btn btn-primary btn-sm">
                       + Register Doctor
                     </button>
-                    <button onClick={() => handleTabChange('doctors')} className="btn btn-secondary btn-sm">
+                    <button type="button" onClick={() => handleTabChange('doctors')} className="btn btn-secondary btn-sm">
                       View All ({doctors.length})
                     </button>
                   </div>
@@ -834,20 +904,22 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
 
                 <div className="card" style={{ padding: 'var(--space-4)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '24px' }}>🏥</span>
+                    <span style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--teal-bg)', color: 'var(--teal-ink)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
+                      <Building2 size={18} strokeWidth={1.8} />
+                    </span>
                     <div>
-                      <h3 style={{ fontSize: '15px', fontWeight: 800 }}>Hospital Admins</h3>
-                      <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>Federated Hospital Command</p>
+                      <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Hospital Admins</h3>
+                      <p style={{ fontSize: '12px', color: 'var(--mute)' }}>Federated Hospital Command</p>
                     </div>
                   </div>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginBottom: '14px', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '12px', color: 'var(--mute)', marginBottom: '14px', lineHeight: 1.5 }}>
                     Provision hospital staff administrators with strict data isolation to ensure they only view their hospital's emergencies.
                   </p>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => setActiveModal('register-admin')} className="btn btn-primary btn-sm">
+                    <button type="button" onClick={() => setActiveModal('register-admin')} className="btn btn-primary btn-sm">
                       + Register Admin
                     </button>
-                    <button onClick={() => handleTabChange('hospital-admins')} className="btn btn-secondary btn-sm">
+                    <button type="button" onClick={() => handleTabChange('hospital-admins')} className="btn btn-secondary btn-sm">
                       View All ({hospitalAdmins.length})
                     </button>
                   </div>
@@ -855,20 +927,22 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
 
                 <div className="card" style={{ padding: 'var(--space-4)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '24px' }}>🚑</span>
+                    <span style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--amber-bg)', color: 'var(--amber-ink)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
+                      <Ambulance size={18} strokeWidth={1.8} />
+                    </span>
                     <div>
-                      <h3 style={{ fontSize: '15px', fontWeight: 800 }}>Ambulance Drivers</h3>
-                      <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>Emergency Fleet Dispatch</p>
+                      <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Ambulance Drivers</h3>
+                      <p style={{ fontSize: '12px', color: 'var(--mute)' }}>Emergency Fleet Dispatch</p>
                     </div>
                   </div>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginBottom: '14px', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '12px', color: 'var(--mute)', marginBottom: '14px', lineHeight: 1.5 }}>
                     Assign authorized drivers to ambulance units with live telemetry and GPS dispatch permissions.
                   </p>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => setActiveModal('register-driver')} className="btn btn-primary btn-sm">
+                    <button type="button" onClick={() => setActiveModal('register-driver')} className="btn btn-primary btn-sm">
                       + Register Driver
                     </button>
-                    <button onClick={() => handleTabChange('drivers')} className="btn btn-secondary btn-sm">
+                    <button type="button" onClick={() => handleTabChange('drivers')} className="btn btn-secondary btn-sm">
                       View All ({drivers.length})
                     </button>
                   </div>
@@ -881,20 +955,22 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <h3 className="card-title">Live System Emergencies ({uniqueEmergencies.length})</h3>
                     {uniqueEmergencies.length > 0 && (
-                      <span className="badge badge-critical" style={{ fontSize: '11px', animation: 'pulse 2s infinite' }}>
+                      <span className="badge badge-critical" style={{ fontSize: '11px' }}>
                         ● {uniqueEmergencies.filter(e => e.severity === 'CRITICAL').length} CRITICAL
                       </span>
                     )}
                   </div>
-                  <button onClick={() => handleTabChange('emergencies')} className="btn btn-secondary btn-sm">
+                  <button type="button" onClick={() => handleTabChange('emergencies')} className="btn btn-secondary btn-sm">
                     Open Incident Command Center →
                   </button>
                 </div>
                 <div className="card-content">
                   {uniqueEmergencies.length === 0 ? (
-                    <div style={{ padding: '30px', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                      <div style={{ fontSize: '32px', marginBottom: '8px' }}>🛡️</div>
-                      <div style={{ fontWeight: 700 }}>No Active Emergencies in the Network</div>
+                    <div style={{ padding: '30px', textAlign: 'center', color: 'var(--mute)' }}>
+                      <div style={{ display: 'inline-flex', color: 'var(--teal)', marginBottom: '8px' }} aria-hidden="true">
+                        <Shield size={18} strokeWidth={1.8} />
+                      </div>
+                      <div style={{ fontWeight: 700, color: 'var(--ink)' }}>No Active Emergencies in the Network</div>
                       <div style={{ fontSize: '12px', marginTop: '4px' }}>All emergency queues and ambulance dispatches are clear. Telemetry synchronized.</div>
                     </div>
                   ) : (
@@ -902,14 +978,14 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                       <table className="data-table">
                         <thead>
                           <tr>
-                            <th>SOS ID</th>
-                            <th>Patient</th>
-                            <th>Hospital</th>
-                            <th>Specialist Doctor</th>
-                            <th>Ambulance</th>
-                            <th>Severity</th>
-                            <th>Status</th>
-                            <th>Action</th>
+                            <th scope="col">SOS ID</th>
+                            <th scope="col">Patient</th>
+                            <th scope="col">Hospital</th>
+                            <th scope="col">Specialist Doctor</th>
+                            <th scope="col">Ambulance</th>
+                            <th scope="col">Severity</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Action</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -984,14 +1060,14 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Doctor Name</th>
-                        <th>Email / Account</th>
-                        <th>Phone</th>
-                        <th>Specialization</th>
-                        <th>Hospital</th>
-                        <th>Duty / Available</th>
-                        <th>Account Status</th>
-                        <th>Actions</th>
+                        <th scope="col">Doctor Name</th>
+                        <th scope="col">Email / Account</th>
+                        <th scope="col">Phone</th>
+                        <th scope="col">Specialization</th>
+                        <th scope="col">Hospital</th>
+                        <th scope="col">Duty / Available</th>
+                        <th scope="col">Account Status</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1086,13 +1162,13 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Admin Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Assigned Hospital</th>
-                        <th>Role</th>
-                        <th>Account Status</th>
-                        <th>Actions</th>
+                        <th scope="col">Admin Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Phone</th>
+                        <th scope="col">Assigned Hospital</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Account Status</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1168,13 +1244,13 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Driver Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Assigned Ambulance</th>
-                        <th>Station Affinity</th>
-                        <th>Account Status</th>
-                        <th>Actions</th>
+                        <th scope="col">Driver Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Phone</th>
+                        <th scope="col">Assigned Ambulance</th>
+                        <th scope="col">Station Affinity</th>
+                        <th scope="col">Account Status</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1256,35 +1332,49 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
                         <div>
                           <h4 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-gray-900)' }}>{h.name}</h4>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', fontFamily: 'monospace' }}>
-                            📍 Lat: {h.lat?.toFixed(4)}, Lng: {h.lng?.toFixed(4)}
+                          <div style={{ fontSize: '11px', color: 'var(--mute)', fontFamily: 'monospace', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+                            <MapPin size={14} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                            <span>Lat: {h.lat?.toFixed(4)}, Lng: {h.lng?.toFixed(4)}</span>
                           </div>
                         </div>
                         <StatusBadge status="ACTIVE" size="sm" />
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', margin: '12px 0', padding: '10px', background: 'var(--color-gray-50)', borderRadius: 'var(--radius-md)' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', margin: '12px 0', padding: '10px', background: 'var(--surface-subtle)', borderRadius: '10px' }}>
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Available Beds</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: '#10b981' }}>{h.availableBeds} / {h.totalBeds}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Available Beds</div>
+                          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--teal-ink)', fontVariantNumeric: 'tabular-nums' }}>{h.availableBeds} / {h.totalBeds}</div>
                         </div>
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Specialists</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary)' }}>{h.doctorsCount || h.totalDoctors}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Specialists</div>
+                          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--blue-ink)', fontVariantNumeric: 'tabular-nums' }}>{h.doctorsCount || h.totalDoctors}</div>
                         </div>
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Ambulance Fleet</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: '#f59e0b' }}>{h.ambulancesCount || 1} units</div>
+                          <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Ambulance Fleet</div>
+                          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--amber-ink)', fontVariantNumeric: 'tabular-nums' }}>{h.ambulancesCount || 1} units</div>
                         </div>
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Hospital Rating</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: '#eab308' }}>★ {h.rating || 4.8}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Hospital Rating</div>
+                          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--amber-ink)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Star size={16} strokeWidth={1.8} aria-hidden="true" />
+                            <span>{h.rating || 4.8}</span>
+                          </div>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '12px', color: h.activeEmergencies > 0 ? '#ef4444' : 'var(--color-gray-500)', fontWeight: 700 }}>
-                          {h.activeEmergencies > 0 ? `🚨 ${h.activeEmergencies} Active Emergencies` : '✓ Normal Triage Load'}
+                        <span style={{ fontSize: '12px', color: h.activeEmergencies > 0 ? 'var(--red-ink)' : 'var(--mute)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          {h.activeEmergencies > 0 ? (
+                            <>
+                              <Siren size={14} strokeWidth={1.8} aria-hidden="true" />
+                              <span>{h.activeEmergencies} Active Emergencies</span>
+                            </>
+                          ) : (
+                            <>
+                              <Check size={14} strokeWidth={1.8} aria-hidden="true" />
+                              <span>Normal Triage Load</span>
+                            </>
+                          )}
                         </span>
                         <button 
                           onClick={() => { setModalItem(h); setActiveModal('view-hospital'); }}
@@ -1322,28 +1412,28 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Unit ID</th>
-                        <th>Station Affinity</th>
-                        <th>Assigned Driver</th>
-                        <th>Fleet Status</th>
-                        <th>Coordinates</th>
-                        <th>Current Emergency</th>
-                        <th>Actions</th>
+                        <th scope="col">Unit ID</th>
+                        <th scope="col">Station Affinity</th>
+                        <th scope="col">Assigned Driver</th>
+                        <th scope="col">Fleet Status</th>
+                        <th scope="col">Coordinates</th>
+                        <th scope="col">Current Emergency</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {ambulances.map(a => (
                         <tr key={a.id}>
-                          <td style={{ fontWeight: 800, fontSize: '14px' }}>{a.unitId}</td>
+                          <td style={{ fontWeight: 700, fontSize: '14px' }}>{a.unitId}</td>
                           <td>{a.hospitalName || 'City Central'}</td>
                           <td>
                             {a.driverName ? (
                               <div>
                                 <strong>{a.driverName}</strong>
-                                <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{a.driverEmail}</div>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>{a.driverEmail}</div>
                               </div>
                             ) : (
-                              <span style={{ color: 'var(--color-gray-400)', fontStyle: 'italic' }}>Unassigned</span>
+                              <span style={{ color: 'var(--mute)', fontStyle: 'italic' }}>Unassigned</span>
                             )}
                           </td>
                           <td><StatusBadge status={a.status || 'AVAILABLE'} size="sm" /></td>
@@ -1353,10 +1443,11 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           <td>
                             {a.currentEmergencyId ? (
                               <span className="badge badge-critical" style={{ fontSize: '11px' }}>
-                                🚨 SOS-{a.currentEmergencyId} ({a.currentEmergencySeverity || 'ACTIVE'})
+                                <Siren size={14} strokeWidth={1.8} aria-hidden="true" />
+                                <span>SOS-{a.currentEmergencyId} ({a.currentEmergencySeverity || 'ACTIVE'})</span>
                               </span>
                             ) : (
-                              <span style={{ color: '#10b981', fontSize: '12px', fontWeight: 600 }}>✓ Available</span>
+                              <span style={{ color: 'var(--teal-ink)', fontSize: '12px', fontWeight: 600 }}>✓ Available</span>
                             )}
                           </td>
                           <td>
@@ -1416,10 +1507,11 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                       type="button"
                       onClick={() => { wsRefresh(); fetchAllData(); }}
                       className="btn btn-secondary btn-sm"
-                      style={{ background: 'rgba(255,255,255,0.15)', color: 'white', borderColor: 'rgba(255,255,255,0.3)', fontWeight: 700 }}
+                      style={{ background: 'rgba(255,255,255,0.15)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.3)', fontWeight: 600 }}
                       title="Force manual sync with backend"
                     >
-                      🔄 Force Sync
+                      <RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" />
+                      <span>Force Sync</span>
                     </button>
                   </div>
                 </div>
@@ -1432,7 +1524,7 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="🔍 Search by SOS ID, Patient name/UID, Symptoms, or Hospital..."
+                      placeholder="Search by SOS ID, Patient name/UID, Symptoms, or Hospital..."
                       value={emergencySearchQuery}
                       onChange={e => setEmergencySearchQuery(e.target.value)}
                       style={{ fontSize: '13px' }}
@@ -1440,7 +1532,7 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   </div>
 
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-600)' }}>Severity:</label>
+                    <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)' }}>Severity:</label>
                     <select
                       className="form-select"
                       value={emergencySeverityFilter}
@@ -1448,10 +1540,10 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                       style={{ fontSize: '12px', padding: '6px 10px', minWidth: '120px' }}
                     >
                       <option value="ALL">All Severities</option>
-                      <option value="CRITICAL">🚨 CRITICAL Only</option>
-                      <option value="HIGH">⚠️ HIGH Only</option>
-                      <option value="MODERATE">🟡 MODERATE Only</option>
-                      <option value="LOW">🟢 LOW Only</option>
+                      <option value="CRITICAL">CRITICAL Only</option>
+                      <option value="HIGH">HIGH Only</option>
+                      <option value="MODERATE">MODERATE Only</option>
+                      <option value="LOW">LOW Only</option>
                     </select>
 
                     <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-600)', marginLeft: '6px' }}>Status:</label>
@@ -1503,15 +1595,16 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                 <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
                   <div className="card-header" style={{ padding: 'var(--space-3) var(--space-4)', background: 'var(--color-gray-50)', borderBottom: '1px solid var(--color-gray-200)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <h3 style={{ fontSize: '14px', fontWeight: 800, margin: 0, color: 'var(--color-gray-900)' }}>
-                        🚨 Active Incidents Queue ({filteredEmergencies.length})
+                      <h3 style={{ fontSize: '14px', fontWeight: 700, margin: 0, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Siren size={16} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
+                        <span>Active Incidents Queue ({filteredEmergencies.length})</span>
                       </h3>
-                      <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--mute)' }}>
                         Ranked by clinical severity & recency
                       </span>
                     </div>
                     {filteredEmergencies.length > 0 && (
-                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary-600)' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--blue-ink)' }}>
                         {selectedEmergency ? `Selected: SOS-${selectedEmergency.id}` : 'Select to inspect'}
                       </span>
                     )}
@@ -1519,9 +1612,11 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
 
                   <div style={{ maxHeight: '680px', overflowY: 'auto', padding: 'var(--space-3)' }}>
                     {filteredEmergencies.length === 0 ? (
-                      <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                        <div style={{ fontSize: '36px', marginBottom: '8px' }}>🛡️</div>
-                        <strong style={{ fontSize: '14px', color: 'var(--color-gray-700)' }}>No Incidents Found</strong>
+                      <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--mute)' }}>
+                        <div style={{ display: 'inline-flex', color: 'var(--teal)', marginBottom: '8px' }} aria-hidden="true">
+                          <Shield size={18} strokeWidth={1.8} />
+                        </div>
+                        <strong style={{ fontSize: '14px', color: 'var(--ink)', display: 'block' }}>No Incidents Found</strong>
                         <p style={{ fontSize: '12px', margin: '4px 0 0 0' }}>
                           {uniqueEmergencies.length === 0 
                             ? 'All network queues clear. No active emergencies reported.' 
@@ -1539,66 +1634,69 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                               onClick={() => setSelectedEmergency(e)}
                               style={{
                                 padding: '12px 14px',
-                                borderRadius: 'var(--radius-md)',
+                                borderRadius: '12px',
                                 border: isSelected 
-                                  ? '2px solid var(--color-primary-600)' 
+                                  ? '2px solid var(--blue)' 
                                   : isCritical 
-                                    ? '1px solid #FECACA' 
-                                    : '1px solid var(--color-gray-200)',
+                                    ? '1px solid var(--red)' 
+                                    : '1px solid var(--line)',
                                 background: isSelected 
-                                  ? '#eff6ff' 
+                                  ? 'var(--blue-bg)' 
                                   : isCritical 
-                                    ? '#FEF2F2' 
-                                    : 'white',
+                                    ? 'var(--red-bg)' 
+                                    : 'var(--card)',
                                 cursor: 'pointer',
                                 transition: 'all 0.15s ease',
-                                boxShadow: isSelected ? '0 2px 8px rgba(37, 99, 235, 0.15)' : 'none',
                                 position: 'relative'
                               }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                  {isCritical && <span style={{ color: '#DC2626', animation: 'pulse 1.5s infinite' }}>🚨</span>}
-                                  <strong style={{ fontSize: '13px', color: isCritical ? '#991B1B' : 'var(--color-gray-900)' }}>
+                                  {isCritical && <Siren size={14} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />}
+                                  <strong style={{ fontSize: '13px', color: isCritical ? 'var(--red-ink)' : 'var(--ink)' }}>
                                     SOS-{e.id}
                                   </strong>
                                   <StatusBadge status={e.severity} size="sm" />
                                 </div>
-                                <span style={{ fontSize: '11px', fontWeight: 800, color: isCritical ? '#DC2626' : 'var(--color-gray-600)', background: isCritical ? '#FEE2E2' : 'var(--color-gray-100)', padding: '1px 6px', borderRadius: '4px' }}>
+                                <span style={{ fontSize: '11px', fontWeight: 700, color: isCritical ? 'var(--red-ink)' : 'var(--mute)', background: isCritical ? 'var(--card)' : 'var(--surface-subtle)', padding: '2px 6px', borderRadius: '6px' }}>
                                   Risk {e.riskScore ?? 85}/100
                                 </span>
                               </div>
 
-                              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-800)', marginBottom: '3px' }}>
+                              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink)', marginBottom: '3px' }}>
                                 {e.patientName || e.patientUid || 'Emergency Patient'}
                               </div>
 
-                              <div style={{ fontSize: '11px', color: 'var(--color-gray-600)', marginBottom: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <div style={{ fontSize: '12px', color: 'var(--mute)', marginBottom: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 <strong>Symptoms:</strong> {e.symptoms || 'Acute distress / Cardiac risk detected'}
                               </div>
 
                               {/* Telemetry Chips */}
                               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
                                 {e.heartRate && (
-                                  <span style={{ fontSize: '10px', background: '#FEE2E2', color: '#991B1B', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    ❤️ {e.heartRate} bpm
+                                  <span style={{ fontSize: '11px', background: 'var(--red-bg)', color: 'var(--red-ink)', padding: '2px 6px', borderRadius: '6px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <HeartPulse size={12} strokeWidth={1.8} aria-hidden="true" />
+                                    <span>{e.heartRate} bpm</span>
                                   </span>
                                 )}
                                 {e.oxygenLevel && (
-                                  <span style={{ fontSize: '10px', background: '#E0F2FE', color: '#0369A1', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    🫁 {e.oxygenLevel}% SpO2
+                                  <span style={{ fontSize: '11px', background: 'var(--blue-bg)', color: 'var(--blue-ink)', padding: '2px 6px', borderRadius: '6px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <Wind size={12} strokeWidth={1.8} aria-hidden="true" />
+                                    <span>{e.oxygenLevel}% SpO2</span>
                                   </span>
                                 )}
                                 {e.bloodPressure && (
-                                  <span style={{ fontSize: '10px', background: '#FEF3C7', color: '#92400E', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    🩺 {e.bloodPressure}
+                                  <span style={{ fontSize: '11px', background: 'var(--amber-bg)', color: 'var(--amber-ink)', padding: '2px 6px', borderRadius: '6px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <Stethoscope size={12} strokeWidth={1.8} aria-hidden="true" />
+                                    <span>{e.bloodPressure}</span>
                                   </span>
                                 )}
                               </div>
 
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--color-gray-500)', borderTop: '1px dashed var(--color-gray-200)', paddingTop: '6px' }}>
-                                <span title={e.hospital?.name || 'Assigned Hospital'}>
-                                  🏥 {e.hospital?.name ? (e.hospital.name.length > 18 ? e.hospital.name.slice(0, 18) + '...' : e.hospital.name) : (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigning...')}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--mute)', borderTop: '1px dashed var(--line)', paddingTop: '6px' }}>
+                                <span title={e.hospital?.name || 'Assigned Hospital'} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                  <Building2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                                  <span>{e.hospital?.name ? (e.hospital.name.length > 18 ? e.hospital.name.slice(0, 18) + '...' : e.hospital.name) : (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigning...')}</span>
                                 </span>
                                 <StatusBadge status={e.status} size="sm" />
                               </div>
@@ -1613,10 +1711,12 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                 {/* RIGHT PANE: Selected Incident Command & Live Telemetry Console */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
                   {!selectedEmergency ? (
-                    <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                      <div style={{ fontSize: '42px', marginBottom: '12px' }}>📡</div>
-                      <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-gray-800)' }}>No Incident Selected</h3>
-                      <p style={{ fontSize: '13px', maxWidth: '380px', margin: '6px auto 0 auto', color: 'var(--color-gray-600)' }}>
+                    <div className="empty-state" style={{ padding: '60px 20px' }}>
+                      <div className="empty-state-icon" aria-hidden="true">
+                        <Radio size={18} strokeWidth={1.8} />
+                      </div>
+                      <h3 className="empty-state-title">No Incident Selected</h3>
+                      <p className="empty-state-text">
                         Select any emergency incident from the active queue to view live GPS dispatch telemetry, patient vitals, hospital triage status, and execute administrative actions.
                       </p>
                     </div>
@@ -1641,14 +1741,14 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid var(--color-gray-200)', paddingBottom: '12px', marginBottom: '12px' }}>
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                                <span style={{ fontSize: '20px' }}>🚨</span>
-                                <h2 style={{ fontSize: '18px', fontWeight: 900, margin: 0, color: 'var(--color-gray-900)' }}>
+                                <Siren size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
+                                <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--ink)' }}>
                                   Incident Command: SOS-{e.id}
                                 </h2>
                                 <StatusBadge status={e.severity} size="sm" />
                                 <StatusBadge status={e.status} size="sm" />
                               </div>
-                              <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
+                              <div style={{ fontSize: '12px', color: 'var(--mute)' }}>
                                 Patient: <strong>{e.patientName || e.patientUid}</strong> ({e.patientUid}) • Reported: <strong>{e.createdAt ? new Date(e.createdAt).toLocaleString() : 'Just now'}</strong>
                               </div>
                             </div>
@@ -1659,10 +1759,11 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                                 type="button"
                                 disabled={emergencyActionLoading !== null}
                                 onClick={() => handleResolveEmergency(e.id)}
-                                className="btn btn-primary btn-sm"
-                                style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontWeight: 700 }}
+                                className="btn btn-success btn-sm"
+                                style={{ fontWeight: 700 }}
                               >
-                                {emergencyActionLoading === 'resolve' ? 'Resolving...' : '✓ Resolve Incident'}
+                                <Check size={16} strokeWidth={1.8} aria-hidden="true" />
+                                <span>{emergencyActionLoading === 'resolve' ? 'Resolving...' : 'Resolve Incident'}</span>
                               </button>
 
                               <button
@@ -1673,9 +1774,10 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                                   setIsCancelEmergencyConfirmOpen(true);
                                 }}
                                 className="btn btn-secondary btn-sm"
-                                style={{ color: '#DC2626', borderColor: '#FCA5A5', fontWeight: 700, backgroundColor: '#FEF2F2' }}
+                                style={{ color: 'var(--red-ink)', borderColor: 'var(--red)', fontWeight: 700, backgroundColor: 'var(--red-bg)' }}
                               >
-                                {emergencyActionLoading === 'cancel' ? 'Cancelling...' : '✕ Cancel Incident'}
+                                <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                <span>{emergencyActionLoading === 'cancel' ? 'Cancelling...' : 'Cancel Incident'}</span>
                               </button>
 
                               {(!e.ambulanceId && !e.ambulance?.unitId) && (
@@ -1684,9 +1786,10 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                                   disabled={emergencyActionLoading !== null}
                                   onClick={() => handleDispatchAmbulance(e.id)}
                                   className="btn btn-secondary btn-sm"
-                                  style={{ color: '#0369A1', borderColor: '#7DD3FC', fontWeight: 700, backgroundColor: '#F0F9FF' }}
+                                  style={{ color: 'var(--blue-ink)', borderColor: 'var(--blue)', fontWeight: 700, backgroundColor: 'var(--blue-bg)' }}
                                 >
-                                  {emergencyActionLoading === 'dispatch' ? 'Dispatching...' : '🚑 Dispatch Ambulance'}
+                                  <Ambulance size={16} strokeWidth={1.8} aria-hidden="true" />
+                                  <span>{emergencyActionLoading === 'dispatch' ? 'Dispatching...' : 'Dispatch Ambulance'}</span>
                                 </button>
                               )}
 
@@ -1696,25 +1799,26 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                                 className="btn btn-secondary btn-sm"
                                 style={{ fontWeight: 600 }}
                               >
-                                🏥 Hospital Details / Override
+                                <Building2 size={16} strokeWidth={1.8} aria-hidden="true" />
+                                <span>Hospital Details / Override</span>
                               </button>
                             </div>
                           </div>
 
                           {/* Quick Risk Score & Priority Alert Banner */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FEF2F2', padding: '10px 14px', borderRadius: 'var(--radius-md)', border: '1px solid #FECACA' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--red-bg)', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--red)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>⚠️</span>
+                              <AlertTriangle size={18} strokeWidth={1.8} style={{ color: 'var(--red-ink)' }} aria-hidden="true" />
                               <div>
-                                <strong style={{ fontSize: '12px', color: '#991B1B' }}>
+                                <strong style={{ fontSize: '12px', color: 'var(--red-ink)' }}>
                                   AI Risk Severity Assessment: {e.severity} ({e.riskScore ?? 88}/100)
                                 </strong>
-                                <div style={{ fontSize: '11px', color: '#7F1D1D' }}>
+                                <div style={{ fontSize: '12px', color: 'var(--red-ink)' }}>
                                   Chief Complaint: {e.symptoms || 'Acute symptoms requiring emergency triage'}
                                 </div>
                               </div>
                             </div>
-                            <span style={{ fontSize: '11px', background: '#DC2626', color: 'white', padding: '3px 8px', borderRadius: '4px', fontWeight: 800 }}>
+                            <span style={{ fontSize: '11px', background: 'var(--red)', color: '#FFFFFF', padding: '3px 8px', borderRadius: '6px', fontWeight: 700 }}>
                               PRIORITY 1
                             </span>
                           </div>
@@ -1723,11 +1827,12 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                         {/* Live Route & GPS Telemetry Panel */}
                         <div className="card" style={{ padding: 'var(--space-4)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                            <h3 style={{ fontSize: '14px', fontWeight: 800, margin: 0 }}>
-                              🗺️ Live Incident GPS Tracking & Dispatch Routing
+                            <h3 style={{ fontSize: '14px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <MapIcon size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                              <span>Live Incident GPS Tracking & Dispatch Routing</span>
                             </h3>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '11px' }}>
-                              <span style={{ color: ambCoords ? '#10b981' : '#f59e0b', fontWeight: 700 }}>
+                              <span style={{ color: ambCoords ? 'var(--teal-ink)' : 'var(--amber-ink)', fontWeight: 700 }}>
                                 {ambCoords ? '● Real-Time GPS Active' : '● Vehicle Coordinates Simulated / Standby'}
                               </span>
                             </div>
@@ -1752,36 +1857,36 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           {/* Card 1: Patient Telemetry & Vitals */}
                           <div className="card" style={{ padding: 'var(--space-4)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>👤</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Patient Telemetry & Vitals</h4>
+                              <User size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                              <h4 style={{ fontSize: '13px', fontWeight: 700, margin: 0 }}>Patient Telemetry & Vitals</h4>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12px' }}>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Heart Rate</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: '#DC2626' }}>
-                                  {e.heartRate || 108} <span style={{ fontSize: '10px', fontWeight: 400 }}>bpm</span>
+                              <div style={{ background: 'var(--surface-subtle)', padding: '8px', borderRadius: '8px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Heart Rate</div>
+                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--red-ink)', fontVariantNumeric: 'tabular-nums' }}>
+                                  {e.heartRate || 108} <span style={{ fontSize: '11px', fontWeight: 500 }}>bpm</span>
                                 </div>
                               </div>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Blood Oxygen</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: '#0284C7' }}>
-                                  {e.oxygenLevel || 91} <span style={{ fontSize: '10px', fontWeight: 400 }}>% SpO2</span>
+                              <div style={{ background: 'var(--surface-subtle)', padding: '8px', borderRadius: '8px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Blood Oxygen</div>
+                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--blue-ink)', fontVariantNumeric: 'tabular-nums' }}>
+                                  {e.oxygenLevel || 91} <span style={{ fontSize: '11px', fontWeight: 500 }}>% SpO2</span>
                                 </div>
                               </div>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Blood Pressure</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-gray-800)' }}>
+                              <div style={{ background: 'var(--surface-subtle)', padding: '8px', borderRadius: '8px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Blood Pressure</div>
+                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>
                                   {e.bloodPressure || '142/92'}
                                 </div>
                               </div>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Respiratory Rate</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-gray-800)' }}>
-                                  {e.respiratoryRate || 24} <span style={{ fontSize: '10px', fontWeight: 400 }}>rpm</span>
+                              <div style={{ background: 'var(--surface-subtle)', padding: '8px', borderRadius: '8px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Respiratory Rate</div>
+                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>
+                                  {e.respiratoryRate || 24} <span style={{ fontSize: '11px', fontWeight: 500 }}>rpm</span>
                                 </div>
                               </div>
                             </div>
-                            <div style={{ marginTop: '10px', fontSize: '11px', color: 'var(--color-gray-600)', borderTop: '1px solid var(--color-gray-200)', paddingTop: '8px' }}>
+                            <div style={{ marginTop: '10px', fontSize: '12px', color: 'var(--mute)', borderTop: '1px solid var(--line)', paddingTop: '8px' }}>
                               <div><strong>Patient UID:</strong> {e.patientUid || 'LKT01'}</div>
                               <div><strong>GPS Coords:</strong> {(e.patientLatitude || 12.9716)?.toFixed(4)}, {(e.patientLongitude || 77.5946)?.toFixed(4)}</div>
                             </div>
@@ -1790,30 +1895,30 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           {/* Card 2: Assigned Hospital & Doctor */}
                           <div className="card" style={{ padding: 'var(--space-4)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>🏥</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Assigned Hospital & Clinical Unit</h4>
+                              <Building2 size={18} strokeWidth={1.8} style={{ color: 'var(--teal)' }} aria-hidden="true" />
+                              <h4 style={{ fontSize: '13px', fontWeight: 700, margin: 0 }}>Assigned Hospital & Clinical Unit</h4>
                             </div>
                             <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                               <div>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Hospital Name</div>
-                                <div style={{ fontWeight: 800, fontSize: '13px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Hospital Name</div>
+                                <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--ink)' }}>
                                   {e.hospital?.name || (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigned Nearest ER')}
                                 </div>
                               </div>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Available Beds</div>
-                                  <div style={{ fontWeight: 800 }}>{e.hospital?.availableBeds ?? 14} / {e.hospital?.totalBeds ?? 100}</div>
+                                <div style={{ background: 'var(--surface-subtle)', padding: '6px 8px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Available Beds</div>
+                                  <div style={{ fontWeight: 700 }}>{e.hospital?.availableBeds ?? 14} / {e.hospital?.totalBeds ?? 100}</div>
                                 </div>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Triage Status</div>
-                                  <div style={{ fontWeight: 800, color: '#10b981' }}>ACCEPTED</div>
+                                <div style={{ background: 'var(--surface-subtle)', padding: '6px 8px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Triage Status</div>
+                                  <div style={{ fontWeight: 700, color: 'var(--teal-ink)' }}>ACCEPTED</div>
                                 </div>
                               </div>
-                              <div style={{ marginTop: '4px', borderTop: '1px solid var(--color-gray-200)', paddingTop: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Assigned Specialist Doctor</div>
+                              <div style={{ marginTop: '4px', borderTop: '1px solid var(--line)', paddingTop: '6px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Assigned Specialist Doctor</div>
                                 <div style={{ fontWeight: 700 }}>{e.doctor?.name || (e.doctorId ? `Doctor #${e.doctorId}` : 'Emergency On-Call Physician')}</div>
-                                <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{e.doctor?.specialization || 'Cardiology / Acute Care'}</div>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>{e.doctor?.specialization || 'Cardiology / Acute Care'}</div>
                               </div>
                             </div>
                           </div>
@@ -1821,29 +1926,29 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           {/* Card 3: Dispatched Ambulance & Driver */}
                           <div className="card" style={{ padding: 'var(--space-4)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>🚑</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Ambulance Fleet Telemetry</h4>
+                              <Ambulance size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
+                              <h4 style={{ fontSize: '13px', fontWeight: 700, margin: 0 }}>Ambulance Fleet Telemetry</h4>
                             </div>
                             <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                               <div>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Dispatched Unit</div>
-                                <div style={{ fontWeight: 800, fontSize: '13px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Dispatched Unit</div>
+                                <div style={{ fontWeight: 700, fontSize: '13px' }}>
                                   {ambUnitId}
                                 </div>
                               </div>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Driver</div>
+                                <div style={{ background: 'var(--surface-subtle)', padding: '6px 8px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Driver</div>
                                   <div style={{ fontWeight: 700 }}>{driverName}</div>
                                 </div>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Status</div>
+                                <div style={{ background: 'var(--surface-subtle)', padding: '6px 8px', borderRadius: '6px' }}>
+                                  <div style={{ fontSize: '11px', color: 'var(--mute)' }}>Status</div>
                                   <div><StatusBadge status={ambStatus} size="sm" /></div>
                                 </div>
                               </div>
-                              <div style={{ marginTop: '4px', borderTop: '1px solid var(--color-gray-200)', paddingTop: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>GPS Live Stream Coordinates</div>
-                                <div style={{ fontFamily: 'monospace', fontSize: '11px', color: 'var(--color-gray-700)' }}>
+                              <div style={{ marginTop: '4px', borderTop: '1px solid var(--line)', paddingTop: '6px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--mute)' }}>GPS Live Stream Coordinates</div>
+                                <div style={{ fontFamily: 'monospace', fontSize: '11px', color: 'var(--mute)' }}>
                                   {ambCoords ? `${ambCoords[0]?.toFixed(4)}, ${ambCoords[1]?.toFixed(4)}` : 'Awaiting mobile device ping'}
                                 </div>
                               </div>
@@ -1853,8 +1958,8 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           {/* Card 4: Event Audit Trail Timeline */}
                           <div className="card" style={{ padding: 'var(--space-4)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>📜</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Incident Timeline & Audit Trail</h4>
+                              <ScrollText size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                              <h4 style={{ fontSize: '13px', fontWeight: 700, margin: 0 }}>Incident Timeline & Audit Trail</h4>
                             </div>
                             <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11px' }}>
                               {selectedEmergencyTimeline.length > 0 ? (
@@ -1951,14 +2056,14 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>UID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Phone</th>
-                        <th>Association</th>
-                        <th>Status</th>
-                        <th>Actions</th>
+                        <th scope="col">UID</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Phone</th>
+                        <th scope="col">Association</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2030,30 +2135,33 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => fetchAllData()} className="btn btn-secondary btn-sm">
-                    🔄 Refresh Logs
+                  <button type="button" onClick={() => fetchAllData()} className="btn btn-secondary btn-sm">
+                    <RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Refresh Logs</span>
                   </button>
                 </div>
               </div>
 
               {auditLogs.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: 'var(--space-8)', color: 'var(--color-gray-500)' }}>
-                  <div style={{ fontSize: '36px', marginBottom: '8px' }}>📜</div>
-                  <div style={{ fontWeight: 700 }}>No audit logs recorded yet</div>
-                  <p style={{ fontSize: '13px', marginTop: '4px' }}>Administrative actions will be automatically tracked and shown here.</p>
+                <div className="empty-state">
+                  <div className="empty-state-icon" aria-hidden="true">
+                    <ScrollText size={18} strokeWidth={1.8} />
+                  </div>
+                  <div className="empty-state-title">No audit logs recorded yet</div>
+                  <p className="empty-state-text">Administrative actions will be automatically tracked and shown here.</p>
                 </div>
               ) : (
-                <div className="table-container">
-                  <table className="table">
+                <div className="table-container table-wrapper">
+                  <table className="data-table table">
                     <thead>
                       <tr>
-                        <th>Timestamp</th>
-                        <th>Admin</th>
-                        <th>Action</th>
-                        <th>Target</th>
-                        <th>Role</th>
-                        <th>Status Transition</th>
-                        <th>Description</th>
+                        <th scope="col">Timestamp</th>
+                        <th scope="col">Admin</th>
+                        <th scope="col">Action</th>
+                        <th scope="col">Target</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Status Transition</th>
+                        <th scope="col">Description</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2199,12 +2307,12 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     </select>
                   </div>
 
-                  <div className="form-group" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px' }}>
+                  <div className="form-group" style={{ background: 'var(--blue-bg)', border: '1px solid var(--blue)', borderRadius: '10px', padding: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '15px' }}>🔐</span>
-                      <strong style={{ fontSize: '12px', color: '#1e40af' }}>Zero-Knowledge Password Setup</strong>
+                      <Lock size={16} strokeWidth={1.8} style={{ color: 'var(--blue-ink)' }} aria-hidden="true" />
+                      <strong style={{ fontSize: '12px', color: 'var(--blue-ink)' }}>Zero-Knowledge Password Setup</strong>
                     </div>
-                    <p style={{ fontSize: '11px', color: '#3b82f6', margin: 0, lineHeight: 1.4 }}>
+                    <p style={{ fontSize: '12px', color: 'var(--blue-ink)', margin: 0, lineHeight: 1.4 }}>
                       As System Administrator, you do not need to set or know the physician's password. A cryptographically secure, single-use activation link will be generated automatically.
                     </p>
                   </div>
@@ -2288,12 +2396,12 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     </small>
                   </div>
 
-                  <div className="form-group" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px' }}>
+                  <div className="form-group" style={{ background: 'var(--blue-bg)', border: '1px solid var(--blue)', borderRadius: '10px', padding: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '15px' }}>🔐</span>
-                      <strong style={{ fontSize: '12px', color: '#1e40af' }}>Zero-Knowledge Password Setup</strong>
+                      <Lock size={16} strokeWidth={1.8} style={{ color: 'var(--blue-ink)' }} aria-hidden="true" />
+                      <strong style={{ fontSize: '12px', color: 'var(--blue-ink)' }}>Zero-Knowledge Password Setup</strong>
                     </div>
-                    <p style={{ fontSize: '11px', color: '#3b82f6', margin: 0, lineHeight: 1.4 }}>
+                    <p style={{ fontSize: '12px', color: 'var(--blue-ink)', margin: 0, lineHeight: 1.4 }}>
                       Administrator credentials are zero-knowledge. A secure, expiring one-time link will be created for the admin to initialize their password.
                     </p>
                   </div>
@@ -2374,12 +2482,12 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     </select>
                   </div>
 
-                  <div className="form-group" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px' }}>
+                  <div className="form-group" style={{ background: 'var(--blue-bg)', border: '1px solid var(--blue)', borderRadius: '10px', padding: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '15px' }}>🔐</span>
-                      <strong style={{ fontSize: '12px', color: '#1e40af' }}>Zero-Knowledge Password Setup</strong>
+                      <Lock size={16} strokeWidth={1.8} style={{ color: 'var(--blue-ink)' }} aria-hidden="true" />
+                      <strong style={{ fontSize: '12px', color: 'var(--blue-ink)' }}>Zero-Knowledge Password Setup</strong>
                     </div>
-                    <p style={{ fontSize: '11px', color: '#3b82f6', margin: 0, lineHeight: 1.4 }}>
+                    <p style={{ fontSize: '12px', color: 'var(--blue-ink)', margin: 0, lineHeight: 1.4 }}>
                       Driver credentials are zero-knowledge. A secure, single-use activation link will be generated for the driver to establish their password.
                     </p>
                   </div>
@@ -2657,7 +2765,8 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                         showNotification('Setup link copied to clipboard!');
                       }}
                     >
-                      📋 Copy
+                      <ClipboardList size={16} strokeWidth={1.8} aria-hidden="true" />
+                      <span>Copy</span>
                     </button>
                   </div>
                   <small style={{ color: 'var(--color-gray-500)', fontSize: '11px', display: 'block', marginTop: '6px' }}>
@@ -2722,24 +2831,30 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                 </div>
 
                 {/* Currently Assigned Hospital Card */}
-                <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '14px', marginBottom: '16px' }}>
-                  <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#166534', fontWeight: 800, marginBottom: '4px' }}>
-                    CURRENTLY ASSIGNED RECEIVING HOSPITAL
+                <div style={{ background: 'var(--teal-bg)', border: '1px solid var(--teal)', borderRadius: '10px', padding: '14px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--teal-ink)', fontWeight: 700, marginBottom: '4px' }}>
+                    Currently assigned receiving hospital
                   </div>
-                  <div style={{ fontSize: '16px', fontWeight: 900, color: '#14532D' }}>
+                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--teal-ink)' }}>
                     {selectedEmergency.hospital?.name || (selectedEmergency.hospitalId ? `Hospital #${selectedEmergency.hospitalId}` : 'Assigned Emergency Facility')}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#166534', marginTop: '6px', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                    <span>🛏️ Available Beds: <strong>{selectedEmergency.hospital?.availableBeds ?? 14} / {selectedEmergency.hospital?.totalBeds ?? 100}</strong></span>
-                    <span>👨‍⚕️ Receiving Doctor: <strong>{selectedEmergency.doctor?.name || 'Emergency Team'}</strong></span>
+                  <div style={{ fontSize: '12px', color: 'var(--teal-ink)', marginTop: '6px', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Bed size={16} strokeWidth={1.8} aria-hidden="true" />
+                      <span>Available Beds: <strong>{selectedEmergency.hospital?.availableBeds ?? 14} / {selectedEmergency.hospital?.totalBeds ?? 100}</strong></span>
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Stethoscope size={16} strokeWidth={1.8} aria-hidden="true" />
+                      <span>Receiving Doctor: <strong>{selectedEmergency.doctor?.name || 'Emergency Team'}</strong></span>
+                    </span>
                   </div>
                 </div>
 
                 {/* System Architecture Explanation Alert */}
-                <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '14px', marginBottom: '16px', fontSize: '12px', color: '#1E40AF', lineHeight: 1.5 }}>
+                <div style={{ background: 'var(--blue-bg)', border: '1px solid var(--blue)', borderRadius: '10px', padding: '14px', marginBottom: '16px', fontSize: '12px', color: 'var(--blue-ink)', lineHeight: 1.5 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '16px' }}>ℹ️</span>
-                    <strong style={{ fontSize: '13px', color: '#1E3A8A' }}>Automated Clinical Triage & Architectural Contract</strong>
+                    <Info size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <strong style={{ fontSize: '13px' }}>Automated Clinical Triage & Architectural Contract</strong>
                   </div>
                   <p style={{ margin: '0 0 8px 0' }}>
                     VitalGuard's triage engine (<code>EmergencyWorkflowService</code>) allocates receiving facilities using AI risk severity, specialized ICU bed availability, and Haversine geospatial proximity.
@@ -2751,21 +2866,24 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
 
                 {/* Network Hospitals Overview */}
                 <div style={{ marginBottom: '16px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--color-gray-700)', marginBottom: '8px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink)', marginBottom: '8px' }}>
                     Registered Network Hospitals & Real-Time Capacity:
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '180px', overflowY: 'auto' }}>
                     {hospitals.map(h => (
-                      <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--color-gray-200)', background: 'var(--color-gray-50)', fontSize: '12px' }}>
+                      <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--line)', background: 'var(--surface-subtle)', fontSize: '12px' }}>
                         <div>
                           <strong>{h.name}</strong>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{h.address || 'Central City Healthcare Facility'}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--mute)' }}>{h.address || 'Central City Healthcare Facility'}</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <span style={{ fontWeight: 800, color: h.availableBeds > 10 ? '#10b981' : '#f59e0b' }}>
+                          <span style={{ fontWeight: 700, color: h.availableBeds > 10 ? 'var(--teal-ink)' : 'var(--amber-ink)' }}>
                             {h.availableBeds ?? 20} Beds Free
                           </span>
-                          <div style={{ fontSize: '10px', color: 'var(--color-gray-400)' }}>⭐ {h.rating || 4.8} / 5.0</div>
+                          <div style={{ fontSize: '11px', color: 'var(--mute)', display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end', width: '100%' }}>
+                            <Star size={12} strokeWidth={1.8} aria-hidden="true" />
+                            <span>{h.rating || 4.8} / 5.0</span>
+                          </div>
                         </div>
                       </div>
                     ))}

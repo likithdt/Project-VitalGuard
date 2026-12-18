@@ -1,5 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useInRouterContext } from 'react-router-dom';
+import {
+  Ambulance,
+  Users,
+  Siren,
+  Shield,
+  Zap,
+  Timer,
+  Map as MapIcon,
+  HeartPulse,
+  Check,
+  User,
+  ClipboardList,
+  Brain
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API, { isActiveEmergency, useApiResource } from '../services/api';
 import { useRealtimeRefresh } from '../services/websocket';
@@ -281,7 +295,8 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
               title="Request Ambulance"
               id="header-request-ambulance-btn"
             >
-              🚑 Request Ambulance for {selectedPatient.fullName?.split(' ')[0]}
+              <Ambulance size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>Request Ambulance for {selectedPatient.fullName?.split(' ')[0]}</span>
             </button>
           )}
         </div>
@@ -295,77 +310,75 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
         marginBottom: 'var(--space-6)'
       }}>
         <StatCard
-          label="LINKED MEMBERS"
+          label="Linked members"
           value={linkedPatients.length}
-          trend={linkedPatients.length > 0 ? 'Active protection' : 'No members linked'}
-          trendDirection="neutral"
-          icon="👨‍👩‍👧‍👦"
+          subtitle={linkedPatients.length > 0 ? 'Active protection' : 'No members linked'}
+          icon={<Users size={18} strokeWidth={1.8} aria-hidden="true" />}
+          color="primary"
         />
 
         <StatCard
-          label="ACTIVE EMERGENCIES"
+          label="Active emergencies"
           value={activeSos ? 1 : 0}
-          trend={activeSos ? 'CRITICAL ALERT ACTIVE' : 'All members stable'}
-          trendDirection={activeSos ? 'up' : 'down'}
-          status={activeSos ? 'critical' : 'normal'}
-          icon="🚨"
+          subtitle={activeSos ? 'Critical alert active' : 'All members stable'}
+          color={activeSos ? 'critical' : 'success'}
+          icon={<Siren size={18} strokeWidth={1.8} aria-hidden="true" />}
         />
 
         <StatCard
-          label="GUARDIAN STATUS"
+          label="Guardian status"
           value="PRIMARY"
-          trend="Emergency notifications enabled"
-          trendDirection="neutral"
-          icon="🛡️"
+          subtitle="Emergency notifications enabled"
+          color="info"
+          icon={<Shield size={18} strokeWidth={1.8} aria-hidden="true" />}
         />
 
         <StatCard
-          label="DISPATCH NETWORK"
+          label="Dispatch network"
           value={wsConnected ? 'CONNECTED' : 'STANDBY'}
-          trend="Live telemetry & hospital sync"
-          trendDirection="neutral"
-          icon="⚡"
+          subtitle="Live telemetry & hospital sync"
+          color={wsConnected ? 'success' : 'warning'}
+          icon={<Zap size={18} strokeWidth={1.8} aria-hidden="true" />}
         />
       </div>
 
       {/* High-Priority Active Emergency Ambulance Tracking Card */}
       {activeSos && (
         <div style={{ marginBottom: 'var(--space-6)' }}>
-          <div className="alert alert-critical" style={{ padding: '20px 24px', borderRadius: 'var(--radius-xl, 16px)', background: 'linear-gradient(135deg, #FEF2F2 0%, #FFFFFF 100%)', border: '2px solid #FECACA', boxShadow: '0 8px 24px rgba(220, 38, 38, 0.12)' }}>
+          <div className="critical-panel" style={{ padding: '20px 24px', borderRadius: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <div style={{
-                  width: '50px',
-                  height: '50px',
-                  borderRadius: '50%',
-                  background: '#DC2626',
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '12px',
+                  background: 'var(--red)',
                   color: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '26px',
-                  boxShadow: '0 0 18px rgba(220, 38, 38, 0.55)',
                   flexShrink: 0,
-                  animation: 'ambulanceBeacon 1.2s infinite ease-in-out'
-                }}>
-                  🚑
+                  animation: 'ambulanceBeacon 1.4s infinite ease-in-out'
+                }} aria-hidden="true">
+                  <Ambulance size={18} strokeWidth={1.8} />
                 </div>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '16px', fontWeight: 800, color: '#DC2626' }}>
+                    <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--red-ink)' }}>
                       ACTIVE EMERGENCY: {activeSos.patient?.fullName || selectedPatient?.fullName || 'PATIENT'} (#SOS-{activeSos.id})
                     </span>
                     <StatusBadge status={activeSos.severity || 'CRITICAL'} size="sm" />
                   </div>
-                  <div style={{ fontSize: '13px', color: '#334155', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <span>Unit: <strong style={{ color: '#0B1F3A' }}>{assignedAmbulance?.unitId || activeSos.ambulanceUnitId || 'AMB-102'}</strong></span>
+                  <div style={{ fontSize: '13px', color: 'var(--ink)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span>Unit: <strong>{assignedAmbulance?.unitId || activeSos.ambulanceUnitId || 'AMB-102'}</strong></span>
                     <span>•</span>
-                    <span>Status: <strong style={{ color: '#DC2626' }}>{getWorkflowAmbulanceStatus(activeSos, trackingData)}</strong></span>
+                    <span>Status: <strong style={{ color: 'var(--red-ink)' }}>{getWorkflowAmbulanceStatus(activeSos, trackingData)}</strong></span>
                     <span>•</span>
                     <span>Hospital: <strong>{assignedHospital?.name || activeSos.hospitalName || 'City General Hospital'}</strong></span>
                     <span>•</span>
-                    <span style={{ color: '#0F766E', fontWeight: 800, background: '#F0FDFA', padding: '2px 8px', borderRadius: '10px', border: '1px solid #99F6E4' }}>
-                      ⏱️ ETA: ~{trackingData?.eta || liveAmbulanceLoc?.eta || 4} min
+                    <span style={{ color: 'var(--teal-ink)', fontWeight: 700, background: 'var(--teal-bg)', padding: '2px 8px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontVariantNumeric: 'tabular-nums' }}>
+                      <Timer size={14} strokeWidth={1.8} aria-hidden="true" />
+                      <span>ETA: ~{trackingData?.eta || liveAmbulanceLoc?.eta || 4} min</span>
                     </span>
                   </div>
                 </div>
@@ -373,20 +386,20 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
 
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button
+                  type="button"
                   onClick={() => switchTab('emergency')}
                   className="btn btn-critical"
                   style={{
-                    padding: '10px 22px',
+                    padding: '10px 20px',
                     fontSize: '13px',
-                    fontWeight: 800,
-                    borderRadius: '12px',
-                    boxShadow: '0 4px 14px rgba(220, 38, 38, 0.35)',
+                    fontWeight: 700,
+                    borderRadius: '10px',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px'
                   }}
                 >
-                  <span>🗺️</span>
+                  <MapIcon size={18} strokeWidth={1.8} aria-hidden="true" />
                   <span>Track Ambulance Live</span>
                 </button>
               </div>
@@ -459,23 +472,26 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
-                    <span style={{ fontSize: '12px', color: isSelected ? 'var(--color-secondary)' : 'var(--color-gray-500)', fontWeight: 600 }}>
+                    <span style={{ fontSize: '12px', color: isSelected ? 'var(--blue-ink)' : 'var(--mute)', fontWeight: 600 }}>
                       {isSelected ? '✓ Currently Selected' : 'Click to inspect vitals'}
                     </span>
                     {hasActiveSos ? (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedPatientUid(patient.uid);
                           switchTab('emergency');
                         }}
                         className="btn btn-critical btn-xs"
-                        style={{ fontWeight: 800 }}
+                        style={{ fontWeight: 700 }}
                       >
-                        🚨 Track Ambulance Live
+                        <Siren size={14} strokeWidth={1.8} aria-hidden="true" />
+                        <span>Track Ambulance Live</span>
                       </button>
                     ) : (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedPatientUid(patient.uid);
@@ -493,7 +509,7 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
           </div>
         ) : (
           <EmptyState
-            icon="👨‍👩‍👧‍👦"
+            icon={<Users size={18} strokeWidth={1.8} aria-hidden="true" />}
             title="No family members linked"
             message="Your account is not linked to any patient yet. Patients can link your email in their profile page."
           />
@@ -504,11 +520,12 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
       {selectedPatient && (
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title">
-              <span>❤️</span>
+            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <HeartPulse size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
               <span>Live Telemetry Overview: {selectedPatient.fullName}</span>
             </h3>
             <button
+              type="button"
               onClick={() => switchTab('telemetry')}
               className="btn btn-secondary btn-sm"
             >
@@ -526,7 +543,6 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
                 label="Heart Rate"
                 value={latestVital?.heartRate ?? 78}
                 unit="BPM"
-                icon="❤️"
                 status={getVitalStatus('hr', latestVital?.heartRate ?? 78)}
               />
               <VitalCard
@@ -534,7 +550,6 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
                 label="SpO2"
                 value={latestVital?.spo2 ?? 98}
                 unit="%"
-                icon="🫁"
                 status={getVitalStatus('spo2', latestVital?.spo2 ?? 98)}
               />
               <VitalCard
@@ -542,7 +557,6 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
                 label="Temperature"
                 value={latestVital?.temperature ?? 36.7}
                 unit="°C"
-                icon="🌡️"
                 status={getVitalStatus('temp', latestVital?.temperature ?? 36.7)}
               />
               <VitalCard
@@ -550,7 +564,6 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
                 label="AI Risk Score"
                 value={patientAi?.riskScore || 14}
                 unit="/100"
-                icon="🤖"
                 status={patientAi?.severity === 'CRITICAL' ? 'critical' : 'normal'}
               />
             </div>
@@ -567,29 +580,43 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
         <div style={{ maxWidth: '640px', margin: '0 auto' }}>
           <div className="card">
             <div className="card-header">
-              <h3 className="card-title">
-                <span>🛡️</span>
+              <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Shield size={18} strokeWidth={1.8} style={{ color: 'var(--teal)' }} aria-hidden="true" />
                 <span>Live Ambulance Journey Status</span>
               </h3>
             </div>
             <div className="card-content" style={{ textAlign: 'center', padding: 'var(--space-8)' }}>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>✓</div>
-              <h4 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-gray-900)', marginBottom: '8px' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                background: 'var(--teal-bg)',
+                color: 'var(--teal)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: '16px'
+              }} aria-hidden="true">
+                <Check size={18} strokeWidth={1.8} />
+              </div>
+              <h4 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--ink)', marginBottom: '8px' }}>
                 No active ambulance journey.
               </h4>
-              <p style={{ color: 'var(--color-gray-600)', fontSize: '14px', maxWidth: '440px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
+              <p style={{ color: 'var(--mute)', fontSize: '14px', maxWidth: '440px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
                 All family members are safe and stable. No emergency ambulance journeys are currently active. Live 24/7 telemetry monitoring and command center sync remain active.
               </p>
 
               {selectedPatient && (
                 <button
+                  type="button"
                   onClick={() => setIsConfirmModalOpen(true)}
                   className="btn btn-critical"
                   style={{ padding: '12px 24px' }}
                   title="Request Ambulance"
                   id="request-ambulance-btn"
                 >
-                  🚑 Request Ambulance for {selectedPatient.fullName}
+                  <Ambulance size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Request Ambulance for {selectedPatient.fullName}</span>
                 </button>
               )}
             </div>
@@ -624,8 +651,8 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
           <div className="emergency-status-row">
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '22px' }}>🚨</span>
-                <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-critical)' }}>
+                <Siren size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
+                <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--red-ink)' }}>
                   ACTIVE EMERGENCY: {selectedPatient?.fullName || activeSos.patient?.fullName || 'PATIENT'} (#SOS-{activeSos.id})
                 </span>
                 <StatusBadge status={activeSos.severity || 'CRITICAL'} size="sm" />
@@ -671,11 +698,12 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
         <div className="dashboard-map-grid">
           <div>
             <div style={{ marginBottom: 'var(--space-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                🗺️ Live Ambulance Tracking
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+                <MapIcon size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+                <span>Live Ambulance Tracking</span>
               </h3>
-              <span style={{ fontSize: '12px', color: 'var(--color-secondary)', fontWeight: 600 }}>
-                📍 Patient • 🚑 Ambulance • 🏥 Hospital
+              <span style={{ fontSize: '12px', color: 'var(--teal-ink)', fontWeight: 600 }}>
+                Patient • Ambulance • Hospital
               </span>
             </div>
 
@@ -703,31 +731,31 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
             {/* Patient Dossier Details */}
             <div className="card">
               <div className="card-header">
-                <h3 className="card-title">
-                  <span>👤</span>
+                <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <User size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                   <span>Patient Emergency Dossier</span>
                 </h3>
               </div>
               <div className="card-content" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>Patient Name</span>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#0B1F3A' }}>{selectedPatient?.fullName || activeSos.patient?.fullName || 'Patient'}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--line)', paddingBottom: '6px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--mute)' }}>Patient Name</span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink)' }}>{selectedPatient?.fullName || activeSos.patient?.fullName || 'Patient'}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>Age & Blood Group</span>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#0B1F3A' }}>{selectedPatient?.age || 45} yrs • {selectedPatient?.bloodGroup || 'O+'}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--line)', paddingBottom: '6px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--mute)' }}>Age & Blood Group</span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink)' }}>{selectedPatient?.age || 45} yrs • {selectedPatient?.bloodGroup || 'O+'}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>Reported Symptoms</span>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#DC2626' }}>{Array.isArray(activeSos.symptoms) ? activeSos.symptoms.join(', ') : (activeSos.symptoms || 'Severe Chest Pain')}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--line)', paddingBottom: '6px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--mute)' }}>Reported Symptoms</span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--red-ink)' }}>{Array.isArray(activeSos.symptoms) ? activeSos.symptoms.join(', ') : (activeSos.symptoms || 'Severe Chest Pain')}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>Emergency Contact</span>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#0B1F3A' }}>{selectedPatient?.contactPhone || '9876543210'}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--line)', paddingBottom: '6px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--mute)' }}>Emergency Contact</span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink)' }}>{selectedPatient?.contactPhone || '9876543210'}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>Pickup Address</span>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#0B1F3A', maxWidth: '180px', textAlign: 'right' }}>{selectedPatient?.address || 'Brigade Rd, Bangalore'}</span>
+                  <span style={{ fontSize: '12px', color: 'var(--mute)' }}>Pickup Address</span>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ink)', maxWidth: '180px', textAlign: 'right' }}>{selectedPatient?.address || 'Brigade Rd, Bangalore'}</span>
                 </div>
               </div>
             </div>
@@ -735,8 +763,8 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
             {/* Medical Audit & Response Timeline */}
             <div className="card" style={{ flex: 1 }}>
               <div className="card-header">
-                <h3 className="card-title">
-                  <span>📋</span>
+                <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <ClipboardList size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                   <span>Response Event Timeline</span>
                 </h3>
                 <StatusBadge status={currentStatus} size="sm" />
@@ -761,8 +789,8 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
       {/* Patient Selector */}
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title">
-            <span>❤️</span>
+          <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <HeartPulse size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
             <span>Live Health Telemetry</span>
           </h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -794,7 +822,6 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
               label="Heart Rate"
               value={latestVital?.heartRate ?? 78}
               unit="BPM"
-              icon="❤️"
               status={getVitalStatus('hr', latestVital?.heartRate ?? 78)}
             />
             <VitalCard
@@ -802,7 +829,6 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
               label="SpO2"
               value={latestVital?.spo2 ?? 98}
               unit="%"
-              icon="🫁"
               status={getVitalStatus('spo2', latestVital?.spo2 ?? 98)}
             />
             <VitalCard
@@ -810,7 +836,6 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
               label="Temperature"
               value={latestVital?.temperature ?? 36.7}
               unit="°C"
-              icon="🌡️"
               status={getVitalStatus('temp', latestVital?.temperature ?? 36.7)}
             />
             <VitalCard
@@ -818,20 +843,20 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
               label="AI Risk Score"
               value={patientAi?.riskScore || 14}
               unit="/100"
-              icon="🤖"
               status={patientAi?.severity === 'CRITICAL' ? 'critical' : 'normal'}
             />
           </div>
 
           {/* AI Clinical Insights */}
-          <div style={{ padding: '16px', background: 'var(--color-gray-50)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--color-gray-200)' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-gray-500)', textTransform: 'uppercase', marginBottom: '6px' }}>
-              🧠 Med-AI Predictive Telemetry Evaluation
+          <div style={{ padding: '16px', background: 'var(--surface-subtle)', borderRadius: '12px', border: '1px solid var(--line)' }}>
+            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Brain size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+              <span>Med-AI predictive telemetry evaluation</span>
             </div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-gray-900)' }}>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink)' }}>
               Status: {patientAi?.severity || 'STABLE'} (Risk Score: {patientAi?.riskScore || 14}/100)
             </div>
-            <p style={{ fontSize: '13px', color: 'var(--color-gray-600)', marginTop: '4px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--mute)', marginTop: '4px' }}>
               {patientAi?.explanations || 'Continuous telemetry indicates no critical anomalies. Patient baseline is nominal.'}
             </p>
           </div>
@@ -844,11 +869,11 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
   const renderHistoryTab = () => (
     <div className="card">
       <div className="card-header">
-        <h3 className="card-title">
-          <span>📋</span>
+        <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <ClipboardList size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
           <span>Emergency Incident History: {selectedPatient?.fullName || 'Linked Patient'}</span>
         </h3>
-        <span style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+        <span style={{ fontSize: '12px', color: 'var(--mute)' }}>
           {pastEmergencies.length} recorded incidents
         </span>
       </div>
@@ -859,12 +884,12 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>SOS ID</th>
-                  <th>Date & Time</th>
-                  <th>Severity</th>
-                  <th>Department</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                  <th scope="col">SOS ID</th>
+                  <th scope="col">Date & Time</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -898,7 +923,7 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams }) => {
           </div>
         ) : (
           <EmptyState
-            icon="📋"
+            icon={<ClipboardList size={18} strokeWidth={1.8} aria-hidden="true" />}
             title="No historical events recorded."
             message={`No past emergency incidents on record for ${selectedPatient?.fullName || 'this family member'}.`}
           />

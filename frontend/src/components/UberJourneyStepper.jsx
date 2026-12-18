@@ -1,4 +1,17 @@
 import React from 'react';
+import {
+  Siren,
+  ClipboardList,
+  Zap,
+  Ambulance,
+  MapPin,
+  Stethoscope,
+  Building2,
+  Hospital,
+  Check,
+  Ruler,
+  Timer
+} from 'lucide-react';
 
 /**
  * UberJourneyStepper
@@ -22,7 +35,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'EMERGENCY_REPORTED',
     label: 'Emergency Reported',
     shortLabel: 'Reported',
-    icon: '🚨',
+    Icon: Siren,
     description: 'Emergency registered & triage active',
     aliases: ['DETECTED', 'CREATED', 'SEARCHING_HOSPITAL', 'REQUESTED']
   },
@@ -30,7 +43,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'AMBULANCE_ASSIGNED',
     label: 'Ambulance Assigned',
     shortLabel: 'Assigned',
-    icon: '📋',
+    Icon: ClipboardList,
     description: 'Unit allocated to incident',
     aliases: ['HOSPITAL_ASSIGNED', 'HOSPITAL_ACCEPTED', 'AMBULANCE_REQUESTED']
   },
@@ -38,7 +51,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'AMBULANCE_DISPATCHED',
     label: 'Ambulance Dispatched',
     shortLabel: 'Dispatched',
-    icon: '⚡',
+    Icon: Zap,
     description: 'Driver accepted & en route to vehicle',
     aliases: ['AMBULANCE_ACCEPTED', 'DISPATCHED']
   },
@@ -46,7 +59,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'EN_ROUTE_TO_PATIENT',
     label: 'En Route to Patient',
     shortLabel: 'En Route',
-    icon: '🚑',
+    Icon: Ambulance,
     description: 'Navigating to patient pickup location',
     aliases: ['IN_TRANSIT_PATIENT']
   },
@@ -54,7 +67,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'ARRIVED_AT_PATIENT',
     label: 'Arrived at Pickup',
     shortLabel: 'Arrived Pickup',
-    icon: '📍',
+    Icon: MapPin,
     description: 'Paramedics on scene with patient',
     aliases: ['ON_SCENE']
   },
@@ -62,7 +75,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'PATIENT_PICKED_UP',
     label: 'Patient Onboard',
     shortLabel: 'Onboard',
-    icon: '🩺',
+    Icon: Stethoscope,
     description: 'Secured inside ambulance with telemetry',
     aliases: ['PATIENT_LOADED', 'PATIENT_SECURED']
   },
@@ -70,7 +83,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'EN_ROUTE_TO_HOSPITAL',
     label: 'En Route to Hospital',
     shortLabel: 'Transit Hosp.',
-    icon: '🏥',
+    Icon: Building2,
     description: 'Emergency transit to destination hospital',
     aliases: ['IN_TRANSIT_HOSPITAL']
   },
@@ -78,7 +91,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'ARRIVED_AT_HOSPITAL',
     label: 'Arrived at Hospital',
     shortLabel: 'Arrived Hosp.',
-    icon: '🏨',
+    Icon: Hospital,
     description: 'Arrived at ER trauma bay',
     aliases: ['AT_HOSPITAL']
   },
@@ -86,7 +99,7 @@ export const UBER_JOURNEY_STEPS = [
     key: 'JOURNEY_COMPLETED',
     label: 'Journey Completed',
     shortLabel: 'Completed',
-    icon: '✓',
+    Icon: Check,
     description: 'Admitted & care safely transitioned',
     aliases: ['COMPLETED', 'RESOLVED']
   }
@@ -128,14 +141,12 @@ const UberJourneyStepper = ({
     }
   };
 
+  const ActiveIcon = activeStep.Icon;
+
   return (
     <div
-      className="uber-journey-stepper-card"
+      className="uber-journey-stepper-card card"
       style={{
-        background: '#FFFFFF',
-        borderRadius: 'var(--radius-xl, 16px)',
-        border: '1.5px solid var(--color-gray-200, #E2E8F0)',
-        boxShadow: '0 4px 20px rgba(11, 31, 58, 0.06)',
         padding: '18px 22px',
         marginBottom: '16px'
       }}
@@ -150,29 +161,28 @@ const UberJourneyStepper = ({
         flexWrap: 'wrap',
         gap: '12px',
         marginBottom: '18px',
-        borderBottom: '1px solid #F1F5F9',
+        borderBottom: '1px solid var(--line)',
         paddingBottom: '14px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
             width: '38px',
             height: '38px',
-            borderRadius: '50%',
-            background: isCompleted ? '#10B981' : '#0B1F3A',
+            borderRadius: '10px',
+            background: isCompleted ? 'var(--teal)' : 'var(--blue)',
             color: '#FFFFFF',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '18px',
-            boxShadow: '0 2px 10px rgba(11, 31, 58, 0.15)'
-          }}>
-            {activeStep.icon}
+            boxShadow: '0 2px 10px rgba(14, 26, 51, 0.14)'
+          }} aria-hidden="true">
+            {ActiveIcon && <ActiveIcon size={18} strokeWidth={1.8} />}
           </div>
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)' }}>
               Live Journey Status • Step {currentIndex + 1} of {UBER_JOURNEY_STEPS.length}
             </div>
-            <div style={{ fontSize: '17px', fontWeight: 800, color: '#0B1F3A', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span>{activeStep.label}</span>
               {!isCompleted && (
                 <span
@@ -181,8 +191,8 @@ const UberJourneyStepper = ({
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    background: '#10B981',
-                    boxShadow: '0 0 10px #10B981',
+                    background: 'var(--teal)',
+                    boxShadow: '0 0 10px var(--teal)',
                     animation: 'beaconPulse 1.4s infinite'
                   }}
                 />
@@ -192,56 +202,65 @@ const UberJourneyStepper = ({
         </div>
 
         {/* Live Metrics Pill */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           {distanceKm != null && (
             <div style={{
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              borderRadius: '20px',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--line)',
+              borderRadius: '999px',
               padding: '5px 12px',
               fontSize: '12px',
               fontWeight: 700,
-              color: '#0B1F3A',
-              display: 'flex',
+              color: 'var(--ink)',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px'
+              gap: '6px',
+              fontVariantNumeric: 'tabular-nums'
             }}>
-              <span>📏</span>
+              <Ruler size={18} strokeWidth={1.8} style={{ color: 'var(--mute)' }} aria-hidden="true" />
               <span>{distanceKm} km away</span>
             </div>
           )}
 
           {etaMinutes != null && (
             <div style={{
-              background: '#F0FDFA',
-              border: '1px solid #99F6E4',
-              borderRadius: '20px',
+              background: 'var(--teal-bg)',
+              border: '1px solid var(--teal)',
+              borderRadius: '999px',
               padding: '5px 12px',
               fontSize: '12px',
-              fontWeight: 800,
-              color: '#0F766E',
-              display: 'flex',
+              fontWeight: 700,
+              color: 'var(--teal-ink)',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px'
+              gap: '6px',
+              fontVariantNumeric: 'tabular-nums'
             }}>
-              <span>⏱️</span>
+              <Timer size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>ETA ~{etaMinutes} min</span>
             </div>
           )}
 
           <div style={{
-            background: isCompleted ? '#DCFCE7' : '#EFF6FF',
-            border: `1px solid ${isCompleted ? '#86EFAC' : '#BFDBFE'}`,
-            borderRadius: '20px',
+            background: isCompleted ? 'var(--teal-bg)' : 'var(--blue-bg)',
+            border: `1px solid ${isCompleted ? 'var(--teal)' : 'var(--blue)'}`,
+            borderRadius: '999px',
             padding: '5px 14px',
             fontSize: '12px',
-            fontWeight: 800,
-            color: isCompleted ? '#166534' : '#1D4ED8',
-            display: 'flex',
+            fontWeight: 700,
+            color: isCompleted ? 'var(--teal-ink)' : 'var(--blue-ink)',
+            display: 'inline-flex',
             alignItems: 'center',
             gap: '6px'
           }}>
-            <span>{isCompleted ? '✓ Verified Complete' : '● Live Tracking Active'}</span>
+            {isCompleted ? (
+              <>
+                <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Verified Complete</span>
+              </>
+            ) : (
+              <span>● Live Tracking Active</span>
+            )}
           </div>
         </div>
       </div>
@@ -262,7 +281,7 @@ const UberJourneyStepper = ({
         {UBER_JOURNEY_STEPS.map((step, idx) => {
           const isPassed = idx < currentIndex || isCompleted;
           const isCurrent = idx === currentIndex && !isCompleted;
-          const isPending = idx > currentIndex && !isCompleted;
+          const StepIcon = step.Icon;
 
           const stepTimeRaw = timestamps[step.key] || (step.aliases && step.aliases.map(a => timestamps[a]).find(Boolean));
           const stepTime = formatTime(stepTimeRaw);
@@ -285,48 +304,52 @@ const UberJourneyStepper = ({
                 {/* Node Circle */}
                 <div
                   style={{
-                    width: isCurrent ? '34px' : '26px',
-                    height: isCurrent ? '34px' : '26px',
+                    width: isCurrent ? '36px' : '28px',
+                    height: isCurrent ? '36px' : '28px',
                     borderRadius: '50%',
                     background: isPassed
-                      ? '#10B981'
+                      ? 'var(--teal)'
                       : isCurrent
-                      ? '#0D9488'
-                      : '#FFFFFF',
+                      ? 'var(--blue)'
+                      : 'var(--card)',
                     border: isPassed
-                      ? '2px solid #10B981'
+                      ? '2px solid var(--teal)'
                       : isCurrent
-                      ? '3px solid #2DD4BF'
-                      : '2px solid #CBD5E1',
-                    color: isPassed || isCurrent ? '#FFFFFF' : '#94A3B8',
+                      ? '3px solid var(--blue-bg)'
+                      : '2px solid var(--line)',
+                    color: isPassed || isCurrent ? '#FFFFFF' : 'var(--mute)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: isCurrent ? '15px' : '11px',
-                    fontWeight: 800,
+                    fontSize: '11px',
+                    fontWeight: 700,
                     boxShadow: isCurrent
-                      ? '0 0 0 5px rgba(13, 148, 136, 0.22), 0 4px 12px rgba(13, 148, 136, 0.35)'
-                      : isPassed
-                      ? '0 2px 6px rgba(16, 185, 129, 0.25)'
+                      ? '0 0 0 4px var(--blue-bg)'
                       : 'none',
-                    transition: 'all 0.3s ease',
+                    transition: 'all 0.2s ease',
                     marginBottom: '8px'
                   }}
                   title={`${step.label}: ${isPassed ? 'Completed' : isCurrent ? 'Active Now' : 'Pending'}`}
                 >
-                  {isPassed ? '✓' : isCurrent ? step.icon : (idx + 1)}
+                  {isPassed ? (
+                    <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                  ) : isCurrent && StepIcon ? (
+                    <StepIcon size={18} strokeWidth={1.8} aria-hidden="true" />
+                  ) : (
+                    idx + 1
+                  )}
                 </div>
 
                 {/* Step Label */}
                 <span
                   style={{
-                    fontSize: isCurrent ? '11px' : '10.5px',
-                    fontWeight: isCurrent ? 800 : isPassed ? 700 : 600,
+                    fontSize: isCurrent ? '12px' : '11px',
+                    fontWeight: isCurrent ? 700 : isPassed ? 600 : 500,
                     color: isCurrent
-                      ? '#0F766E'
+                      ? 'var(--blue-ink)'
                       : isPassed
-                      ? '#1E293B'
-                      : '#94A3B8',
+                      ? 'var(--ink)'
+                      : 'var(--mute)',
                     lineHeight: 1.25,
                     display: 'block'
                   }}
@@ -338,10 +361,11 @@ const UberJourneyStepper = ({
                 {stepTime && (
                   <span
                     style={{
-                      fontSize: '9.5px',
-                      color: '#64748B',
+                      fontSize: '10px',
+                      color: 'var(--mute)',
                       marginTop: '2px',
-                      fontWeight: 600
+                      fontWeight: 600,
+                      fontVariantNumeric: 'tabular-nums'
                     }}
                   >
                     {stepTime}
@@ -358,10 +382,10 @@ const UberJourneyStepper = ({
                     minWidth: '24px',
                     marginTop: '13px',
                     background: idx < currentIndex
-                      ? '#10B981'
+                      ? 'var(--teal)'
                       : idx === currentIndex
-                      ? 'linear-gradient(90deg, #0D9488 0%, #E2E8F0 100%)'
-                      : '#E2E8F0',
+                      ? 'linear-gradient(90deg, var(--blue) 0%, var(--line) 100%)'
+                      : 'var(--line)',
                     transition: 'background 0.4s ease',
                     zIndex: 1
                   }}
@@ -387,7 +411,7 @@ const UberJourneyStepper = ({
           height: 4px;
         }
         .uber-stepper-track-scroll::-webkit-scrollbar-thumb {
-          background: #CBD5E1;
+          background: var(--line);
           border-radius: 4px;
         }
       `}</style>

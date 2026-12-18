@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AlertTriangle, X, Siren } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 
 /**
@@ -56,30 +57,33 @@ const CancelEmergencyModal = ({
         style={{ maxWidth: '520px', width: '100%' }}
       >
         {/* Header */}
-        <div className="modal-header" style={{ background: '#FEF2F2', borderBottom: '1px solid #FECACA' }}>
+        <div className="modal-header" style={{ background: 'var(--red-bg)', borderBottom: '1px solid var(--red)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '24px' }} aria-hidden="true">⚠️</span>
+            <span style={{ color: 'var(--red)', display: 'inline-flex' }} aria-hidden="true">
+              <AlertTriangle size={18} strokeWidth={1.8} />
+            </span>
             <div>
               <h3
                 id="cancel-emergency-title"
                 className="modal-title"
-                style={{ color: '#DC2626', fontSize: '18px', fontWeight: 800 }}
+                style={{ color: 'var(--red-ink)', fontSize: '18px', fontWeight: 700 }}
               >
                 Cancel Emergency Request
               </h3>
-              <p style={{ fontSize: '12px', color: '#991B1B', margin: '2px 0 0 0' }}>
+              <p style={{ fontSize: '12px', color: 'var(--red-ink)', margin: '2px 0 0 0' }}>
                 Incident Reference: SOS-{emergency.id}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="btn btn-ghost btn-sm"
             disabled={isCancelling}
             aria-label="Close dialog"
-            style={{ color: '#64748B', fontSize: '16px' }}
+            style={{ color: 'var(--mute)' }}
           >
-            ✕
+            <X size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 
@@ -88,8 +92,8 @@ const CancelEmergencyModal = ({
           {/* Main Question */}
           <div style={{
             fontSize: '17px',
-            fontWeight: 800,
-            color: '#172B4D',
+            fontWeight: 700,
+            color: 'var(--ink)',
             marginBottom: '12px',
             lineHeight: 1.4
           }}>
@@ -98,7 +102,7 @@ const CancelEmergencyModal = ({
 
           <p style={{
             fontSize: '13px',
-            color: '#64748B',
+            color: 'var(--mute)',
             marginBottom: '20px',
             lineHeight: 1.5
           }}>
@@ -107,8 +111,8 @@ const CancelEmergencyModal = ({
 
           {/* Emergency Summary Badge Strip */}
           <div style={{
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--line)',
             borderRadius: '10px',
             padding: '12px 14px',
             marginBottom: '18px',
@@ -119,10 +123,10 @@ const CancelEmergencyModal = ({
             gap: '8px'
           }}>
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)' }}>
                 Active Incident
               </div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0B1F3A', marginTop: '2px' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink)', marginTop: '2px' }}>
                 SOS-{emergency.id}
               </div>
             </div>
@@ -136,19 +140,21 @@ const CancelEmergencyModal = ({
           {/* Warning Banner if already accepted by hospital or ambulance */}
           {isAcceptedByUnits && (
             <div style={{
-              background: '#FFFBEB',
-              border: '1.5px solid #FDE68A',
+              background: 'var(--amber-bg)',
+              border: '1px solid var(--amber)',
               borderRadius: '10px',
               padding: '14px',
               marginBottom: '18px'
             }}>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '20px', flexShrink: 0 }}>🚨</span>
+                <span style={{ color: 'var(--amber-ink)', flexShrink: 0, display: 'inline-flex', marginTop: '2px' }} aria-hidden="true">
+                  <Siren size={18} strokeWidth={1.8} />
+                </span>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400E' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--amber-ink)' }}>
                     Response Teams Already Dispatched
                   </div>
-                  <div style={{ fontSize: '12px', color: '#B45309', marginTop: '4px', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--amber-ink)', marginTop: '4px', lineHeight: 1.5 }}>
                     An emergency response unit or hospital facility (
                     <strong>{emergency.hospitalName || 'Assigned Hospital'}</strong>
                     {emergency.ambulanceUnitId ? ` • Ambulance ${emergency.ambulanceUnitId}` : ''}
@@ -164,7 +170,7 @@ const CancelEmergencyModal = ({
                 gap: '10px',
                 marginTop: '12px',
                 paddingTop: '10px',
-                borderTop: '1px dashed #FCD34D',
+                borderTop: '1px dashed var(--amber)',
                 cursor: 'pointer',
                 userSelect: 'none'
               }}>
@@ -174,14 +180,14 @@ const CancelEmergencyModal = ({
                   checked={hasAcknowledged}
                   onChange={(e) => setHasAcknowledged(e.target.checked)}
                   style={{
-                    accentColor: '#DC2626',
+                    accentColor: 'var(--red)',
                     width: '16px',
                     height: '16px',
                     marginTop: '2px',
                     cursor: 'pointer'
                   }}
                 />
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#78350F', lineHeight: 1.4 }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--amber-ink)', lineHeight: 1.4 }}>
                   I understand that response units are active and explicitly confirm this cancellation.
                 </span>
               </label>
@@ -191,18 +197,18 @@ const CancelEmergencyModal = ({
           {/* Error Message if cancellation failed */}
           {error && (
             <div style={{
-              background: '#FEF2F2',
-              border: '1px solid #FECACA',
-              color: '#991B1B',
+              background: 'var(--red-bg)',
+              border: '1px solid var(--red)',
+              color: 'var(--red-ink)',
               padding: '12px',
-              borderRadius: '8px',
+              borderRadius: '10px',
               fontSize: '13px',
               marginBottom: '16px',
               display: 'flex',
               alignItems: 'center',
               gap: '8px'
             }} role="alert">
-              <span>⚠️</span>
+              <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
@@ -210,8 +216,8 @@ const CancelEmergencyModal = ({
 
         {/* Footer Actions */}
         <div className="modal-footer" style={{
-          background: '#F8FAFC',
-          borderTop: '1px solid #E2E8F0',
+          background: 'var(--surface-subtle)',
+          borderTop: '1px solid var(--line)',
           padding: '14px 20px',
           display: 'flex',
           justifyContent: 'flex-end',
@@ -243,7 +249,7 @@ const CancelEmergencyModal = ({
             style={{
               padding: '10px 20px',
               fontSize: '14px',
-              fontWeight: 800,
+              fontWeight: 700,
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
@@ -260,7 +266,7 @@ const CancelEmergencyModal = ({
               </>
             ) : (
               <>
-                <span aria-hidden="true">✕</span>
+                <X size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>Confirm Cancellation</span>
               </>
             )}

@@ -1,5 +1,24 @@
 import React from 'react';
 import { Link, useNavigate, useLocation, useInRouterContext } from 'react-router-dom';
+import {
+  Shield,
+  Home,
+  Siren,
+  Compass,
+  Bot,
+  ClipboardList,
+  User,
+  Users,
+  HeartPulse,
+  Stethoscope,
+  Building2,
+  BedDouble,
+  Truck,
+  Zap,
+  Radio,
+  ScrollText,
+  LogOut
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -13,59 +32,59 @@ const getNavItemsForRole = (role) => {
   switch (role) {
     case 'PATIENT':
       return [
-        { path: '/user-dashboard', label: 'Overview', icon: '🏠', ariaLabel: 'Overview' },
-        { path: '/user-dashboard?tab=emergency', label: 'Emergency Tracking', icon: '🚨', ariaLabel: 'Emergency' },
-        { path: '/user-dashboard?tab=tracking', label: 'Live GPS Tracking', icon: '🧭', ariaLabel: 'Live GPS Tracking' },
-        { path: '/user-dashboard?tab=chat', label: 'Med-AI Advisor', icon: '🤖', ariaLabel: 'Med-AI Advisor' },
-        { path: '/user-dashboard?tab=history', label: 'Incident History', icon: '📋', ariaLabel: 'History' },
-        { path: '/profile', label: 'Patient Profile', icon: '👤', ariaLabel: 'Patient Profile' },
+        { path: '/user-dashboard', label: 'Overview', Icon: Home, ariaLabel: 'Overview' },
+        { path: '/user-dashboard?tab=emergency', label: 'Emergency Tracking', Icon: Siren, ariaLabel: 'Emergency' },
+        { path: '/user-dashboard?tab=tracking', label: 'Live GPS Tracking', Icon: Compass, ariaLabel: 'Live GPS Tracking' },
+        { path: '/user-dashboard?tab=chat', label: 'Med-AI Advisor', Icon: Bot, ariaLabel: 'Med-AI Advisor' },
+        { path: '/user-dashboard?tab=history', label: 'Incident History', Icon: ClipboardList, ariaLabel: 'History' },
+        { path: '/profile', label: 'Patient Profile', Icon: User, ariaLabel: 'Patient Profile' },
       ];
     case 'FAMILY_MEMBER':
       return [
-        { path: '/family-dashboard', label: 'Family Guardian Console', icon: '👨‍👩‍👧‍👦', ariaLabel: 'Overview' },
-        { path: '/family-dashboard?tab=emergency', label: 'Emergency Tracking', icon: '🚨', ariaLabel: 'Emergency Tracking' },
-        { path: '/family-dashboard?tab=telemetry', label: 'Live Telemetry', icon: '❤️', ariaLabel: 'Live Telemetry' },
-        { path: '/family-dashboard?tab=history', label: 'Incident History', icon: '📋', ariaLabel: 'History' },
-        { path: '/profile', label: 'Guardian Profile', icon: '👤', ariaLabel: 'Guardian Profile' },
+        { path: '/family-dashboard', label: 'Family Guardian Console', Icon: Users, ariaLabel: 'Overview' },
+        { path: '/family-dashboard?tab=emergency', label: 'Emergency Tracking', Icon: Siren, ariaLabel: 'Emergency Tracking' },
+        { path: '/family-dashboard?tab=telemetry', label: 'Live Telemetry', Icon: HeartPulse, ariaLabel: 'Live Telemetry' },
+        { path: '/family-dashboard?tab=history', label: 'Incident History', Icon: ClipboardList, ariaLabel: 'History' },
+        { path: '/profile', label: 'Guardian Profile', Icon: User, ariaLabel: 'Guardian Profile' },
       ];
     case 'DOCTOR':
       return [
-        { path: '/healthcare-dashboard', label: 'Doctor Cases', icon: '👨‍⚕️', ariaLabel: 'Doctor Cases' },
-        { path: '/profile', label: 'My Profile', icon: '👤', ariaLabel: 'My Profile' },
+        { path: '/healthcare-dashboard', label: 'Doctor Cases', Icon: Stethoscope, ariaLabel: 'Doctor Cases' },
+        { path: '/profile', label: 'My Profile', Icon: User, ariaLabel: 'My Profile' },
       ];
     case 'HOSPITAL_ADMIN':
       return [
-        { path: '/healthcare-dashboard', label: 'Command Center', icon: '🏥', ariaLabel: 'Command Center' },
-        { path: '/healthcare-dashboard?tab=resources', label: 'Hospital Resources', icon: '🛏️', ariaLabel: 'Hospital Resources' },
-        { path: '/profile', label: 'Admin Profile', icon: '👤', ariaLabel: 'Admin Profile' },
+        { path: '/healthcare-dashboard', label: 'Command Center', Icon: Building2, ariaLabel: 'Command Center' },
+        { path: '/healthcare-dashboard?tab=resources', label: 'Hospital Resources', Icon: BedDouble, ariaLabel: 'Hospital Resources' },
+        { path: '/profile', label: 'Admin Profile', Icon: User, ariaLabel: 'Admin Profile' },
       ];
     case 'AMBULANCE_DRIVER':
       return [
-        { path: '/healthcare-dashboard', label: 'Ambulance Console', icon: '🚑', ariaLabel: 'Ambulance Console' },
-        { path: '/profile', label: 'Driver Profile', icon: '👤', ariaLabel: 'Driver Profile' },
+        { path: '/healthcare-dashboard', label: 'Ambulance Console', Icon: Truck, ariaLabel: 'Ambulance Console' },
+        { path: '/profile', label: 'Driver Profile', Icon: User, ariaLabel: 'Driver Profile' },
       ];
     case 'ADMIN':
     case 'SYSTEM_ADMIN':
       return [
-        { path: '/admin', label: 'Admin Dashboard', icon: '⚡', ariaLabel: 'Admin Dashboard' },
-        { path: '/admin?tab=doctors', label: 'Doctors', icon: '👨‍⚕️', ariaLabel: 'Doctors' },
-        { path: '/admin?tab=hospital-admins', label: 'Hospital Admins', icon: '🏥', ariaLabel: 'Hospital Admins' },
-        { path: '/admin?tab=drivers', label: 'Ambulance Drivers', icon: '🚑', ariaLabel: 'Ambulance Drivers' },
-        { path: '/admin?tab=hospitals', label: 'Hospitals', icon: '🏢', ariaLabel: 'Hospitals' },
-        { path: '/admin?tab=ambulances', label: 'Ambulances', icon: '🚨', ariaLabel: 'Ambulances' },
-        { path: '/admin?tab=emergencies', label: 'System Emergencies', icon: '📡', ariaLabel: 'System Emergencies' },
-        { path: '/admin?tab=users', label: 'User Accounts', icon: '👥', ariaLabel: 'User Accounts' },
-        { path: '/admin?tab=audit-logs', label: 'Audit Trail', icon: '📜', ariaLabel: 'Audit Trail' },
-        { path: '/profile', label: 'Admin Profile', icon: '👤', ariaLabel: 'Admin Profile' },
+        { path: '/admin', label: 'Admin Dashboard', Icon: Zap, ariaLabel: 'Admin Dashboard' },
+        { path: '/admin?tab=doctors', label: 'Doctors', Icon: Stethoscope, ariaLabel: 'Doctors' },
+        { path: '/admin?tab=hospital-admins', label: 'Hospital Admins', Icon: Building2, ariaLabel: 'Hospital Admins' },
+        { path: '/admin?tab=drivers', label: 'Ambulance Drivers', Icon: Truck, ariaLabel: 'Ambulance Drivers' },
+        { path: '/admin?tab=hospitals', label: 'Hospitals', Icon: Building2, ariaLabel: 'Hospitals' },
+        { path: '/admin?tab=ambulances', label: 'Ambulances', Icon: Siren, ariaLabel: 'Ambulances' },
+        { path: '/admin?tab=emergencies', label: 'System Emergencies', Icon: Radio, ariaLabel: 'System Emergencies' },
+        { path: '/admin?tab=users', label: 'User Accounts', Icon: Users, ariaLabel: 'User Accounts' },
+        { path: '/admin?tab=audit-logs', label: 'Audit Trail', Icon: ScrollText, ariaLabel: 'Audit Trail' },
+        { path: '/profile', label: 'Admin Profile', Icon: User, ariaLabel: 'Admin Profile' },
       ];
     default:
       return [
-        { path: '/user-dashboard', label: 'Overview', icon: '🏠', ariaLabel: 'Overview' },
-        { path: '/user-dashboard?tab=emergency', label: 'Emergency Tracking', icon: '🚨', ariaLabel: 'Emergency' },
-        { path: '/user-dashboard?tab=tracking', label: 'Live GPS Tracking', icon: '🧭', ariaLabel: 'Live GPS Tracking' },
-        { path: '/user-dashboard?tab=chat', label: 'Med-AI Advisor', icon: '🤖', ariaLabel: 'Med-AI Advisor' },
-        { path: '/user-dashboard?tab=history', label: 'Incident History', icon: '📋', ariaLabel: 'History' },
-        { path: '/profile', label: 'Profile', icon: '👤', ariaLabel: 'Profile' },
+        { path: '/user-dashboard', label: 'Overview', Icon: Home, ariaLabel: 'Overview' },
+        { path: '/user-dashboard?tab=emergency', label: 'Emergency Tracking', Icon: Siren, ariaLabel: 'Emergency' },
+        { path: '/user-dashboard?tab=tracking', label: 'Live GPS Tracking', Icon: Compass, ariaLabel: 'Live GPS Tracking' },
+        { path: '/user-dashboard?tab=chat', label: 'Med-AI Advisor', Icon: Bot, ariaLabel: 'Med-AI Advisor' },
+        { path: '/user-dashboard?tab=history', label: 'Incident History', Icon: ClipboardList, ariaLabel: 'History' },
+        { path: '/profile', label: 'Profile', Icon: User, ariaLabel: 'Profile' },
       ];
   }
 };
@@ -136,7 +155,7 @@ const SidebarContent = ({
       {/* Brand Header */}
       <div className="sidebar-logo">
         <div className="sidebar-logo-icon" aria-hidden="true">
-          🛡️
+          <Shield size={18} strokeWidth={1.8} />
         </div>
         {!isCollapsed && (
           <div>
@@ -154,6 +173,7 @@ const SidebarContent = ({
 
         {navItems.map((item) => {
           const isActive = checkIsItemActive(item.path, pathname, search, activeSubtab);
+          const NavIcon = item.Icon;
 
           if (useRouterLink) {
             return (
@@ -169,11 +189,10 @@ const SidebarContent = ({
                 aria-label={item.ariaLabel || item.label}
                 role="button"
               >
-                {!isCollapsed ? (
-                  <span>{item.icon} {item.label}</span>
-                ) : (
-                  <span className="sidebar-nav-icon" aria-hidden="true">{item.icon}</span>
-                )}
+                <span className="sidebar-nav-icon" aria-hidden="true">
+                  {NavIcon && <NavIcon size={18} strokeWidth={1.8} />}
+                </span>
+                {!isCollapsed && <span>{item.label}</span>}
               </Link>
             );
           }
@@ -194,19 +213,13 @@ const SidebarContent = ({
               style={{
                 width: '100%',
                 textAlign: 'left',
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-                display: 'flex',
-                alignItems: 'center'
+                fontFamily: 'inherit'
               }}
             >
-              {!isCollapsed ? (
-                <span>{item.icon} {item.label}</span>
-              ) : (
-                <span className="sidebar-nav-icon" aria-hidden="true">{item.icon}</span>
-              )}
+              <span className="sidebar-nav-icon" aria-hidden="true">
+                {NavIcon && <NavIcon size={18} strokeWidth={1.8} />}
+              </span>
+              {!isCollapsed && <span>{item.label}</span>}
             </button>
           );
         })}
@@ -215,75 +228,44 @@ const SidebarContent = ({
       {/* User Section at bottom */}
       <div className="sidebar-user">
         {!isCollapsed ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
-              <div style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--color-primary)',
-                color: 'white',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: '14px',
-                flexShrink: 0
-              }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <div className="sidebar-user-avatar">
                 {user?.fullName?.charAt(0) || 'U'}
               </div>
               <div style={{ minWidth: 0 }}>
-                <div style={{
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  color: 'var(--color-gray-900)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}>
+                <div className="sidebar-user-name">
                   {user?.fullName || 'User'}
                 </div>
-                <div style={{
-                  fontSize: '11px',
-                  color: 'var(--color-gray-500)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}>
+                <div className="sidebar-user-role">
                   {getRoleDisplayName(role)}
                 </div>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={onLogout}
-              className="btn btn-ghost btn-sm"
-              style={{
-                padding: '6px 10px',
-                color: 'var(--color-critical)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '12px',
-                fontWeight: 700
-              }}
+              className="sidebar-signout-btn"
               title="Sign Out"
               aria-label="Sign Out"
               data-testid="sidebar-signout-btn"
             >
-              <span>🚪</span>
+              <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>Sign Out</span>
             </button>
           </div>
         ) : (
           <button
+            type="button"
             onClick={onLogout}
-            className="btn btn-ghost btn-icon w-full"
+            className="sidebar-signout-btn"
+            style={{ width: '100%', justifyContent: 'center' }}
             title="Sign Out"
             aria-label="Sign Out"
             data-testid="sidebar-signout-btn"
           >
-            🚪
+            <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
         )}
       </div>

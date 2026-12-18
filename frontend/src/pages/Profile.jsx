@@ -1,4 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import {
+  Check,
+  AlertTriangle,
+  X,
+  Pencil,
+  LogOut,
+  Save,
+  User,
+  MapPin,
+  Stethoscope,
+  Users
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API from '../services/api';
 import DashboardLayout from '../components/DashboardLayout';
@@ -140,17 +152,22 @@ const Profile = () => {
                 alignItems: 'center',
                 justifyContent: 'space-between'
               }}>
-                <span>{message.type === 'success' ? '✓ ' : '⚠️ '}{message.text}</span>
-                <button onClick={() => setMessage({ text: '', type: '' })} className="btn btn-ghost btn-sm">✕</button>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {message.type === 'success' ? <Check size={18} strokeWidth={1.8} aria-hidden="true" /> : <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />}
+                  <span>{message.text}</span>
+                </span>
+                <button type="button" onClick={() => setMessage({ text: '', type: '' })} className="btn btn-ghost btn-sm" aria-label="Dismiss notification">
+                  <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                </button>
               </div>
             )}
 
             {/* Profile Header Card - Section 5 */}
-            <div className="card" style={{ marginBottom: 'var(--space-6)', overflow: 'hidden' }}>
+            <div className="card" style={{ marginBottom: 'var(--space-6)', overflow: 'hidden', padding: 0 }}>
               <div style={{
-                background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%)',
+                background: 'linear-gradient(135deg, #0A1630 0%, #0D2145 100%)',
                 padding: 'var(--space-6)',
-                color: 'white',
+                color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -162,23 +179,23 @@ const Profile = () => {
                     width: '64px',
                     height: '64px',
                     borderRadius: '50%',
-                    background: 'white',
-                    color: 'var(--color-primary)',
+                    background: '#FFFFFF',
+                    color: '#0A1630',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: '28px',
+                    fontSize: '26px',
                     fontWeight: 800,
-                    boxShadow: 'var(--shadow-md)'
+                    boxShadow: 'var(--shadow-card)'
                   }}>
                     {profile?.fullName?.charAt(0) || user?.fullName?.charAt(0) || 'P'}
                   </div>
 
                   <div>
-                    <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 800, color: 'white', margin: 0 }}>
+                    <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>
                       {profile?.fullName || user?.fullName || 'Patient Profile'}
                     </h2>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', opacity: 0.9, fontSize: '13px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', opacity: 0.9, fontSize: '13px', color: '#E2E8F0' }}>
                       <span>UID: <strong>{profile?.uid || user?.uid || 'LKT01'}</strong></span>
                       <span>•</span>
                       <span>{profile?.email || user?.email}</span>
@@ -189,21 +206,28 @@ const Profile = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <StatusBadge status={user?.role || 'PATIENT'} size="md" />
                   <button
+                    type="button"
                     onClick={() => setIsEditing(!isEditing)}
                     className="btn btn-secondary btn-sm"
-                    style={{ fontWeight: 700 }}
+                    style={{ fontWeight: 600 }}
                   >
-                    {isEditing ? 'Cancel Editing' : '✏️ Edit Profile'}
+                    {isEditing ? 'Cancel Editing' : (
+                      <>
+                        <Pencil size={18} strokeWidth={1.8} aria-hidden="true" />
+                        <span>Edit Profile</span>
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
                     onClick={handleProfileLogout}
                     className="btn btn-secondary btn-sm"
-                    style={{ fontWeight: 700, borderColor: '#ef4444', color: '#dc2626' }}
+                    style={{ fontWeight: 600, borderColor: 'var(--red)', color: 'var(--red-ink)', background: 'var(--red-bg)' }}
                     title="Sign out of VitalGuard"
                     data-testid="profile-signout-btn"
                   >
-                    🚪 Sign Out
+                    <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Sign Out</span>
                   </button>
                 </div>
               </div>
@@ -305,7 +329,12 @@ const Profile = () => {
                     Cancel
                   </button>
                   <button type="submit" className="btn btn-primary" disabled={isSaving}>
-                    {isSaving ? 'Saving Changes...' : '💾 Save Profile'}
+                    {isSaving ? 'Saving Changes...' : (
+                      <>
+                        <Save size={18} strokeWidth={1.8} aria-hidden="true" />
+                        <span>Save Profile</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </form>
@@ -314,8 +343,8 @@ const Profile = () => {
                 {/* 1. Personal Information */}
                 <div className="card">
                   <div className="card-header">
-                    <h3 className="card-title">
-                      <span>👤</span>
+                    <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <User size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                       <span>Personal Information</span>
                     </h3>
                   </div>
@@ -323,21 +352,21 @@ const Profile = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
                       <div>
                         <div className="stat-card-label">Full Name</div>
-                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-gray-900)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)' }}>
                           {profile?.fullName || user?.fullName || 'Not provided'}
                         </div>
                       </div>
 
                       <div>
                         <div className="stat-card-label">Age</div>
-                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-gray-900)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)' }}>
                           {profile?.age != null ? `${profile.age} years` : 'Not recorded'}
                         </div>
                       </div>
 
                       <div>
                         <div className="stat-card-label">Role Category</div>
-                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-gray-900)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)' }}>
                           <StatusBadge status={user?.role || 'PATIENT'} size="sm" />
                         </div>
                       </div>
@@ -348,8 +377,8 @@ const Profile = () => {
                 {/* 2. Contact Information */}
                 <div className="card">
                   <div className="card-header">
-                    <h3 className="card-title">
-                      <span>📍</span>
+                    <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <MapPin size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                       <span>Contact & Location Information</span>
                     </h3>
                   </div>
@@ -357,21 +386,21 @@ const Profile = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
                       <div>
                         <div className="stat-card-label">Email Address</div>
-                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-gray-900)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)' }}>
                           {profile?.email || user?.email || 'N/A'}
                         </div>
                       </div>
 
                       <div>
                         <div className="stat-card-label">Residential Address</div>
-                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-gray-900)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)' }}>
                           {profile?.address || '123 Health Ave, Bangalore'}
                         </div>
                       </div>
 
                       <div>
                         <div className="stat-card-label">GPS Geolocation</div>
-                        <div style={{ fontSize: '14px', fontWeight: 600, fontFamily: 'monospace', color: 'var(--color-gray-700)' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 600, fontFamily: 'monospace', color: 'var(--mute)' }}>
                           {profile?.latitude != null && profile?.longitude != null
                             ? `${profile.latitude.toFixed(4)}, ${profile.longitude.toFixed(4)}`
                             : '12.9716, 77.5946'}
@@ -384,8 +413,8 @@ const Profile = () => {
                 {/* 3. Medical Information */}
                 <div className="card">
                   <div className="card-header">
-                    <h3 className="card-title">
-                      <span>🩺</span>
+                    <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Stethoscope size={18} strokeWidth={1.8} style={{ color: 'var(--teal)' }} aria-hidden="true" />
                       <span>Medical Information</span>
                     </h3>
                   </div>
@@ -393,28 +422,28 @@ const Profile = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
                       <div>
                         <div className="stat-card-label">Blood Group</div>
-                        <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-critical)' }}>
+                        <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--red-ink)' }}>
                           {profile?.bloodGroup || 'O+'}
                         </div>
                       </div>
 
                       <div>
                         <div className="stat-card-label">Assigned Physician</div>
-                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-gray-900)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)' }}>
                           {profile?.doctorName ? `Dr. ${profile.doctorName}` : 'Dr. Sharma (Cardiology)'}
                         </div>
                       </div>
 
                       <div>
                         <div className="stat-card-label">Doctor Emergency Phone</div>
-                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-gray-800)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)' }}>
                           {profile?.doctorPhone || '+91 98765 43210'}
                         </div>
                       </div>
 
                       <div>
                         <div className="stat-card-label">Hospital Affiliation</div>
-                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-primary)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--blue-ink)' }}>
                           {profile?.doctorHospital || 'City General Hospital'}
                         </div>
                       </div>
@@ -425,11 +454,11 @@ const Profile = () => {
                 {/* 4. Emergency Contacts & Family Links */}
                 <div className="card">
                   <div className="card-header">
-                    <h3 className="card-title">
-                      <span>👨‍👩‍👦</span>
+                    <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Users size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                       <span>Emergency Contacts & Family Links</span>
                     </h3>
-                    <span style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--mute)' }}>
                       {familyList.length} linked contacts
                     </span>
                   </div>
@@ -439,10 +468,10 @@ const Profile = () => {
                         <table className="data-table">
                           <thead>
                             <tr>
-                              <th>Name</th>
-                              <th>Relationship</th>
-                              <th>Emergency Phone</th>
-                              <th>Notification Channel</th>
+                              <th scope="col">Name</th>
+                              <th scope="col">Relationship</th>
+                              <th scope="col">Emergency Phone</th>
+                              <th scope="col">Notification Channel</th>
                             </tr>
                           </thead>
                           <tbody>

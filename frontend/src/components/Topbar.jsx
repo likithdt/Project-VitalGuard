@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useInRouterContext } from 'react-router-dom';
+import { Menu, Bell, Check, Siren, ChevronDown, User, Building2, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -57,11 +58,12 @@ const TopbarInner = ({
       {/* Left: Mobile Menu Trigger + Page Title */}
       <div className="topbar-left">
         <button
+          type="button"
           onClick={onMenuToggle}
           className="btn btn-ghost btn-icon topbar-menu-toggle"
           aria-label="Toggle navigation menu"
         >
-          ☰
+          <Menu size={18} strokeWidth={1.8} aria-hidden="true" />
         </button>
         <h1 className="topbar-title">
           {title}
@@ -72,7 +74,7 @@ const TopbarInner = ({
       <div className="topbar-center">
         <div className={`status-indicator-pill ${wsConnected ? 'live' : 'offline'}`}>
           <span className="pulse-dot" />
-          <span>{wsConnected ? 'LIVE DISPATCH CONNECTED' : 'DISCONNECTED'}</span>
+          <span>{wsConnected ? 'Live dispatch connected' : 'Disconnected'}</span>
         </div>
       </div>
 
@@ -81,6 +83,7 @@ const TopbarInner = ({
         {/* Notifications Dropdown */}
         <div className="dropdown" ref={notifRef}>
           <button
+            type="button"
             onClick={() => {
               setIsNotifOpen(!isNotifOpen);
               setIsProfileOpen(false);
@@ -90,16 +93,16 @@ const TopbarInner = ({
             aria-label={`Notifications (${notifications.length})`}
             aria-expanded={isNotifOpen}
           >
-            🔔
+            <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
             {notifications.length > 0 && (
               <span style={{
                 position: 'absolute',
                 top: '4px',
                 right: '4px',
-                background: 'var(--color-critical)',
-                color: 'white',
+                background: 'var(--red)',
+                color: '#FFFFFF',
                 fontSize: '10px',
-                fontWeight: 800,
+                fontWeight: 700,
                 width: '18px',
                 height: '18px',
                 borderRadius: '50%',
@@ -116,23 +119,25 @@ const TopbarInner = ({
             <div className="dropdown-menu" style={{ right: 0, width: '320px', padding: 0 }}>
               <div style={{
                 padding: '12px 16px',
-                borderBottom: '1px solid var(--color-gray-200)',
+                borderBottom: '1px solid var(--line)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center'
               }}>
-                <span style={{ fontWeight: 800, fontSize: '13px', color: 'var(--color-gray-900)' }}>
+                <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--ink)' }}>
                   Notifications
                 </span>
-                <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>
+                <span style={{ fontSize: '12px', color: 'var(--mute)' }}>
                   {notifications.length} active
                 </span>
               </div>
 
               <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
                 {notifications.length === 0 ? (
-                  <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--color-gray-500)', fontSize: '13px' }}>
-                    <div style={{ fontSize: '24px', marginBottom: '6px' }}>✓</div>
+                  <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--mute)', fontSize: '13px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '8px', color: 'var(--teal)' }}>
+                      <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                    </div>
                     No unread notifications
                   </div>
                 ) : (
@@ -145,7 +150,7 @@ const TopbarInner = ({
                       }}
                       style={{
                         padding: '10px 14px',
-                        borderBottom: '1px solid var(--color-gray-100)',
+                        borderBottom: '1px solid var(--line)',
                         cursor: 'pointer',
                         display: 'flex',
                         gap: '10px',
@@ -153,16 +158,18 @@ const TopbarInner = ({
                         transition: 'background-color 0.15s ease'
                       }}
                     >
-                      <span style={{ fontSize: '16px' }}>{n.icon || '🚨'}</span>
+                      <span style={{ color: 'var(--red)', display: 'inline-flex', marginTop: '2px' }} aria-hidden="true">
+                        <Siren size={18} strokeWidth={1.8} />
+                      </span>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-900)' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink)' }}>
                           {n.title}
                         </div>
-                        <div style={{ fontSize: '11px', color: 'var(--color-gray-600)', marginTop: '2px' }}>
+                        <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
                           {n.message}
                         </div>
                         {n.time && (
-                          <div style={{ fontSize: '10px', color: 'var(--color-gray-400)', marginTop: '3px' }}>
+                          <div style={{ fontSize: '11px', color: 'var(--mute)', marginTop: '3px' }}>
                             {n.time}
                           </div>
                         )}
@@ -178,20 +185,12 @@ const TopbarInner = ({
         {/* Profile Menu Dropdown - Section 19 */}
         <div className="dropdown" ref={profileRef}>
           <button
+            type="button"
             onClick={() => {
               setIsProfileOpen(!isProfileOpen);
               setIsNotifOpen(false);
             }}
-            className="btn btn-ghost"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-full)',
-              border: '1px solid var(--color-gray-200)',
-              backgroundColor: 'var(--color-white)'
-            }}
+            className="topbar-profile-btn"
             aria-expanded={isProfileOpen}
             aria-haspopup="true"
           >
@@ -199,50 +198,52 @@ const TopbarInner = ({
               width: '28px',
               height: '28px',
               borderRadius: '50%',
-              backgroundColor: 'var(--color-primary)',
-              color: 'white',
+              backgroundColor: 'var(--blue)',
+              color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontWeight: 800,
+              fontWeight: 700,
               fontSize: '12px'
             }}>
               {user?.fullName?.charAt(0) || 'U'}
             </div>
             <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-gray-900)', lineHeight: 1.1 }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink)', lineHeight: 1.15 }}>
                 {user?.fullName || 'User Profile'}
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--color-gray-500)', lineHeight: 1.1, textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '11px', color: 'var(--mute)', lineHeight: 1.15 }}>
                 {getRoleLabel(user?.role)}
               </span>
             </div>
-            <span style={{ fontSize: '10px', color: 'var(--color-gray-400)', marginLeft: '4px' }}>▼</span>
+            <ChevronDown size={18} strokeWidth={1.8} style={{ color: 'var(--mute)', marginLeft: '2px' }} aria-hidden="true" />
           </button>
 
           {isProfileOpen && (
-            <div className="dropdown-menu" style={{ right: 0, minWidth: '200px' }}>
-              <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--color-gray-200)' }}>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+            <div className="dropdown-menu" style={{ right: 0, minWidth: '210px' }}>
+              <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--line)' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink)' }}>
                   {user?.fullName || 'User'}
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
                   {user?.email || 'Logged in'}
                 </div>
               </div>
 
               <button
+                type="button"
                 onClick={() => {
                   setIsProfileOpen(false);
                   onNavigate('/profile');
                 }}
                 className="dropdown-item"
               >
-                <span>👤</span>
+                <User size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>My Profile</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   setIsProfileOpen(false);
                   const role = user?.role;
@@ -258,20 +259,21 @@ const TopbarInner = ({
                 }}
                 className="dropdown-item"
               >
-                <span>🏥</span>
+                <Building2 size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>Dashboard Home</span>
               </button>
 
               <div className="dropdown-divider" />
 
               <button
+                type="button"
                 onClick={() => {
                   setIsProfileOpen(false);
                   onLogout();
                 }}
                 className="dropdown-item critical"
               >
-                <span>🚪</span>
+                <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>Sign Out</span>
               </button>
             </div>

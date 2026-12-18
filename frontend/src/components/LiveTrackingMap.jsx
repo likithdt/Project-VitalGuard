@@ -1,4 +1,18 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import {
+  MapPin,
+  Building2,
+  Ambulance,
+  AlertTriangle,
+  Zap,
+  Timer,
+  Radio,
+  Map as MapIcon,
+  Search,
+  Crosshair,
+  Compass,
+  CheckCircle2
+} from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { getDrivingRoute, calcHaversineDistance } from '../services/routing';
 import { createStompClient } from '../services/websocket';
@@ -513,15 +527,15 @@ const LiveTrackingMap = ({
               width: 38px;
               height: 38px;
               border-radius: 50%;
-              background: #0D9488;
+              background: #0FA593;
+              color: #FFFFFF;
               border: 3px solid #FFFFFF;
-              box-shadow: 0 0 16px rgba(13, 148, 136, 0.65);
+              box-shadow: 0 0 16px rgba(15, 165, 147, 0.65);
               display: flex;
               align-items: center;
               justify-content: center;
-              font-size: 19px;
             ">
-              📍
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
             </div>
             <div style="
               font-size: 10px;
@@ -563,15 +577,15 @@ const LiveTrackingMap = ({
               width: 40px;
               height: 40px;
               border-radius: 50%;
-              background: #0B1F3A;
+              background: #0E1A33;
+              color: #FFFFFF;
               border: 3px solid #FFFFFF;
-              box-shadow: 0 0 16px rgba(11, 31, 58, 0.55);
+              box-shadow: 0 0 16px rgba(14, 26, 51, 0.55);
               display: flex;
               align-items: center;
               justify-content: center;
-              font-size: 20px;
             ">
-              🏥
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v4"/><path d="M14 14h-4"/><path d="M14 18h-4"/><path d="M14 8h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/></svg>
             </div>
             <div style="
               font-size: 10px;
@@ -614,17 +628,17 @@ const LiveTrackingMap = ({
               width: 48px;
               height: 48px;
               border-radius: 50%;
-              background: #DC2626;
+              background: #E5484D;
+              color: #FFFFFF;
               border: 3px solid #FFFFFF;
-              box-shadow: 0 0 20px rgba(220, 38, 38, 0.8);
+              box-shadow: 0 0 20px rgba(229, 72, 77, 0.8);
               display: flex;
               align-items: center;
               justify-content: center;
-              font-size: 24px;
               animation: ambulanceBeacon 1.2s infinite ease-in-out;
             ">
-              <span style="display:inline-block; transform: rotate(${currentHeading}deg); transition: transform 0.4s ease;">
-                🚑
+              <span style="display:inline-flex; transform: rotate(${currentHeading}deg); transition: transform 0.4s ease;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10H6"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.28a1 1 0 0 0-.684-.948l-1.923-.641a1 1 0 0 1-.578-.502l-1.539-3.076A1 1 0 0 0 16.382 8H14"/><path d="M8 8v4"/><path d="M9 18h6"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
               </span>
               <div style="
                 position: absolute;
@@ -871,15 +885,15 @@ const LiveTrackingMap = ({
             width: '42px',
             height: '42px',
             borderRadius: '50%',
-            background: '#0B1F3A',
+            background: '#0E1A33',
+            color: '#FFFFFF',
             border: '2.5px solid #38BDF8',
             boxShadow: '0 0 16px rgba(56, 189, 248, 0.5)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '20px'
+            justifyContent: 'center'
           }}>
-            🏥
+            <Building2 size={18} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <span style={{ fontSize: '11px', color: '#E0F2FE', background: 'rgba(11, 31, 58, 0.9)', padding: '2px 8px', borderRadius: '4px', border: '1px solid #1E3A8A' }}>
             Destination: {hospitalName || 'Hospital'}
@@ -892,15 +906,15 @@ const LiveTrackingMap = ({
             width: '42px',
             height: '42px',
             borderRadius: '50%',
-            background: '#0D9488',
+            background: '#0FA593',
+            color: '#FFFFFF',
             border: '2.5px solid #2DD4BF',
             boxShadow: '0 0 16px rgba(45, 212, 191, 0.5)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '20px'
+            justifyContent: 'center'
           }}>
-            📍
+            <MapPin size={18} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <span style={{ fontSize: '11px', color: '#ECFDF5', background: 'rgba(13, 148, 136, 0.9)', padding: '2px 8px', borderRadius: '4px', border: '1px solid #14B8A6' }}>
             Patient Pickup (Home)
@@ -922,15 +936,15 @@ const LiveTrackingMap = ({
               width: '48px',
               height: '48px',
               borderRadius: '50%',
-              background: '#DC2626',
+              background: '#E5484D',
+              color: '#FFFFFF',
               border: '2.5px solid #FCA5A5',
               boxShadow: '0 0 20px rgba(220, 38, 38, 0.8)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '24px'
+              justifyContent: 'center'
             }}>
-              🚑
+              <Ambulance size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <span style={{ fontSize: '11px', color: '#FEF2F2', background: 'rgba(220, 38, 38, 0.95)', padding: '2px 8px', borderRadius: '4px', border: '1px solid #EF4444' }}>
               {ambulanceUnitId}
@@ -946,54 +960,54 @@ const LiveTrackingMap = ({
       {/* Location Warning Banners */}
       {isGpsDenied && (
         <div style={{
-          background: '#FEF2F2',
-          border: '1px solid #FECACA',
-          borderRadius: '8px',
+          background: 'var(--red-bg)',
+          border: '1px solid var(--red)',
+          borderRadius: '10px',
           padding: '8px 14px',
           marginBottom: '8px',
           fontSize: '12px',
-          color: '#DC2626',
+          color: 'var(--red-ink)',
           display: 'flex',
           alignItems: 'center',
           gap: '8px'
         }}>
-          <span>⚠️</span>
+          <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
           <span><strong>LOCATION PERMISSION DENIED:</strong> Live tracking requires device GPS location permissions in your browser.</span>
         </div>
       )}
 
       {isGpsConnectionLost && !isGpsDenied && (
         <div style={{
-          background: '#FEF2F2',
-          border: '1px solid #FECACA',
-          borderRadius: '8px',
+          background: 'var(--red-bg)',
+          border: '1px solid var(--red)',
+          borderRadius: '10px',
           padding: '8px 14px',
           marginBottom: '8px',
           fontSize: '12px',
-          color: '#B91C1C',
+          color: 'var(--red-ink)',
           display: 'flex',
           alignItems: 'center',
           gap: '8px'
         }}>
-          <span>⚡</span>
+          <Zap size={18} strokeWidth={1.8} aria-hidden="true" />
           <span><strong>CONNECTION LOST:</strong> Telemetry connection to dispatch server disconnected. Re-establishing link...</span>
         </div>
       )}
 
       {isTrackingActive && !isGpsDenied && !isGpsUnavailable && !isGpsConnectionLost && (isGpsStale || telemetryAgeSec > 30) && telemetryAgeSec > 30 && (
         <div style={{
-          background: '#FFFBEB',
-          border: '1px solid #FDE68A',
-          borderRadius: '8px',
+          background: 'var(--amber-bg)',
+          border: '1px solid var(--amber)',
+          borderRadius: '10px',
           padding: '8px 14px',
           marginBottom: '8px',
           fontSize: '12px',
-          color: '#B45309',
+          color: 'var(--amber-ink)',
           display: 'flex',
           alignItems: 'center',
           gap: '8px'
         }}>
-          <span>⏱️</span>
+          <Timer size={18} strokeWidth={1.8} aria-hidden="true" />
           <span><strong>GPS TELEMETRY STALE:</strong> Last satellite fix was received {telemetryAgeSec > 0 ? `${telemetryAgeSec} seconds ago` : 'over 30 seconds ago'}. Re-acquiring telemetry...</span>
         </div>
       )}
@@ -1004,11 +1018,11 @@ const LiveTrackingMap = ({
         style={{
           height,
           position: 'relative',
-          borderRadius: 'var(--radius-xl, 16px)',
+          borderRadius: '16px',
           overflow: 'hidden',
-          border: '1.5px solid var(--color-gray-200, #E2E8F0)',
-          boxShadow: '0 4px 20px rgba(11, 31, 58, 0.08)',
-          background: '#F8FAFC'
+          border: '1px solid var(--line)',
+          boxShadow: 'var(--shadow-card)',
+          background: 'var(--surface-subtle)'
         }}
       >
         {/* Leaflet DOM container */}
@@ -1031,12 +1045,12 @@ const LiveTrackingMap = ({
             position: 'absolute',
             top: '14px',
             left: '14px',
-            background: 'rgba(255, 255, 255, 0.96)',
+            background: 'var(--card)',
             backdropFilter: 'blur(8px)',
-            border: '1px solid var(--color-gray-200, #E2E8F0)',
+            border: '1px solid var(--line)',
             borderRadius: '12px',
             padding: '8px 14px',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.1)',
+            boxShadow: 'var(--shadow-card)',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -1044,18 +1058,20 @@ const LiveTrackingMap = ({
             maxWidth: '380px'
           }}
         >
-          <span style={{ fontSize: '24px' }}>🚑</span>
+          <span style={{ color: 'var(--red)', display: 'inline-flex' }} aria-hidden="true">
+            <Ambulance size={18} strokeWidth={1.8} />
+          </span>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 800, color: '#0B1F3A' }}>
+              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink)' }}>
                 {ambulanceUnitId}
               </span>
               <StatusBadge status={normalizedStatus} size="sm" showIcon={false} />
             </div>
-            <div style={{ fontSize: '11px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
+            <div style={{ fontSize: '11px', color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
               <span>Paramedic: {driverName}</span>
               <span>•</span>
-              <span style={{ color: '#0D9488', fontWeight: 700 }}>
+              <span style={{ color: 'var(--teal-ink)', fontWeight: 700 }}>
                 {isCancelled ? 'Incident Cancelled' : isCompleted ? 'Patient Admitted' : isHeadingToHospital ? 'Hospital Transit' : isAtPatientScene ? 'At Patient Scene' : 'Patient Intercept'}
               </span>
             </div>
@@ -1072,23 +1088,23 @@ const LiveTrackingMap = ({
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            zIndex: 10
+            zIndex: 10,
+            flexWrap: 'wrap'
           }}
         >
           {/* Live GPS streaming badge */}
           <div style={{
-            background: 'rgba(11, 31, 58, 0.92)',
-            backdropFilter: 'blur(6px)',
+            background: '#0A1630',
             color: '#FFFFFF',
             fontSize: '11px',
             fontWeight: 700,
-            padding: '5px 12px',
-            borderRadius: '20px',
+            padding: '6px 12px',
+            borderRadius: '999px',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
             boxShadow: '0 2px 10px rgba(0, 0, 0, 0.15)',
-            border: '1px solid rgba(255, 255, 255, 0.15)'
+            border: '1px solid rgba(255, 255, 255, 0.16)'
           }}>
             <span
               className="pulse-dot"
@@ -1096,11 +1112,11 @@ const LiveTrackingMap = ({
                 width: '8px',
                 height: '8px',
                 borderRadius: '50%',
-                backgroundColor: isDispatched ? '#10B981' : '#F59E0B',
+                backgroundColor: isDispatched ? 'var(--teal)' : 'var(--amber)',
                 display: 'inline-block'
               }}
             />
-            <span style={{ letterSpacing: '0.04em' }}>
+            <span>
               LIVE GPS STREAMING • OPENSTREETMAP
             </span>
           </div>
@@ -1111,17 +1127,27 @@ const LiveTrackingMap = ({
             onClick={() => setMapProvider(prev => prev === 'leaflet' ? 'canvas' : 'leaflet')}
             className="btn btn-secondary btn-sm"
             style={{
-              background: 'rgba(255, 255, 255, 0.95)',
-              padding: '5px 10px',
-              fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              background: 'var(--card)',
+              padding: '6px 10px',
+              fontSize: '12px',
+              fontWeight: 600,
+              borderRadius: '10px',
+              border: '1px solid var(--line)',
+              boxShadow: 'var(--shadow-card)'
             }}
             title="Toggle between Map and Tactical Radar"
           >
-            {mapProvider === 'leaflet' ? '📡 Radar' : '🗺️ Map'}
+            {mapProvider === 'leaflet' ? (
+              <>
+                <Radio size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Radar</span>
+              </>
+            ) : (
+              <>
+                <MapIcon size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Map</span>
+              </>
+            )}
           </button>
 
           {/* Fit Full Route Button */}
@@ -1130,17 +1156,18 @@ const LiveTrackingMap = ({
             onClick={handleFitBounds}
             className="btn btn-secondary btn-sm"
             style={{
-              background: 'rgba(255, 255, 255, 0.95)',
-              padding: '5px 10px',
-              fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              background: 'var(--card)',
+              padding: '6px 10px',
+              fontSize: '12px',
+              fontWeight: 600,
+              borderRadius: '10px',
+              border: '1px solid var(--line)',
+              boxShadow: 'var(--shadow-card)'
             }}
             title="Fit all markers in view"
           >
-            🔍 Fit
+            <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>Fit</span>
           </button>
         </div>
 
@@ -1172,12 +1199,12 @@ const LiveTrackingMap = ({
             position: 'absolute',
             bottom: '14px',
             right: '14px',
-            background: 'rgba(255, 255, 255, 0.97)',
+            background: 'var(--card)',
             backdropFilter: 'blur(10px)',
-            border: '1.5px solid var(--color-gray-200, #E2E8F0)',
-            borderRadius: '14px',
+            border: '1px solid var(--line)',
+            borderRadius: '16px',
             padding: '12px 16px',
-            boxShadow: '0 6px 24px rgba(11, 31, 58, 0.15)',
+            boxShadow: 'var(--shadow-card)',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -1188,15 +1215,33 @@ const LiveTrackingMap = ({
           {/* Header Row: Stage indicator & Follow/Fit controls */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
             <span style={{
-              fontSize: '10.5px',
-              fontWeight: 800,
-              padding: '3px 8px',
-              borderRadius: '6px',
-              background: isCompleted ? '#ECFDF5' : isHeadingToHospital ? '#EFF6FF' : '#F0FDFA',
-              color: isCompleted ? '#059669' : isHeadingToHospital ? '#1D4ED8' : '#0F766E',
-              border: `1px solid ${isCompleted ? '#A7F3D0' : isHeadingToHospital ? '#BFDBFE' : '#99F6E4'}`
+              fontSize: '11px',
+              fontWeight: 700,
+              padding: '4px 10px',
+              borderRadius: '999px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: isCompleted ? 'var(--teal-bg)' : isHeadingToHospital ? 'var(--blue-bg)' : 'var(--teal-bg)',
+              color: isCompleted ? 'var(--teal-ink)' : isHeadingToHospital ? 'var(--blue-ink)' : 'var(--teal-ink)',
+              border: `1px solid ${isCompleted ? 'var(--teal)' : isHeadingToHospital ? 'var(--blue)' : 'var(--teal)'}`
             }}>
-              {isCompleted ? '✅ STAGE 3: COMPLETED' : isHeadingToHospital ? '🏥 STAGE 2: PATIENT ONBOARD' : '🚑 STAGE 1: APPROACHING PICKUP'}
+              {isCompleted ? (
+                <>
+                  <CheckCircle2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <span>STAGE 3: COMPLETED</span>
+                </>
+              ) : isHeadingToHospital ? (
+                <>
+                  <Building2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <span>STAGE 2: PATIENT ONBOARD</span>
+                </>
+              ) : (
+                <>
+                  <Ambulance size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <span>STAGE 1: APPROACHING PICKUP</span>
+                </>
+              )}
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1204,10 +1249,11 @@ const LiveTrackingMap = ({
                 type="button"
                 onClick={handleFitBounds}
                 className="btn btn-secondary btn-sm"
-                style={{ padding: '4px 8px', fontSize: '11px', fontWeight: 700, borderRadius: '6px' }}
+                style={{ padding: '4px 8px', fontSize: '11px', fontWeight: 600, borderRadius: '8px' }}
                 title="Fit full Patient to Hospital route in view"
               >
-                🔍 Fit Route
+                <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Fit Route</span>
               </button>
               <button
                 type="button"
@@ -1216,15 +1262,15 @@ const LiveTrackingMap = ({
                 style={{
                   padding: '4px 8px',
                   fontSize: '11px',
-                  fontWeight: 700,
-                  borderRadius: '6px',
+                  fontWeight: 600,
+                  borderRadius: '8px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px'
                 }}
                 title="Auto-center map on moving ambulance"
               >
-                <span>{isFollowing ? '🎯' : '🧭'}</span>
+                {isFollowing ? <Crosshair size={18} strokeWidth={1.8} aria-hidden="true" /> : <Compass size={18} strokeWidth={1.8} aria-hidden="true" />}
                 <span>{isFollowing ? 'Following' : 'Follow'}</span>
               </button>
             </div>
@@ -1235,35 +1281,35 @@ const LiveTrackingMap = ({
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: '8px',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            background: 'var(--surface-subtle)',
+            border: '1px solid var(--line)',
             borderRadius: '10px',
             padding: '10px'
           }}>
             {/* Metric 1: Ambulance to Patient (Approach) */}
-            <div style={{ borderRight: '1px solid #E2E8F0', paddingRight: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 800, color: '#0D9488', textTransform: 'uppercase' }}>
-                <span>🚑</span>
+            <div style={{ borderRight: '1px solid var(--line)', paddingRight: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 600, color: 'var(--teal-ink)' }}>
+                <Ambulance size={16} strokeWidth={1.8} aria-hidden="true" />
                 <span>To Patient</span>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 900, color: '#0B1F3A', marginTop: '2px' }}>
+              <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--ink)', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
                 {isHeadingToHospital || isCompleted ? 'Reached' : (distAmbToPat != null ? `${distAmbToPat} km` : '1.3 km')}
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', marginTop: '1px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mute)', marginTop: '1px', fontVariantNumeric: 'tabular-nums' }}>
                 {isHeadingToHospital || isCompleted ? 'Onboard' : (etaAmbToPat != null ? `${etaAmbToPat} mins` : '4 mins')}
               </div>
             </div>
 
             {/* Metric 2: Complete Route (Patient Home -> Hospital) */}
             <div style={{ paddingLeft: '4px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 800, color: '#2563EB', textTransform: 'uppercase' }}>
-                <span>🏥</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 600, color: 'var(--blue-ink)' }}>
+                <Building2 size={16} strokeWidth={1.8} aria-hidden="true" />
                 <span>Patient ➔ Hospital</span>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 900, color: '#0B1F3A', marginTop: '2px' }}>
+              <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--ink)', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
                 {distPatToHosp != null ? `${distPatToHosp} km` : '4.5 km'}
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#2563EB', marginTop: '1px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--blue-ink)', marginTop: '1px', fontVariantNumeric: 'tabular-nums' }}>
                 {etaPatToHosp != null ? `${etaPatToHosp} mins` : '10 mins'}
               </div>
             </div>
@@ -1275,22 +1321,22 @@ const LiveTrackingMap = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             fontSize: '11px',
-            color: '#475569',
-            borderTop: '1px solid #F1F5F9',
+            color: 'var(--mute)',
+            borderTop: '1px solid var(--line)',
             paddingTop: '6px',
             gap: '8px'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              <span>📍</span>
-              <span style={{ color: '#64748B' }}>Pickup:</span>
-              <strong style={{ color: '#0F172A', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <MapPin size={16} strokeWidth={1.8} style={{ color: 'var(--teal)', flexShrink: 0 }} aria-hidden="true" />
+              <span style={{ color: 'var(--mute)' }}>Pickup:</span>
+              <strong style={{ color: 'var(--ink)', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {pickupAddress || 'Patient Home'}
               </strong>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              <span>🏥</span>
-              <span style={{ color: '#64748B' }}>Dest:</span>
-              <strong style={{ color: '#0F172A', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Building2 size={16} strokeWidth={1.8} style={{ color: 'var(--blue)', flexShrink: 0 }} aria-hidden="true" />
+              <span style={{ color: 'var(--mute)' }}>Dest:</span>
+              <strong style={{ color: 'var(--ink)', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {hospitalName || 'Hospital'}
               </strong>
             </div>
@@ -1302,26 +1348,26 @@ const LiveTrackingMap = ({
           position: 'absolute',
           bottom: '14px',
           left: '14px',
-          background: 'rgba(255, 255, 255, 0.94)',
+          background: 'var(--card)',
           backdropFilter: 'blur(6px)',
-          border: '1px solid #E2E8F0',
+          border: '1px solid var(--line)',
           borderRadius: '10px',
           padding: '6px 12px',
           display: 'flex',
           alignItems: 'center',
           gap: '12px',
           fontSize: '11px',
-          fontWeight: 700,
-          color: '#475569',
+          fontWeight: 600,
+          color: 'var(--mute)',
           zIndex: 10,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+          boxShadow: 'var(--shadow-card)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <span style={{ width: '12px', height: '4px', background: '#0D9488', borderRadius: '2px', display: 'inline-block' }} />
+            <span style={{ width: '12px', height: '4px', background: '#0FA593', borderRadius: '2px', display: 'inline-block' }} />
             <span>Ambulance → Patient</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <span style={{ width: '12px', height: '4px', background: '#2563EB', borderRadius: '2px', display: 'inline-block' }} />
+            <span style={{ width: '12px', height: '4px', background: '#2F5BFF', borderRadius: '2px', display: 'inline-block' }} />
             <span>Patient → Hospital</span>
           </div>
         </div>

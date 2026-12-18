@@ -1,4 +1,22 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import {
+  MapPin,
+  Building2,
+  Compass,
+  Satellite,
+  Square,
+  AlertTriangle,
+  Play,
+  RotateCcw,
+  Globe,
+  Zap,
+  Ruler,
+  Timer,
+  Map as MapIcon,
+  Crosshair,
+  Search,
+  Flag
+} from 'lucide-react';
 import useLiveGpsTracking from '../services/useLiveGpsTracking';
 import { getDrivingRoute, calcHaversineDistance } from '../services/routing';
 import StatusBadge from './StatusBadge';
@@ -248,15 +266,15 @@ const LiveRouteTracker = ({
               width: 32px;
               height: 32px;
               border-radius: 50%;
-              background: #0284C7;
+              background: #2F5BFF;
+              color: #FFFFFF;
               border: 3px solid #FFFFFF;
-              box-shadow: 0 0 12px rgba(2, 132, 199, 0.6);
+              box-shadow: 0 0 12px rgba(47, 91, 255, 0.6);
               display: flex;
               align-items: center;
               justify-content: center;
-              font-size: 16px;
             ">
-              📍
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
             </div>
             <div style="
               font-size: 10px;
@@ -298,15 +316,15 @@ const LiveRouteTracker = ({
               width: 38px;
               height: 38px;
               border-radius: 50%;
-              background: #0B1F3A;
+              background: #0E1A33;
+              color: #FFFFFF;
               border: 3px solid #FFFFFF;
-              box-shadow: 0 0 16px rgba(11, 31, 58, 0.6);
+              box-shadow: 0 0 16px rgba(14, 26, 51, 0.6);
               display: flex;
               align-items: center;
               justify-content: center;
-              font-size: 19px;
             ">
-              🏥
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v4"/><path d="M14 14h-4"/><path d="M14 18h-4"/><path d="M14 8h-4"/><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/></svg>
             </div>
             <div style="
               font-size: 10px;
@@ -355,16 +373,16 @@ const LiveRouteTracker = ({
               width: 44px;
               height: 44px;
               border-radius: 50%;
-              background: #0D9488;
+              background: #0FA593;
+              color: #FFFFFF;
               border: 3px solid #FFFFFF;
-              box-shadow: 0 0 20px rgba(13, 148, 136, 0.8);
+              box-shadow: 0 0 20px rgba(15, 165, 147, 0.8);
               display: flex;
               align-items: center;
               justify-content: center;
-              font-size: 20px;
             ">
-              <span style="display:inline-block; transform: rotate(${heading}deg); transition: transform 0.3s ease;">
-                🧭
+              <span style="display:inline-flex; transform: rotate(${heading}deg); transition: transform 0.3s ease;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
               </span>
               <div style="
                 position: absolute;
@@ -530,14 +548,14 @@ const LiveRouteTracker = ({
             width: '36px',
             height: '36px',
             borderRadius: '50%',
-            background: '#0284C7',
+            background: '#2F5BFF',
+            color: '#FFFFFF',
             border: '2px solid #BAE6FD',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '18px'
+            justifyContent: 'center'
           }}>
-            📍
+            <MapPin size={18} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <span style={{ fontSize: '11px', color: '#BAE6FD', background: 'rgba(2, 132, 199, 0.9)', padding: '2px 8px', borderRadius: '4px' }}>
             Start Point
@@ -550,15 +568,15 @@ const LiveRouteTracker = ({
             width: '44px',
             height: '44px',
             borderRadius: '50%',
-            background: '#0D9488',
+            background: '#0FA593',
+            color: '#FFFFFF',
             border: '3px solid #2DD4BF',
             boxShadow: '0 0 16px rgba(45, 212, 191, 0.7)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '22px'
+            justifyContent: 'center'
           }}>
-            🧭
+            <Compass size={18} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <span style={{ fontSize: '11px', color: '#ECFDF5', background: 'rgba(13, 148, 136, 0.9)', padding: '2px 8px', borderRadius: '4px' }}>
             Live GPS Position
@@ -572,14 +590,14 @@ const LiveRouteTracker = ({
               width: '40px',
               height: '40px',
               borderRadius: '50%',
-              background: '#0B1F3A',
+              background: '#0E1A33',
+              color: '#FFFFFF',
               border: '2px solid #38BDF8',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '20px'
+              justifyContent: 'center'
             }}>
-              🏥
+              <Building2 size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <span style={{ fontSize: '11px', color: '#E0F2FE', background: 'rgba(11, 31, 58, 0.9)', padding: '2px 8px', borderRadius: '4px' }}>
               {selectedHospital.name}
@@ -593,26 +611,33 @@ const LiveRouteTracker = ({
   return (
     <div className="live-route-tracker-card" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4, 16px)' }}>
       {/* Header Bar */}
-      <div style={{
-        background: 'var(--color-surface, #FFFFFF)',
-        border: '1px solid var(--color-gray-200, #E2E8F0)',
-        borderRadius: 'var(--radius-xl, 16px)',
-        padding: 'var(--space-4, 16px) var(--space-5, 20px)',
+      <div className="card" style={{
+        padding: '16px 20px',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
-        gap: 'var(--space-3, 12px)',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+        gap: '12px'
       }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '24px' }}>🧭</span>
+            <span style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              background: 'var(--teal-bg)',
+              color: 'var(--teal-ink)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }} aria-hidden="true">
+              <Compass size={18} strokeWidth={1.8} />
+            </span>
             <div>
-              <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)', margin: 0 }}>
+              <h2 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--ink)', margin: 0 }}>
                 Live GPS Route Tracking
               </h2>
-              <p style={{ fontSize: '13px', color: 'var(--color-gray-500, #64748B)', margin: '2px 0 0 0' }}>
+              <p style={{ fontSize: '13px', color: 'var(--mute)', margin: '2px 0 0 0' }}>
                 Real-time satellite positioning, movement breadcrumbs & hospital route guidance
               </p>
             </div>
@@ -647,52 +672,65 @@ const LiveRouteTracker = ({
               alignItems: 'center',
               gap: '6px',
               background: '#FEF3C7',
-              color: '#92400E',
-              border: '1.5px solid #FDE68A',
+              background: 'var(--amber-bg)',
+              color: 'var(--amber-ink)',
+              border: '1px solid var(--amber)',
               padding: '6px 14px',
-              borderRadius: '20px',
+              borderRadius: '999px',
               fontSize: '12px',
-              fontWeight: 800
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
             }}>
-              🛰️ ACQUIRING GPS LOCK...
+              <Satellite size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>ACQUIRING GPS LOCK...</span>
             </div>
           )}
 
           {gpsStatus === 'STOPPED' && (
             <div style={{
-              background: '#F1F5F9',
-              color: '#475569',
-              border: '1px solid #CBD5E1',
+              background: 'var(--surface-subtle)',
+              color: 'var(--mute)',
+              border: '1px solid var(--line)',
               padding: '6px 14px',
-              borderRadius: '20px',
+              borderRadius: '999px',
               fontSize: '12px',
-              fontWeight: 700
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
             }}>
-              ⏹️ TRACKING STOPPED
+              <Square size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>TRACKING STOPPED</span>
             </div>
           )}
 
           {(gpsStatus === 'DENIED' || gpsStatus === 'UNAVAILABLE' || gpsStatus === 'TIMEOUT' || gpsStatus === 'ERROR') && (
             <div style={{
-              background: '#FEF2F2',
-              color: '#991B1B',
-              border: '1px solid #FECACA',
+              background: 'var(--red-bg)',
+              color: 'var(--red-ink)',
+              border: '1px solid var(--red)',
               padding: '6px 14px',
-              borderRadius: '20px',
+              borderRadius: '999px',
               fontSize: '12px',
-              fontWeight: 800
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
             }}>
-              ⚠️ GPS ERROR
+              <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>GPS ERROR</span>
             </div>
           )}
 
           {gpsStatus === 'IDLE' && (
             <div style={{
-              background: '#F8FAFC',
-              color: '#64748B',
-              border: '1px solid #E2E8F0',
+              background: 'var(--surface-subtle)',
+              color: 'var(--mute)',
+              border: '1px solid var(--line)',
               padding: '6px 14px',
-              borderRadius: '20px',
+              borderRadius: '999px',
               fontSize: '12px',
               fontWeight: 600
             }}>
@@ -711,12 +749,12 @@ const LiveRouteTracker = ({
                 alignItems: 'center',
                 gap: '8px',
                 padding: '9px 18px',
-                fontWeight: 800,
+                fontWeight: 700,
                 fontSize: '13px',
-                borderRadius: 'var(--radius-lg, 10px)'
+                borderRadius: '10px'
               }}
             >
-              <span>▶</span>
+              <Play size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>Start Live Tracking</span>
             </button>
           ) : (
@@ -729,12 +767,12 @@ const LiveRouteTracker = ({
                 alignItems: 'center',
                 gap: '8px',
                 padding: '9px 18px',
-                fontWeight: 800,
+                fontWeight: 700,
                 fontSize: '13px',
-                borderRadius: 'var(--radius-lg, 10px)'
+                borderRadius: '10px'
               }}
             >
-              <span>⏹</span>
+              <Square size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>Stop Live Tracking</span>
             </button>
           )}
@@ -747,13 +785,14 @@ const LiveRouteTracker = ({
               className="btn btn-secondary"
               style={{
                 padding: '9px 14px',
-                fontWeight: 700,
+                fontWeight: 600,
                 fontSize: '13px',
-                borderRadius: 'var(--radius-lg, 10px)'
+                borderRadius: '10px'
               }}
               title="Clear recorded route breadcrumbs"
             >
-              ↺ Reset
+              <RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>Reset</span>
             </button>
           )}
         </div>
@@ -764,18 +803,18 @@ const LiveRouteTracker = ({
         <div
           role="alert"
           style={{
-            background: '#FEF2F2',
-            border: '1.5px solid #FECACA',
-            borderRadius: 'var(--radius-lg, 12px)',
+            background: 'var(--red-bg)',
+            border: '1px solid var(--red)',
+            borderRadius: '12px',
             padding: '12px 18px',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
-            color: '#991B1B',
+            color: 'var(--red-ink)',
             fontSize: '13px'
           }}
         >
-          <span style={{ fontSize: '22px' }}>⚠️</span>
+          <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 800, marginBottom: '2px' }}>GPS Location Error</div>
             <div>{gpsError}</div>
@@ -792,34 +831,28 @@ const LiveRouteTracker = ({
       )}
 
       {/* Navigation Destination Selector & Route Targeting */}
-      <div style={{
-        background: 'var(--color-surface, #FFFFFF)',
-        border: '1px solid var(--color-gray-200, #E2E8F0)',
-        borderRadius: 'var(--radius-xl, 16px)',
-        padding: 'var(--space-3, 12px) var(--space-4, 16px)',
+      <div className="card" style={{
+        padding: '12px 16px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
-        gap: 'var(--space-3, 12px)'
+        gap: '12px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '18px' }}>🏥</span>
-          <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-800, #1E293B)' }}>
+          <Building2 size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+          <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--ink)' }}>
             Destination Hospital:
           </span>
           <select
             value={selectedDestinationId}
             onChange={(e) => setSelectedDestinationId(e.target.value)}
+            className="form-input"
             style={{
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-gray-300, #CBD5E1)',
-              background: '#FFFFFF',
+              width: 'auto',
+              minWidth: '240px',
               fontSize: '13px',
-              fontWeight: 600,
-              color: 'var(--color-gray-800, #1E293B)',
-              minWidth: '240px'
+              fontWeight: 600
             }}
           >
             <option value="none">None (Free Movement Tracking)</option>
@@ -832,9 +865,9 @@ const LiveRouteTracker = ({
         </div>
 
         {selectedHospital && (
-          <div style={{ fontSize: '12px', color: 'var(--color-gray-600, #475569)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>Target Coordinates:</span>
-            <code style={{ background: '#F1F5F9', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', color: '#0B1F3A', fontWeight: 700 }}>
+            <code style={{ background: 'var(--surface-subtle)', border: '1px solid var(--line)', padding: '2px 6px', borderRadius: '6px', fontSize: '11px', color: 'var(--ink)', fontWeight: 700 }}>
               {selectedHospital.lat.toFixed(4)}, {selectedHospital.lng.toFixed(4)}
             </code>
           </div>
@@ -845,79 +878,84 @@ const LiveRouteTracker = ({
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: 'var(--space-3, 12px)'
+        gap: '12px'
       }}>
         {/* Metric 1: Current Coordinates */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            🌐 GPS Location
+        <div className="card" style={{ padding: '12px 16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Globe size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+            <span>GPS location</span>
           </div>
-          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)', marginTop: '4px' }}>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--ink)', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
             {currentCoords ? (
               <span>
                 {formatCoord(currentCoords.latitude, 'lat')}, {formatCoord(currentCoords.longitude, 'lng')}
               </span>
             ) : (
-              <span style={{ color: 'var(--color-gray-400, #94A3B8)' }}>Standby</span>
+              <span style={{ color: 'var(--mute)' }}>Standby</span>
             )}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
             {currentCoords?.accuracy != null ? `Accuracy ±${currentCoords.accuracy}m` : 'Satellite ready'}
           </div>
         </div>
 
         {/* Metric 2: Current Speed */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            ⚡ Current Speed
+        <div className="card" style={{ padding: '12px 16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Zap size={18} strokeWidth={1.8} style={{ color: 'var(--teal)' }} aria-hidden="true" />
+            <span>Current speed</span>
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: '#0D9488', marginTop: '4px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--teal-ink)', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
             {currentSpeedKmH != null ? `${currentSpeedKmH} km/h` : '0.0 km/h'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
             {isTracking ? 'Active velocity tracking' : 'Stationary'}
           </div>
         </div>
 
         {/* Metric 3: Distance Travelled */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            📏 Distance Travelled
+        <div className="card" style={{ padding: '12px 16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Ruler size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+            <span>Distance travelled</span>
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-primary, #0B1F3A)', marginTop: '4px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--ink)', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
             {distanceTravelledKm != null ? `${distanceTravelledKm} km` : '0.00 km'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
             {breadcrumbs.length} breadcrumb points
           </div>
         </div>
 
         {/* Metric 4: Tracking Duration */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            ⏱️ Tracking Duration
+        <div className="card" style={{ padding: '12px 16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Timer size={18} strokeWidth={1.8} style={{ color: 'var(--amber)' }} aria-hidden="true" />
+            <span>Tracking duration</span>
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)', marginTop: '4px', fontFamily: 'monospace' }}>
+          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--ink)', marginTop: '4px', fontFamily: 'monospace', fontVariantNumeric: 'tabular-nums' }}>
             {formatDuration(durationSeconds)}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
             {isTracking ? 'Live session timer' : 'Timer stopped'}
           </div>
         </div>
 
         {/* Metric 5: Estimated Arrival Time (ETA) to Destination */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            🏥 Destination ETA
+        <div className="card" style={{ padding: '12px 16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Building2 size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+            <span>Destination ETA</span>
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: '#2563EB', marginTop: '4px' }}>
+          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--blue-ink)', marginTop: '4px', fontVariantNumeric: 'tabular-nums' }}>
             {selectedHospital ? (
               etaMinutes != null ? `${etaMinutes} mins` : 'Calculating...'
             ) : (
               '—'
             )}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
             {selectedHospital ? (
               remainingDistanceKm != null ? `${remainingDistanceKm} km road distance` : selectedHospital.name
             ) : (
@@ -952,28 +990,29 @@ const LiveRouteTracker = ({
           position: 'absolute',
           top: '14px',
           left: '14px',
-          background: 'rgba(255, 255, 255, 0.95)',
+          background: 'var(--card)',
           backdropFilter: 'blur(8px)',
-          border: '1px solid var(--color-gray-200, #E2E8F0)',
+          border: '1px solid var(--line)',
           borderRadius: '12px',
           padding: '8px 14px',
           display: 'flex',
           flexDirection: 'column',
           gap: '6px',
           zIndex: 10,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+          boxShadow: 'var(--shadow-card)'
         }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-700, #334155)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>🗺️ MAP ROUTE LEGEND</span>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <MapIcon size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
+            <span>Map route legend</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '11px', color: 'var(--color-gray-600, #475569)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '11px', color: 'var(--mute)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '14px', height: '4px', background: '#0D9488', borderRadius: '2px', display: 'inline-block' }} />
+              <span style={{ width: '14px', height: '4px', background: '#0FA593', borderRadius: '2px', display: 'inline-block' }} />
               <span>Travelled Route</span>
             </div>
             {selectedHospital && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '14px', height: '4px', borderTop: '2px dashed #2563EB', display: 'inline-block' }} />
+                <span style={{ width: '14px', height: '4px', borderTop: '2px dashed #2F5BFF', display: 'inline-block' }} />
                 <span>Hospital Navigation</span>
               </div>
             )}
@@ -995,16 +1034,24 @@ const LiveRouteTracker = ({
             onClick={() => setFollowUser(!followUser)}
             className={`btn btn-sm ${followUser ? 'btn-primary' : 'btn-secondary'}`}
             style={{
-              background: followUser ? '#0D9488' : 'rgba(255, 255, 255, 0.95)',
-              color: followUser ? '#FFFFFF' : 'var(--color-gray-800, #1E293B)',
               fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+              fontWeight: 600,
+              borderRadius: '10px',
+              boxShadow: 'var(--shadow-card)'
             }}
             title="Auto-center map on moving user position"
           >
-            {followUser ? '🎯 Centered on Me' : '🧭 Free Pan'}
+            {followUser ? (
+              <>
+                <Crosshair size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Centered on Me</span>
+              </>
+            ) : (
+              <>
+                <Compass size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Free Pan</span>
+              </>
+            )}
           </button>
 
           <button
@@ -1012,15 +1059,16 @@ const LiveRouteTracker = ({
             onClick={handleFitBounds}
             className="btn btn-secondary btn-sm"
             style={{
-              background: 'rgba(255, 255, 255, 0.95)',
+              background: 'var(--card)',
               fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+              fontWeight: 600,
+              borderRadius: '10px',
+              boxShadow: 'var(--shadow-card)'
             }}
             title="Fit full route and destinations in map viewport"
           >
-            🔍 Fit Full Route
+            <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>Fit Full Route</span>
           </button>
         </div>
 
@@ -1029,33 +1077,33 @@ const LiveRouteTracker = ({
           position: 'absolute',
           bottom: '14px',
           right: '14px',
-          background: 'rgba(255, 255, 255, 0.96)',
+          background: 'var(--card)',
           backdropFilter: 'blur(8px)',
-          border: '1px solid var(--color-gray-200, #E2E8F0)',
+          border: '1px solid var(--line)',
           borderRadius: '12px',
           padding: '8px 14px',
-          boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+          boxShadow: 'var(--shadow-card)',
           display: 'flex',
           alignItems: 'center',
           gap: '14px',
           zIndex: 10
         }}>
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mute)' }}>
               Last GPS Update
             </div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-900, #0F172A)' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink)' }}>
               {lastGpsTimestamp ? lastGpsTimestamp.toLocaleTimeString() : 'Awaiting GPS lock'}
             </div>
           </div>
 
-          <div style={{ width: '1px', height: '24px', background: '#E2E8F0' }} />
+          <div style={{ width: '1px', height: '24px', background: 'var(--line)' }} />
 
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mute)' }}>
               Telemetry Provider
             </div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#0D9488' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--teal-ink)' }}>
               Device Hardware GPS (WGS84)
             </div>
           </div>
@@ -1064,24 +1112,32 @@ const LiveRouteTracker = ({
 
       {/* Completed Route Summary Panel (Shown when tracking was active and stopped) */}
       {!isTracking && breadcrumbs.length >= 2 && (
-        <div style={{
-          background: '#F8FAFC',
-          border: '1.5px solid #CBD5E1',
-          borderRadius: 'var(--radius-xl, 16px)',
-          padding: 'var(--space-4, 16px) var(--space-5, 20px)',
+        <div className="card" style={{
+          padding: '16px 20px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 'var(--space-3, 12px)'
+          gap: '12px'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '26px' }}>🏁</span>
+            <span style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '10px',
+              background: 'var(--teal-bg)',
+              color: 'var(--teal-ink)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }} aria-hidden="true">
+              <Flag size={18} strokeWidth={1.8} />
+            </span>
             <div>
-              <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)' }}>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)' }}>
                 Route Tracking Complete
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--color-gray-600, #475569)', marginTop: '2px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
                 Your route has been recorded and preserved. Total {distanceTravelledKm} km covered over {formatDuration(durationSeconds)}.
               </div>
             </div>
@@ -1092,9 +1148,10 @@ const LiveRouteTracker = ({
               type="button"
               onClick={startLiveTracking}
               className="btn btn-primary btn-sm"
-              style={{ fontWeight: 800 }}
+              style={{ fontWeight: 700 }}
             >
-              ▶ Resume Tracking
+              <Play size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>Resume Tracking</span>
             </button>
             <button
               type="button"

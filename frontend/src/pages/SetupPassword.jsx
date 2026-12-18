@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { Lock, AlertTriangle, Check } from 'lucide-react';
 import API from '../services/api';
 import StatusBadge from '../components/StatusBadge';
 
@@ -86,28 +87,18 @@ export default function SetupPassword() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'radial-gradient(circle at 50% 0%, #1e3a8a 0%, #0B1F3A 70%, #050d1a 100%)',
+      background: 'linear-gradient(180deg, #0A1630 0%, #0D2145 100%)',
       padding: '24px',
-      fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       position: 'relative'
     }}>
-      {/* Decorative Grid Mesh */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        backgroundImage: 'radial-gradient(rgba(13, 148, 136, 0.15) 1px, transparent 1px)',
-        backgroundSize: '24px 24px',
-        opacity: 0.6,
-        pointerEvents: 'none'
-      }} />
-
       <div className="card" style={{
         maxWidth: '480px',
         width: '100%',
         padding: '36px 32px',
-        background: '#ffffff',
-        borderRadius: '20px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1)',
+        background: 'var(--card)',
+        borderRadius: '16px',
+        border: '1px solid var(--line)',
+        boxShadow: 'var(--shadow-card)',
         position: 'relative',
         zIndex: 1
       }}>
@@ -119,29 +110,26 @@ export default function SetupPassword() {
             justifyContent: 'center',
             width: '56px',
             height: '56px',
-            borderRadius: '16px',
-            background: 'linear-gradient(135deg, #0D9488 0%, #2563EB 100%)',
-            color: '#fff',
-            fontSize: '24px',
+            borderRadius: '14px',
+            background: 'linear-gradient(135deg, var(--blue) 0%, var(--teal) 100%)',
+            color: '#FFFFFF',
             marginBottom: '14px',
-            boxShadow: '0 8px 20px rgba(13, 148, 136, 0.3)'
+            boxShadow: '0 8px 20px rgba(47, 91, 255, 0.25)'
           }}>
-            🔐
+            <Lock size={18} strokeWidth={1.8} aria-hidden="true" />
           </div>
           <div style={{
-            fontSize: '11px',
-            fontWeight: 800,
-            textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-            color: '#0D9488',
+            fontSize: '12px',
+            fontWeight: 600,
+            color: 'var(--teal-ink)',
             marginBottom: '4px'
           }}>
-            Privileged Access Activation
+            Privileged access activation
           </div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#0B1F3A', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--ink)', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
             Set Account Password
           </h1>
-          <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
+          <p style={{ fontSize: '14px', color: 'var(--mute)', margin: 0, lineHeight: 1.5 }}>
             VitalGuard Secure Clinical & Dispatch Network
           </p>
         </div>
@@ -149,16 +137,16 @@ export default function SetupPassword() {
         {verifying && (
           <div style={{ textAlign: 'center', padding: '36px 0' }}>
             <div className="status-spinner" style={{ margin: '0 auto 16px auto', width: '36px', height: '36px', borderWidth: '3px' }} />
-            <p style={{ fontSize: '14px', color: '#64748B', fontWeight: 500 }}>Verifying cryptographic activation token...</p>
+            <p style={{ fontSize: '14px', color: 'var(--mute)', fontWeight: 500 }}>Verifying cryptographic activation token...</p>
           </div>
         )}
 
         {!verifying && verifyError && (
           <div style={{ textAlign: 'center' }}>
             <div style={{
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#991b1b',
+              background: 'var(--red-bg)',
+              border: '1px solid var(--red)',
+              color: 'var(--red-ink)',
               padding: '18px',
               borderRadius: '12px',
               fontSize: '14px',
@@ -167,7 +155,8 @@ export default function SetupPassword() {
               textAlign: 'left'
             }}>
               <div style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>⚠️</span> Link Expired or Invalid
+                <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Link Expired or Invalid</span>
               </div>
               <div>{verifyError}</div>
             </div>
@@ -184,9 +173,9 @@ export default function SetupPassword() {
         {!verifying && !verifyError && success && (
           <div style={{ textAlign: 'center' }}>
             <div style={{
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              color: '#166534',
+              background: 'var(--teal-bg)',
+              border: '1px solid var(--teal)',
+              color: 'var(--teal-ink)',
               padding: '24px 20px',
               borderRadius: '14px',
               fontSize: '14px',
@@ -197,25 +186,24 @@ export default function SetupPassword() {
                 width: '48px',
                 height: '48px',
                 borderRadius: '50%',
-                background: '#dcfce7',
-                color: '#16A34A',
+                background: 'var(--card)',
+                color: 'var(--teal)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '24px',
-                fontWeight: 800,
                 marginBottom: '10px'
               }}>
-                ✓
+                <Check size={18} strokeWidth={1.8} aria-hidden="true" />
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#166534', marginBottom: '4px' }}>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--teal-ink)', marginBottom: '4px' }}>
                 Password Set Successfully!
               </div>
-              <p style={{ margin: '8px 0 0 0', color: '#15803d' }}>
+              <p style={{ margin: '8px 0 0 0', color: 'var(--teal-ink)' }}>
                 Your account is now <strong>ACTIVE</strong> with verified credentials. You can now log in to access your role-specific console.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => navigate('/login')}
               className="btn btn-primary"
               style={{ width: '100%', padding: '13px', fontSize: '15px', fontWeight: 700 }}
@@ -229,29 +217,29 @@ export default function SetupPassword() {
           <div>
             {/* User Details Preview */}
             <div style={{
-              background: '#F5F8FC',
-              border: '1px solid #E2E8F0',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--line)',
               borderRadius: '12px',
               padding: '14px 16px',
               marginBottom: '20px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', letterSpacing: '0.04em' }}>VERIFIED ACCOUNT</span>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--mute)' }}>Verified account</span>
                 <StatusBadge status={tokenDetails.role} size="sm" />
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 800, color: '#172B4D' }}>
+              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--ink)' }}>
                 {tokenDetails.fullName || tokenDetails.email}
               </div>
-              <div style={{ fontSize: '13px', color: '#64748B', marginTop: '2px' }}>
+              <div style={{ fontSize: '13px', color: 'var(--mute)', marginTop: '2px' }}>
                 {tokenDetails.email}
               </div>
             </div>
 
             {submitError && (
               <div style={{
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#991b1b',
+                background: 'var(--red-bg)',
+                border: '1px solid var(--red)',
+                color: 'var(--red-ink)',
                 padding: '12px 14px',
                 borderRadius: '10px',
                 fontSize: '13px',
@@ -260,7 +248,7 @@ export default function SetupPassword() {
                 alignItems: 'center',
                 gap: '8px'
               }}>
-                <span>⚠️</span>
+                <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>{submitError}</span>
               </div>
             )}
@@ -268,7 +256,7 @@ export default function SetupPassword() {
             <form onSubmit={handleSubmit}>
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ fontSize: '13px', fontWeight: 700, color: '#172B4D' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink)' }}>
                     New Password
                   </label>
                   <button
@@ -324,7 +312,7 @@ export default function SetupPassword() {
               </div>
 
               <div style={{ marginBottom: '24px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#172B4D', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--ink)', marginBottom: '6px' }}>
                   Confirm Password
                 </label>
                 <input

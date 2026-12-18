@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import {
+  Shield,
+  Siren,
+  Building2,
+  Users,
+  User,
+  MapPin,
+  Satellite,
+  Stethoscope,
+  Check
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const Signup = () => {
@@ -94,53 +105,50 @@ const Signup = () => {
         {/* Signup Card */}
         <div className="card" style={{ 
           padding: 'var(--space-8)', 
-          borderRadius: 'var(--glass-radius)'
+          borderRadius: '16px'
         }}>
           {/* Header */}
           <div style={{ textAlign: 'center', marginBottom: 'var(--space-8)' }}>
             <div style={{ 
               width: '56px',
               height: '56px',
-              borderRadius: 'var(--radius-lg)',
+              borderRadius: '14px',
               margin: '0 auto var(--space-4)',
-              background: 'linear-gradient(135deg, var(--color-primary) 0%, #162E52 60%, var(--color-secondary) 100%)',
-              color: 'white',
+              background: 'linear-gradient(135deg, var(--blue) 0%, var(--teal) 100%)',
+              color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '28px',
-              boxShadow: '0 4px 14px rgba(11, 31, 58, 0.25)'
+              boxShadow: '0 4px 14px rgba(14, 26, 51, 0.18)'
             }}>
-              🛡️
+              <Shield size={18} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <div style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '3px 12px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--color-teal-bg)',
-              color: 'var(--color-teal)',
-              fontSize: '11px',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
+              padding: '4px 12px',
+              borderRadius: '999px',
+              background: 'var(--teal-bg)',
+              color: 'var(--teal-ink)',
+              fontSize: '12px',
+              fontWeight: 600,
               marginBottom: 'var(--space-2)'
             }}>
-              Clinical Emergency Network
+              Clinical emergency network
             </div>
             <h1 style={{ 
-              fontSize: '2rem', 
+              fontSize: '26px', 
               fontWeight: 800,
-              color: 'var(--color-text-primary)',
+              color: 'var(--ink)',
               letterSpacing: '-0.02em',
               marginBottom: '6px',
             }}>
               Create VitalGuard Account
             </h1>
             <p style={{ 
-              fontSize: 'var(--font-size-sm)', 
-              color: 'var(--color-text-secondary)',
+              fontSize: '14px', 
+              color: 'var(--mute)',
               maxWidth: '460px',
               margin: '0 auto'
             }}>
@@ -152,10 +160,10 @@ const Signup = () => {
           {error && (
             <div style={{
               padding: '12px 16px',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--color-critical-bg)',
-              border: '1px solid var(--color-critical-border)',
-              color: 'var(--color-critical)',
+              borderRadius: '10px',
+              backgroundColor: 'var(--red-bg)',
+              border: '1px solid var(--red)',
+              color: 'var(--red-ink)',
               fontSize: '13px',
               fontWeight: 600,
               marginBottom: 'var(--space-5)',
@@ -163,7 +171,7 @@ const Signup = () => {
               alignItems: 'center',
               gap: '8px'
             }} role="alert">
-              <span>🚨</span>
+              <Siren size={18} strokeWidth={1.8} aria-hidden="true" />
               <div>
                 <strong style={{ display: 'block' }}>Registration Failed</strong>
                 <span>{error}</span>
@@ -187,12 +195,11 @@ const Signup = () => {
                         alignItems: 'flex-start',
                         gap: 'var(--space-3)',
                         padding: 'var(--space-4)',
-                        border: `2px solid ${isSelected ? 'var(--color-secondary)' : 'var(--color-gray-200)'}`,
-                        borderRadius: 'var(--radius-lg)',
-                        background: isSelected ? 'var(--color-secondary-bg)' : 'var(--color-white)',
+                        border: `2px solid ${isSelected ? 'var(--blue)' : 'var(--line)'}`,
+                        borderRadius: '14px',
+                        background: isSelected ? 'var(--blue-bg)' : 'var(--card)',
                         cursor: 'pointer',
-                        transition: 'all var(--transition-fast)',
-                        boxShadow: isSelected ? '0 0 0 1px var(--color-secondary)' : 'var(--shadow-xs)'
+                        transition: 'all var(--transition-fast)'
                       }}
                     >
                       <input
@@ -201,17 +208,30 @@ const Signup = () => {
                         value={role.value}
                         checked={isSelected}
                         onChange={handleChange}
-                        style={{ marginTop: '3px', accentColor: 'var(--color-secondary)' }}
+                        style={{ marginTop: '3px', accentColor: 'var(--blue)' }}
                       />
                       <div>
                         <div style={{ 
-                          fontSize: 'var(--font-size-base)', 
+                          fontSize: '14px', 
                           fontWeight: 700, 
-                          color: isSelected ? 'var(--color-secondary)' : 'var(--color-text-primary)' 
+                          color: isSelected ? 'var(--blue-ink)' : 'var(--ink)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px'
                         }}>
-                          {role.value === 'PATIENT' ? '🏥 Patient Account' : '👨‍👩‍👧‍👦 Family Guardian'}
+                          {role.value === 'PATIENT' ? (
+                            <>
+                              <Building2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                              <span>Patient Account</span>
+                            </>
+                          ) : (
+                            <>
+                              <Users size={18} strokeWidth={1.8} aria-hidden="true" />
+                              <span>Family Guardian</span>
+                            </>
+                          )}
                         </div>
-                        <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                        <div style={{ fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>
                           {role.value === 'PATIENT' ? 'Personal vitals monitoring, SOS trigger & health records' : 'Monitor linked family members & receive active alerts'}
                         </div>
                       </div>
@@ -223,21 +243,21 @@ const Signup = () => {
 
             {/* Personal Information */}
             <div style={{
-              background: '#F8FAFD',
-              border: '1px solid var(--color-gray-200)',
-              borderRadius: 'var(--radius-lg)',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--line)',
+              borderRadius: '14px',
               padding: 'var(--space-5)'
             }}>
               <h3 style={{ 
-                fontSize: 'var(--font-size-base)', 
-                fontWeight: 800,
-                color: 'var(--color-text-primary)',
+                fontSize: '15px', 
+                fontWeight: 700,
+                color: 'var(--ink)',
                 marginBottom: 'var(--space-4)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px'
               }}>
-                <span>👤</span>
+                <User size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                 <span>Personal & Account Credentials</span>
               </h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
@@ -323,21 +343,21 @@ const Signup = () => {
 
             {/* Contact & Location Information */}
             <div style={{
-              background: '#F8FAFD',
-              border: '1px solid var(--color-gray-200)',
-              borderRadius: 'var(--radius-lg)',
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--line)',
+              borderRadius: '14px',
               padding: 'var(--space-5)'
             }}>
               <h3 style={{ 
-                fontSize: 'var(--font-size-base)', 
-                fontWeight: 800,
-                color: 'var(--color-text-primary)',
+                fontSize: '15px', 
+                fontWeight: 700,
+                color: 'var(--ink)',
                 marginBottom: 'var(--space-4)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px'
               }}>
-                <span>📍</span>
+                <MapPin size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                 <span>Contact & Emergency Geolocation</span>
               </h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
@@ -390,7 +410,7 @@ const Signup = () => {
                       style={{ height: '42px', padding: '0 var(--space-4)', fontWeight: 700, gap: '6px' }}
                       title="Auto-detect current GPS coordinates"
                     >
-                      <span>🛰️</span>
+                      <Satellite size={18} strokeWidth={1.8} aria-hidden="true" />
                       <span>Auto-Detect GPS</span>
                     </button>
                   </div>
@@ -401,25 +421,25 @@ const Signup = () => {
             {/* Primary Doctor Referral (Patient only) */}
             {formData.role === 'PATIENT' && (
               <div style={{
-                background: '#F8FAFD',
-                border: '1px solid var(--color-gray-200)',
-                borderRadius: 'var(--radius-lg)',
+                background: 'var(--surface-subtle)',
+                border: '1px solid var(--line)',
+                borderRadius: '14px',
                 padding: 'var(--space-5)'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
                   <h3 style={{ 
-                    fontSize: 'var(--font-size-base)', 
-                    fontWeight: 800,
-                    color: 'var(--color-text-primary)',
+                    fontSize: '15px', 
+                    fontWeight: 700,
+                    color: 'var(--ink)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
                     margin: 0
                   }}>
-                    <span>🩺</span>
+                    <Stethoscope size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
                     <span>Primary Doctor Referral</span>
                   </h3>
-                  <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', background: 'var(--color-white)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--color-gray-200)' }}>Optional</span>
+                  <span style={{ fontSize: '12px', color: 'var(--mute)', background: 'var(--card)', padding: '2px 8px', borderRadius: '6px', border: '1px solid var(--line)' }}>Optional</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
@@ -475,7 +495,12 @@ const Signup = () => {
                 boxShadow: '0 4px 14px rgba(37, 99, 235, 0.28)'
               }}
             >
-              {loading ? 'Creating VitalGuard Account...' : '✓ Complete Registration & Open Dashboard'}
+              {loading ? 'Creating VitalGuard Account...' : (
+                <>
+                  <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Complete Registration & Open Dashboard</span>
+                </>
+              )}
             </button>
           </form>
 

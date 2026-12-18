@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check, CircleDot, Circle, X } from 'lucide-react';
 
 /**
  * EmergencyTimeline - Reusable medical workflow timeline (Section 15)
@@ -80,7 +81,13 @@ const EmergencyTimeline = ({ currentStatus, timestamps = {}, compact = false }) 
           <div key={step.key} className="timeline-step" role="listitem">
             <div className="timeline-axis">
               <div className={`timeline-node ${stateClass}`} aria-label={`${step.label}: ${stateClass}`}>
-                {isCompleted ? '✓' : isActive ? '●' : '○'}
+                {isCompleted ? (
+                  <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                ) : isActive ? (
+                  <CircleDot size={14} strokeWidth={2.2} aria-hidden="true" />
+                ) : (
+                  <Circle size={12} strokeWidth={1.8} aria-hidden="true" />
+                )}
               </div>
               {idx < DEFAULT_TIMELINE_STEPS.length - 1 && (
                 <div className={`timeline-line ${isCompleted ? 'completed' : ''}`} />
@@ -106,8 +113,8 @@ const EmergencyTimeline = ({ currentStatus, timestamps = {}, compact = false }) 
         );
       })}
       {isCancelled && (
-        <div style={{ marginTop: '12px', padding: '8px 12px', background: 'var(--color-critical-bg)', border: '1px solid var(--color-critical-border)', borderRadius: 'var(--radius-md)', color: 'var(--color-critical)', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span>✕</span>
+        <div style={{ marginTop: '12px', padding: '8px 12px', background: 'var(--red-bg)', border: '1px solid var(--red)', borderRadius: '10px', color: 'var(--red-ink)', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <X size={18} strokeWidth={1.8} aria-hidden="true" />
           <span>Emergency was cancelled</span>
         </div>
       )}

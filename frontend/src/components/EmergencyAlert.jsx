@@ -1,4 +1,5 @@
 import React from 'react';
+import { Siren, Ambulance, Check, Clock, X, Eye } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 
 /**
@@ -24,7 +25,6 @@ const EmergencyAlert = ({
   
   // Extract or parse detected vitals
   const vitalsText = emergency.detectedVitals || 'HR 145 BPM • SpO2 82% • Temp 39.8°C';
-  const requiresAmbulance = emergency.requiresAmbulance !== false;
 
   // Cancellation is permitted only when emergency is active and not already terminal
   const isEmergencyActive = !emergency.cancelled && !['RESOLVED', 'COMPLETED', 'CANCELLED'].includes(emergency.status?.toUpperCase());
@@ -35,21 +35,21 @@ const EmergencyAlert = ({
       {/* Alert Header */}
       <div className="incoming-alert-header">
         <div className="incoming-alert-title">
-          <span>🚨</span>
+          <Siren size={18} strokeWidth={1.8} aria-hidden="true" />
           <span>NEW EMERGENCY DETECTED</span>
           <StatusBadge status={severity} size="sm" />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '11px', color: 'var(--color-critical)', fontWeight: 700, letterSpacing: '0.04em' }}>
-            PRIORITY TRIAGE
+          <span style={{ fontSize: '12px', color: 'var(--red-ink)', fontWeight: 700 }}>
+            Priority triage
           </span>
           <span style={{
-            background: 'var(--color-critical)',
-            color: 'white',
-            fontSize: '11px',
-            fontWeight: 800,
+            background: 'var(--red)',
+            color: '#FFFFFF',
+            fontSize: '12px',
+            fontWeight: 700,
             padding: '2px 8px',
-            borderRadius: '4px'
+            borderRadius: '6px'
           }}>
             RISK {riskScore}/100
           </span>
@@ -64,7 +64,7 @@ const EmergencyAlert = ({
             {patientName}
           </div>
           {emergency.patientUid && (
-            <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', fontFamily: 'monospace' }}>
+            <div style={{ fontSize: '12px', color: 'var(--mute)', fontFamily: 'monospace' }}>
               UID: {emergency.patientUid}
             </div>
           )}
@@ -72,7 +72,7 @@ const EmergencyAlert = ({
 
         <div>
           <div className="incoming-alert-item-label">Detected Vitals</div>
-          <div className="incoming-alert-item-value" style={{ fontSize: '13px', color: 'var(--color-critical)' }}>
+          <div className="incoming-alert-item-value" style={{ fontSize: '13px', color: 'var(--red-ink)' }}>
             {vitalsText}
           </div>
         </div>
@@ -81,12 +81,29 @@ const EmergencyAlert = ({
           <div className="incoming-alert-item-label">Ambulance Required</div>
           <div className="incoming-alert-item-value" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{
-              fontWeight: 800,
-              color: emergency.requiresAmbulance === true ? 'var(--color-critical)' : 
-                     emergency.requiresAmbulance === false ? 'var(--color-success)' : 'var(--color-warning)'
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontWeight: 700,
+              color: emergency.requiresAmbulance === true ? 'var(--red-ink)' : 
+                     emergency.requiresAmbulance === false ? 'var(--teal-ink)' : 'var(--amber-ink)'
             }}>
-              {emergency.requiresAmbulance === true ? '🚑 YES' : 
-               emergency.requiresAmbulance === false ? '✓ NO' : '⏳ Pending Doctor Assessment'}
+              {emergency.requiresAmbulance === true ? (
+                <>
+                  <Ambulance size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>YES</span>
+                </>
+              ) : emergency.requiresAmbulance === false ? (
+                <>
+                  <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>NO</span>
+                </>
+              ) : (
+                <>
+                  <Clock size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Pending Doctor Assessment</span>
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -105,25 +122,28 @@ const EmergencyAlert = ({
         alignItems: 'center',
         justifyContent: 'flex-end',
         gap: 'var(--space-3)',
-        borderTop: '1px solid rgba(220, 38, 38, 0.15)',
+        borderTop: '1px solid var(--line)',
         paddingTop: 'var(--space-4)',
         flexWrap: 'wrap'
       }}>
         {onDecline && (
           <button
+            type="button"
             onClick={() => onDecline(emergency.id)}
             className="btn btn-secondary btn-sm"
-            style={{ fontWeight: 800, color: 'var(--color-critical)' }}
+            style={{ fontWeight: 700, color: 'var(--red-ink)' }}
             data-testid="reject-emergency-btn"
             aria-label="Reject Emergency"
           >
-            ✕ REJECT EMERGENCY
+            <X size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>REJECT EMERGENCY</span>
           </button>
         )}
 
         {onView && (
-          <button onClick={() => onView(emergency)} className="btn btn-secondary btn-sm" style={{ fontWeight: 600 }}>
-            👁 VIEW DETAILS
+          <button type="button" onClick={() => onView(emergency)} className="btn btn-secondary btn-sm" style={{ fontWeight: 600 }}>
+            <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>VIEW DETAILS</span>
           </button>
         )}
 
@@ -135,20 +155,22 @@ const EmergencyAlert = ({
             className="btn btn-cancel-emergency"
             aria-label="Cancel Emergency"
           >
-            <span aria-hidden="true" style={{ fontWeight: 800 }}>✕</span>
+            <X size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Cancel Emergency</span>
           </button>
         )}
 
         {onAccept && !isAccepted && (
           <button
+            type="button"
             onClick={() => onAccept(emergency.id)}
             className="btn btn-critical btn-sm"
-            style={{ fontWeight: 800, padding: '8px 16px' }}
+            style={{ fontWeight: 700, padding: '8px 16px' }}
             data-testid="accept-emergency-btn"
             aria-label="Accept Emergency"
           >
-            ✓ ACCEPT EMERGENCY
+            <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>ACCEPT EMERGENCY</span>
           </button>
         )}
 
@@ -157,11 +179,12 @@ const EmergencyAlert = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            color: 'var(--color-success)',
-            fontWeight: 800,
+            color: 'var(--teal-ink)',
+            fontWeight: 700,
             fontSize: '13px'
           }}>
-            ✓ Emergency Accepted
+            <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>Emergency Accepted</span>
           </span>
         )}
       </div>

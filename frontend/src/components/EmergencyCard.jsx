@@ -1,5 +1,16 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import {
+  Siren,
+  Ambulance,
+  Check,
+  Clock,
+  Eye,
+  X,
+  HeartPulse,
+  Wind,
+  Thermometer,
+  MapPin
+} from 'lucide-react';
 
 const EmergencyCard = ({ 
   emergency, 
@@ -33,10 +44,8 @@ const EmergencyCard = ({
 
   if (variant === 'alert') {
     return (
-      <div className="card emergency-alert-card" style={{ 
-        borderLeft: '4px solid var(--color-critical)',
-        background: 'var(--color-critical-bg)',
-        borderColor: 'var(--color-critical-border)',
+      <div className="card emergency-alert-card critical-panel" style={{ 
+        borderLeft: '4px solid var(--red)',
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 280 }}>
@@ -47,16 +56,16 @@ const EmergencyCard = ({
               marginBottom: 'var(--space-2)',
               flexWrap: 'wrap',
             }}>
-              <span style={{ fontSize: '20px' }}>🚨</span>
+              <Siren size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
               <h3 style={{ 
-                fontSize: 'var(--font-size-lg)', 
-                fontWeight: 'var(--font-weight-extrabold)',
-                color: 'var(--color-critical)',
+                fontSize: '16px', 
+                fontWeight: 700,
+                color: 'var(--red-ink)',
                 margin: 0,
               }}>
                 NEW EMERGENCY REQUEST
               </h3>
-              <span className={`badge badge-critical`}>
+              <span className="badge badge-critical">
                 {emergency?.severity}
               </span>
               <span className={`badge badge-${severityClass}`}>
@@ -64,43 +73,57 @@ const EmergencyCard = ({
               </span>
             </div>
             <p style={{ 
-              color: 'var(--color-gray-700)', 
+              color: 'var(--ink)', 
               marginBottom: 'var(--space-3)',
-              fontSize: 'var(--font-size-sm)',
+              fontSize: '14px',
             }}>
               <strong>Patient:</strong> {emergency?.patientName || emergency?.patientUid}
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', fontSize: 'var(--font-size-sm)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', fontSize: '13px' }}>
               <span style={{ 
-                background: 'rgba(220, 38, 38, 0.1)', 
-                padding: 'var(--space-1) var(--space-2)', 
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 'var(--font-weight-semibold)',
-                color: 'var(--color-critical)',
+                background: 'var(--red-bg)', 
+                padding: '4px 8px', 
+                borderRadius: '8px',
+                fontWeight: 600,
+                color: 'var(--red-ink)',
               }}>
                 HR: {emergency?.heartRate || '?'} BPM
               </span>
               <span style={{ 
-                background: 'rgba(220, 38, 38, 0.1)', 
-                padding: 'var(--space-1) var(--space-2)', 
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 'var(--font-weight-semibold)',
-                color: 'var(--color-critical)',
+                background: 'var(--red-bg)', 
+                padding: '4px 8px', 
+                borderRadius: '8px',
+                fontWeight: 600,
+                color: 'var(--red-ink)',
               }}>
                 SpO₂: {emergency?.spo2 || '?'}%
               </span>
               <span style={{ 
-                background: 'rgba(220, 38, 38, 0.1)', 
-                padding: 'var(--space-1) var(--space-2)', 
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 'var(--font-weight-semibold)',
-                color: 'var(--color-critical)',
+                background: 'var(--red-bg)', 
+                padding: '4px 8px', 
+                borderRadius: '8px',
+                fontWeight: 600,
+                color: 'var(--red-ink)',
               }}>
                 Temp: {emergency?.temperature || '?'}°C
               </span>
               <span className={`badge badge-${ambulanceRequired === true ? 'critical' : ambulanceRequired === false ? 'success' : 'warning'}`}>
-                {ambulanceRequired === true ? '🚑 Ambulance Required' : 
-                 ambulanceRequired === false ? '✓ Ambulance Not Required' : '⏳ Pending Doctor Assessment'}
+                {ambulanceRequired === true ? (
+                  <>
+                    <Ambulance size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Ambulance Required</span>
+                  </>
+                ) : ambulanceRequired === false ? (
+                  <>
+                    <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Ambulance Not Required</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Pending Doctor Assessment</span>
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -108,49 +131,59 @@ const EmergencyCard = ({
             {showActions && role === 'hospital' && (emergency?.status === 'HOSPITAL_ASSIGNED' || emergency?.status === 'PENDING_HOSPITAL_ACCEPTANCE' || emergency?.status === 'NEXT_HOSPITAL_REQUESTED') && (
               <>
                 <button 
+                  type="button"
                   onClick={(e) => { e.stopPropagation(); onClick?.(emergency); }}
                   className="btn btn-primary"
                   style={{ flex: 1 }}
                 >
-                  👁 View Details
+                  <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>View Details</span>
                 </button>
                 <button 
+                  type="button"
                   onClick={(e) => { e.stopPropagation(); onAccept?.(emergency); }}
                   className="btn btn-critical"
-                  style={{ flex: 1, fontWeight: 'var(--font-weight-extrabold)' }}
+                  style={{ flex: 1, fontWeight: 700 }}
                   data-testid="accept-emergency-btn"
                 >
-                  ✓ ACCEPT EMERGENCY
+                  <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>ACCEPT EMERGENCY</span>
                 </button>
                 {onDecline && (
                   <button 
+                    type="button"
                     onClick={(e) => { e.stopPropagation(); onDecline?.(emergency); }}
                     className="btn btn-secondary"
-                    style={{ flex: 1, fontWeight: 'var(--font-weight-bold)', color: 'var(--color-critical)' }}
+                    style={{ flex: 1, fontWeight: 700, color: 'var(--red-ink)' }}
                     data-testid="reject-emergency-btn"
                   >
-                    ✕ REJECT
+                    <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>REJECT</span>
                   </button>
                 )}
               </>
             )}
             {showActions && role === 'hospital' && emergency?.status !== 'HOSPITAL_ASSIGNED' && emergency?.status !== 'PENDING_HOSPITAL_ACCEPTANCE' && emergency?.status !== 'NEXT_HOSPITAL_REQUESTED' && (
               <button 
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onClick?.(emergency); }}
                 className="btn btn-primary"
                 style={{ flex: 1 }}
               >
-                👁 View Details
+                <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>View Details</span>
               </button>
             )}
             {showActions && role !== 'hospital' && (
               <>
                 <button 
+                  type="button"
                   onClick={(e) => { e.stopPropagation(); onClick?.(emergency); }}
                   className="btn btn-primary"
                   style={{ flex: 1 }}
                 >
-                  👁 View Details
+                  <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>View Details</span>
                 </button>
                 {canCancel && (
                   <button 
@@ -159,7 +192,7 @@ const EmergencyCard = ({
                     type="button"
                     aria-label="Cancel Emergency"
                   >
-                    <span aria-hidden="true">✕</span>
+                    <X size={18} strokeWidth={1.8} aria-hidden="true" />
                     <span>Cancel Emergency</span>
                   </button>
                 )}
@@ -271,13 +304,22 @@ const EmergencyCard = ({
               {emergency?.status}
             </span>
             {ambulanceRequired === true && (
-              <span className="badge badge-critical">🚑 Required</span>
+              <span className="badge badge-critical">
+                <Ambulance size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Required</span>
+              </span>
             )}
             {ambulanceRequired === false && (
-              <span className="badge badge-success">✓ Not Required</span>
+              <span className="badge badge-success">
+                <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Not Required</span>
+              </span>
             )}
             {ambulanceRequired === null && (
-              <span className="badge badge-warning">⏳ Pending Assessment</span>
+              <span className="badge badge-warning">
+                <Clock size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Pending Assessment</span>
+              </span>
             )}
           </div>
           <p style={{ 
@@ -306,26 +348,26 @@ const EmergencyCard = ({
       </div>
 
       <div style={{ 
-        background: 'var(--color-gray-50)', 
-        borderRadius: 'var(--radius-lg)', 
+        background: 'var(--surface-subtle)', 
+        borderRadius: '10px', 
         padding: 'var(--space-4)',
         marginBottom: 'var(--space-4)',
       }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-4)', fontSize: 'var(--font-size-sm)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span style={{ color: 'var(--color-critical)' }}>❤️</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-4)', fontSize: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <HeartPulse size={18} strokeWidth={1.8} style={{ color: 'var(--red)' }} aria-hidden="true" />
             <strong>HR:</strong> {emergency?.heartRate || emergency?.currentVitals?.heartRate || '—'} BPM
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span style={{ color: 'var(--color-info)' }}>🫁</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Wind size={18} strokeWidth={1.8} style={{ color: 'var(--blue)' }} aria-hidden="true" />
             <strong>SpO₂:</strong> {emergency?.spo2 || emergency?.currentVitals?.spo2 || '—'}%
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span style={{ color: 'var(--color-warning)' }}>🌡️</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Thermometer size={18} strokeWidth={1.8} style={{ color: 'var(--amber)' }} aria-hidden="true" />
             <strong>Temp:</strong> {emergency?.temperature || emergency?.currentVitals?.temperature || '—'}°C
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span style={{ color: 'var(--color-primary)' }}>📍</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <MapPin size={18} strokeWidth={1.8} style={{ color: 'var(--teal)' }} aria-hidden="true" />
             <strong>Loc:</strong> {emergency?.latitude?.toFixed(4)}, {emergency?.longitude?.toFixed(4)}
           </div>
         </div>
@@ -335,10 +377,10 @@ const EmergencyCard = ({
         display: 'flex', 
         flexWrap: 'wrap', 
         gap: 'var(--space-4)', 
-        fontSize: 'var(--font-size-sm)', 
-        color: 'var(--color-gray-600)',
+        fontSize: '14px', 
+        color: 'var(--mute)',
         paddingTop: 'var(--space-3)',
-        borderTop: '1px solid var(--color-gray-200)',
+        borderTop: '1px solid var(--line)',
       }}>
         <span><strong>Dept:</strong> {emergency?.requiredDepartment || 'N/A'}</span>
         <span><strong>Hospital:</strong> {emergency?.hospitalName || 'Unassigned'}</span>
@@ -352,40 +394,48 @@ const EmergencyCard = ({
           gap: 'var(--space-2)', 
           marginTop: 'var(--space-4)',
           paddingTop: 'var(--space-4)',
-          borderTop: '1px solid var(--color-gray-200)',
+          borderTop: '1px solid var(--line)',
         }}>
           <button 
+            type="button"
             onClick={(e) => { e.stopPropagation(); onClick?.(emergency); }}
             className="btn btn-primary"
             style={{ flex: 1 }}
           >
-            👁 View Details
+            <Eye size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>View Details</span>
           </button>
           {role === 'hospital' && (emergency?.status === 'HOSPITAL_ASSIGNED' || emergency?.status === 'PENDING_HOSPITAL_ACCEPTANCE' || emergency?.status === 'NEXT_HOSPITAL_REQUESTED') && (
             <button 
+              type="button"
               onClick={(e) => { e.stopPropagation(); onAccept?.(emergency); }}
               className="btn btn-critical"
-              style={{ flex: 1, fontWeight: 'var(--font-weight-extrabold)' }}
+              style={{ flex: 1, fontWeight: 700 }}
               data-testid="accept-emergency-btn"
             >
-              ✓ ACCEPT EMERGENCY
+              <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>ACCEPT EMERGENCY</span>
             </button>
           )}
           {role === 'driver' && emergency?.status === 'AMBULANCE_REQUESTED' && (
             <div style={{ display: 'flex', gap: 'var(--space-2)', flex: 1 }}>
               <button 
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onAccept?.(emergency, true); }}
                 className="btn btn-success"
                 style={{ flex: 1 }}
               >
-                ✓ ACCEPT
+                <Check size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>ACCEPT</span>
               </button>
               <button 
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onAccept?.(emergency, false); }}
                 className="btn btn-critical"
                 style={{ flex: 1 }}
               >
-                ✗ DECLINE
+                <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>DECLINE</span>
               </button>
             </div>
           )}

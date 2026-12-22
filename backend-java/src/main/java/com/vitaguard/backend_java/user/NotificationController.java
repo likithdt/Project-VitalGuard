@@ -3,6 +3,7 @@ package com.vitaguard.backend_java.user;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -45,5 +46,17 @@ public class NotificationController {
                     return ResponseEntity.ok(Map.of("success", true));
                 })
                 .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Notification not found")));
+    }
+
+    @PostMapping("/read-all")
+    @Transactional
+    public ResponseEntity<?> markAllRead() {
+        String uid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User user = userRepository.findByUid(uid).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        int updated = notificationRepository.markAllReadByUserId(user.getId());
+        return ResponseEntity.ok(Map.of("success", true, "updated", updated));
     }
 }

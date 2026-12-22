@@ -70,10 +70,13 @@ const PatientShell = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  const unreadCount = fetchedNotifications.filter((n) => !n.read && !n.is_read).length;
+  const isNotifRead = (n) => Boolean(n?.isRead ?? n?.read ?? n?.is_read);
+  const unreadCount = fetchedNotifications.filter((n) => !isNotifRead(n)).length;
 
   const handleMarkAllRead = async () => {
-    setFetchedNotifications((prev) => prev.map((n) => ({ ...n, read: true, is_read: true })));
+    setFetchedNotifications((prev) =>
+      prev.map((n) => ({ ...n, isRead: true, read: true, is_read: true }))
+    );
     try {
       await API.post('/notifications/read-all');
     } catch {
@@ -82,12 +85,14 @@ const PatientShell = ({
   };
 
   const handleNotificationClick = async (notif) => {
-    if (notif?.id && !notif.read && !notif.is_read) {
+    if (notif?.id && !isNotifRead(notif)) {
       setFetchedNotifications((prev) =>
-        prev.map((n) => (n.id === notif.id ? { ...n, read: true, is_read: true } : n))
+        prev.map((n) =>
+          n.id === notif.id ? { ...n, isRead: true, read: true, is_read: true } : n
+        )
       );
       try {
-        await API.post(`/notifications/${notif.id}/read`);
+        await API.patch(`/notifications/${notif.id}/read`);
       } catch {
         // ignore
       }
@@ -275,7 +280,7 @@ const PatientShell = ({
                           key={n.id || idx}
                           onClick={() => handleNotificationClick(n)}
                           className={`px-4 py-3 cursor-pointer hover:bg-slate-50/80 ${
-                            n.read || n.is_read ? '' : 'bg-indigo-50/40'
+                            isNotifRead(n) ? '' : 'bg-indigo-50/40'
                           }`}
                         >
                           <div className="text-xs font-semibold text-slate-900">

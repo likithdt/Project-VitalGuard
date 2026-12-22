@@ -283,7 +283,10 @@ const FamilyDashboardInner = ({ searchParams, setSearchParams, onNavigate }) => 
     return () => clearInterval(timer);
   }, []);
 
-  const { data: vitalsData } = useApiResource('/vitals/history', revision);
+  const { data: vitalsData } = useApiResource(
+    selectedPatient?.uid ? `/vitals/${selectedPatient.uid}/history` : null,
+    revision
+  );
   const vitalsList = (Array.isArray(vitalsData) ? vitalsData : []).filter((v) =>
     isRecordFresh(v, nowMs)
   );

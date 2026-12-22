@@ -90,7 +90,7 @@ describe('queue response regression', () => {
       status: 200,
       data: path === '/family/patients' ? [
         { id: 1, uid: 'patient-1', fullName: 'John Doe', age: 45, bloodGroup: 'O+', relationship: 'Spouse', emergencyContact: true, contactPhone: '9876543210' }
-      ] : path === '/vitals/history' ? [
+      ] : path === '/vitals/patient-1/history' ? [
         { heartRate: 74, spo2: 99, temperature: 36.6 }
       ] : path.includes('/emergencies/') ? [] : [],
     }));

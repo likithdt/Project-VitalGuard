@@ -66,6 +66,16 @@ public class User implements UserDetails {
     private String phone;
     private Long doctorId;
 
+    // Extended Medical ID & Emergency Contact fields
+    private String emergencyContactName;
+    private String emergencyContactPhone;
+    @Column(columnDefinition = "TEXT")
+    private String allergies;
+    @Column(columnDefinition = "TEXT")
+    private String medicalConditions;
+    @Column(columnDefinition = "TEXT")
+    private String medications;
+
     public User() {}
 
     public User(String uid, String email, String password, String role) {
@@ -145,6 +155,21 @@ public class User implements UserDetails {
 
     public Long getDoctorId() { return doctorId; }
     public void setDoctorId(Long doctorId) { this.doctorId = doctorId; }
+
+    public String getEmergencyContactName() { return emergencyContactName; }
+    public void setEmergencyContactName(String emergencyContactName) { this.emergencyContactName = emergencyContactName; }
+
+    public String getEmergencyContactPhone() { return emergencyContactPhone; }
+    public void setEmergencyContactPhone(String emergencyContactPhone) { this.emergencyContactPhone = emergencyContactPhone; }
+
+    public String getAllergies() { return allergies; }
+    public void setAllergies(String allergies) { this.allergies = allergies; }
+
+    public String getMedicalConditions() { return medicalConditions; }
+    public void setMedicalConditions(String medicalConditions) { this.medicalConditions = medicalConditions; }
+
+    public String getMedications() { return medications; }
+    public void setMedications(String medications) { this.medications = medications; }
 
     // UserDetails implementations
     @Override

@@ -17,6 +17,12 @@ public class AIHealthAssessmentController {
     private final AIHealthAssessmentService aiService;
     private final VitalRepository vitalRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.user.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.user.PatientFamilyRelationshipRepository relationshipRepository;
+
     public AIHealthAssessmentController(
             AIHealthAssessmentRepository aiRepository,
             AIHealthAssessmentService aiService,
@@ -32,10 +38,36 @@ public class AIHealthAssessmentController {
         if (currentUid.equals(patientId)) {
             return true;
         }
-        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_DOCTOR") || 
-                               a.getAuthority().equals("ROLE_HOSPITAL_ADMIN") || 
+        boolean isStaff = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_DOCTOR") ||
+                               a.getAuthority().equals("ROLE_HOSPITAL_ADMIN") ||
+                               a.getAuthority().equals("ROLE_SYSTEM_ADMIN") ||
                                a.getAuthority().equals("ROLE_ADMIN"));
+        if (isStaff) return true;
+
+        if (userRepository != null && relationshipRepository != null) {
+            com.vitaguard.backend_java.user.User requester = userRepository.findByUid(currentUid).orElse(null);
+            com.vitaguard.backend_java.user.User patient = userRepository.findByUid(patientId).orElse(null);
+            if (requester != null && patient != null && "FAMILY_MEMBER".equals(requester.getRole())) {
+                return relationshipRepository.existsByPatientIdAndFamilyUserIdAndActiveTrue(patient.getId(), requester.getId());
+            }
+        }
+        return false;
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${vitaguard.vitals.ttl-minutes:5}")
+    private long vitalsTtlMinutes = 5;
+
+    private java.time.LocalDateTime freshCutoff() {
+        return java.time.LocalDateTime.now().minusMinutes(Math.max(1, vitalsTtlMinutes));
+    }
+
+    @GetMapping("/patients/{patientId}/assessments")
+    public ResponseEntity<?> getAssessmentHistory(@PathVariable String patientId) {
+        if (!isAuthorized(patientId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied: Unauthorized to view AI assessments"));
+        }
+        return ResponseEntity.ok(aiRepository.findByPatientUidAndRecordedAtAfterOrderByRecordedAtDesc(patientId, freshCutoff()));
     }
 
     @GetMapping("/patients/{patientId}/assessment")
@@ -44,7 +76,7 @@ public class AIHealthAssessmentController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied: Unauthorized to view AI assessment"));
         }
 
-        return aiRepository.findFirstByPatientUidOrderByRecordedAtDesc(patientId)
+        return aiRepository.findFirstByPatientUidAndRecordedAtAfterOrderByRecordedAtDesc(patientId, freshCutoff())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.noContent().build());
     }
@@ -55,7 +87,7 @@ public class AIHealthAssessmentController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied: Unauthorized to view AI forecast"));
         }
 
-        return aiRepository.findFirstByPatientUidOrderByRecordedAtDesc(patientId)
+        return aiRepository.findFirstByPatientUidAndRecordedAtAfterOrderByRecordedAtDesc(patientId, freshCutoff())
                 .map(a -> {
                     Map<String, Object> forecast = new HashMap<>();
                     forecast.put("deteriorationProbability", a.getDeteriorationProbability());
@@ -73,7 +105,7 @@ public class AIHealthAssessmentController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied: Unauthorized to view AI anomalies"));
         }
 
-        return aiRepository.findFirstByPatientUidOrderByRecordedAtDesc(patientId)
+        return aiRepository.findFirstByPatientUidAndRecordedAtAfterOrderByRecordedAtDesc(patientId, freshCutoff())
                 .map(a -> {
                     Map<String, Object> anomaly = new HashMap<>();
                     anomaly.put("anomalyScore", a.getAnomalyScore());
@@ -90,8 +122,9 @@ public class AIHealthAssessmentController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied: Unauthorized to view baseline"));
         }
 
-        List<Vital> history = vitalRepository.findByPatientUidOrderByRecordedAtDesc(patientId);
-        Optional<Vital> currentOpt = vitalRepository.findFirstByPatientUidOrderByRecordedAtDesc(patientId);
+        java.time.LocalDateTime cutoff = freshCutoff();
+        List<Vital> history = vitalRepository.findByPatientUidAndRecordedAtAfterOrderByRecordedAtDesc(patientId, cutoff);
+        Optional<Vital> currentOpt = vitalRepository.findFirstByPatientUidAndRecordedAtAfterOrderByRecordedAtDesc(patientId, cutoff);
         
         if (!currentOpt.isPresent() || history.isEmpty()) {
             return ResponseEntity.noContent().build();

@@ -4,7 +4,7 @@ import LiveTrackingMap, { normalizeCoordinate, calculateBearing } from './LiveTr
  * GoogleMapTracking - Backward Compatibility Alias for LiveTrackingMap
  * 
  * Centralized mapping architecture now consolidated into LiveTrackingMap:
- * - 100% reliable Leaflet / OpenStreetMap road tiles (Fixes blank map issues).
+ * - Google Maps JavaScript API (@vis.gl/react-google-maps) with tactical radar fallback.
  * - Multi-dashboard live ambulance synchronization via STOMP WebSockets.
  * - Complete Two-Tone Emergency Route Segments:
  *     Segment 1: Ambulance → Patient

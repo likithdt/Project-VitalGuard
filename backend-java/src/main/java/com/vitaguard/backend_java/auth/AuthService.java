@@ -19,6 +19,9 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final com.vitaguard.backend_java.doctor.DoctorRepository doctorRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.medical.MedicalProfileRepository medicalProfileRepository;
+
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -79,8 +82,21 @@ public class AuthService {
         user.setDoctorName(request.getDoctorName());
         user.setDoctorPhone(request.getDoctorPhone());
         user.setDoctorHospital(request.getDoctorHospital());
+        user.setEmergencyContactName(request.getEmergencyContactName());
+        user.setEmergencyContactPhone(request.getEmergencyContactPhone());
+        user.setAllergies(request.getAllergies());
+        user.setMedicalConditions(request.getMedicalConditions());
+        user.setMedications(request.getMedications());
 
         userRepository.save(user);
+        if ("PATIENT".equals(role) && medicalProfileRepository != null && (
+                request.getAllergies() != null || request.getMedicalConditions() != null || request.getMedications() != null)) {
+            com.vitaguard.backend_java.medical.MedicalProfile mp = new com.vitaguard.backend_java.medical.MedicalProfile(user);
+            mp.setAllergies(request.getAllergies());
+            mp.setExistingConditions(request.getMedicalConditions());
+            mp.setCurrentMedications(request.getMedications());
+            medicalProfileRepository.save(mp);
+        }
         String jwtToken = jwtService.generateToken(user);
         return new AuthResponse(jwtToken, user.getUid(), user.getEmail(), user.getRole(), user.getFullName(), user.getHospitalId(), user.getAmbulanceId(), user.getId(), user.getDoctorId());
     }

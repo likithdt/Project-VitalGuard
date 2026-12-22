@@ -18,6 +18,15 @@ public class MedicalController {
     private final UserRepository userRepository;
     private final MedicalHistoryRepository medicalHistoryRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PatientVitalThresholdRepository thresholdRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.user.PatientFamilyRelationshipRepository relationshipRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.admin.AuditLogService auditLogService;
+
     public MedicalController(
             MedicalProfileRepository medicalProfileRepository,
             UserRepository userRepository,
@@ -66,9 +75,11 @@ public class MedicalController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        boolean authorized = requesterUid.equals(uid) 
-                || "DOCTOR".equals(requester.getRole()) 
+        boolean authorized = requesterUid.equals(uid)
+                || "DOCTOR".equals(requester.getRole())
                 || "HOSPITAL_ADMIN".equals(requester.getRole())
+                || "SYSTEM_ADMIN".equals(requester.getRole())
+                || "ADMIN".equals(requester.getRole())
                 || isLinkedFamilyMember(requester, uid);
 
         if (!authorized) {
@@ -89,8 +100,10 @@ public class MedicalController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        boolean authorized = "DOCTOR".equals(requester.getRole()) 
-                || "HOSPITAL_ADMIN".equals(requester.getRole());
+        boolean authorized = "DOCTOR".equals(requester.getRole())
+                || "HOSPITAL_ADMIN".equals(requester.getRole())
+                || "SYSTEM_ADMIN".equals(requester.getRole())
+                || "ADMIN".equals(requester.getRole());
 
         if (!authorized) {
             Map<String, String> err = new HashMap<>();
@@ -120,9 +133,11 @@ public class MedicalController {
         // 2. Family member querying linked patient profile
         // 3. Doctor querying patient profile
         // 4. Hospital Admin querying patient profile
-        boolean authorized = requesterUid.equals(uid) 
-                || "DOCTOR".equals(requester.getRole()) 
+        boolean authorized = requesterUid.equals(uid)
+                || "DOCTOR".equals(requester.getRole())
                 || "HOSPITAL_ADMIN".equals(requester.getRole())
+                || "SYSTEM_ADMIN".equals(requester.getRole())
+                || "ADMIN".equals(requester.getRole())
                 || isLinkedFamilyMember(requester, uid);
 
         if (!authorized) {
@@ -143,9 +158,11 @@ public class MedicalController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        boolean authorized = requesterUid.equals(uid) 
-                || "DOCTOR".equals(requester.getRole()) 
-                || "HOSPITAL_ADMIN".equals(requester.getRole());
+        boolean authorized = requesterUid.equals(uid)
+                || "DOCTOR".equals(requester.getRole())
+                || "HOSPITAL_ADMIN".equals(requester.getRole())
+                || "SYSTEM_ADMIN".equals(requester.getRole())
+                || "ADMIN".equals(requester.getRole());
 
         if (!authorized) {
             Map<String, String> err = new HashMap<>();
@@ -203,6 +220,82 @@ public class MedicalController {
         return ResponseEntity.ok(profile);
     }
 
+    @GetMapping({"/me/thresholds", "/{uid}/thresholds"})
+    public ResponseEntity<?> getPatientThresholds(@PathVariable(required = false) String uid) {
+        String requesterUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User requester = userRepository.findByUid(requesterUid).orElse(null);
+        if (requester == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+        String targetUid = (uid != null && !uid.isBlank()) ? uid : requesterUid;
+        User target = userRepository.findByUid(targetUid).orElse(null);
+        if (target == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Patient not found"));
+
+        boolean authorized = requesterUid.equals(targetUid)
+                || "DOCTOR".equals(requester.getRole())
+                || "HOSPITAL_ADMIN".equals(requester.getRole())
+                || "SYSTEM_ADMIN".equals(requester.getRole())
+                || "ADMIN".equals(requester.getRole())
+                || isLinkedFamilyMember(requester, targetUid);
+        if (!authorized) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied."));
+        }
+
+        if (thresholdRepository == null) {
+            return ResponseEntity.ok(Map.of("userId", target.getId(), "patientUid", target.getUid()));
+        }
+        return ResponseEntity.ok(thresholdRepository.findByUserId(target.getId())
+                .<Object>map(t -> t)
+                .orElse(Map.of("userId", target.getId(), "patientUid", target.getUid())));
+    }
+
+    @PutMapping({"/me/thresholds", "/{uid}/thresholds"})
+    public ResponseEntity<?> updatePatientThresholds(@PathVariable(required = false) String uid,
+                                                     @RequestBody Map<String, Object> body) {
+        String requesterUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User requester = userRepository.findByUid(requesterUid).orElse(null);
+        if (requester == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+        boolean isClinicalOrAdmin = "DOCTOR".equals(requester.getRole())
+                || "HOSPITAL_ADMIN".equals(requester.getRole())
+                || "SYSTEM_ADMIN".equals(requester.getRole())
+                || "ADMIN".equals(requester.getRole());
+        if (!isClinicalOrAdmin) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only clinical staff or administrators can configure thresholds."));
+        }
+
+        String targetUid = (uid != null && !uid.isBlank()) ? uid : requesterUid;
+        User target = userRepository.findByUid(targetUid).orElse(null);
+        if (target == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Patient not found"));
+
+        PatientVitalThreshold threshold = thresholdRepository.findByUserId(target.getId())
+                .orElse(new PatientVitalThreshold(target.getId(), target.getUid()));
+
+        if (body.containsKey("minHr")) threshold.setMinHr(toDoubleOrNull(body.get("minHr")));
+        if (body.containsKey("maxHr")) threshold.setMaxHr(toDoubleOrNull(body.get("maxHr")));
+        if (body.containsKey("minSpo2")) threshold.setMinSpo2(toDoubleOrNull(body.get("minSpo2")));
+        if (body.containsKey("maxTemp")) threshold.setMaxTemp(toDoubleOrNull(body.get("maxTemp")));
+        if (body.containsKey("minSystolicBp")) threshold.setMinSystolicBp(toDoubleOrNull(body.get("minSystolicBp")));
+        if (body.containsKey("maxSystolicBp")) threshold.setMaxSystolicBp(toDoubleOrNull(body.get("maxSystolicBp")));
+        if (body.containsKey("maxGlucose")) threshold.setMaxGlucose(toDoubleOrNull(body.get("maxGlucose")));
+        if (body.containsKey("minRespiratoryRate")) threshold.setMinRespiratoryRate(toDoubleOrNull(body.get("minRespiratoryRate")));
+        if (body.containsKey("maxRespiratoryRate")) threshold.setMaxRespiratoryRate(toDoubleOrNull(body.get("maxRespiratoryRate")));
+        threshold.setUpdatedByDoctorId(requester.getDoctorId());
+        threshold.setUpdatedAt(java.time.LocalDateTime.now());
+        thresholdRepository.save(threshold);
+
+        if (auditLogService != null) {
+            auditLogService.logAction(requester.getUid(), requester.getFullName(), "PATIENT_THRESHOLDS_UPDATED",
+                    target.getId(), target.getUid(), target.getRole(), null, null,
+                    "Updated clinical telemetry thresholds for " + target.getFullName());
+        }
+        return ResponseEntity.ok(threshold);
+    }
+
+    private Double toDoubleOrNull(Object val) {
+        if (val == null || val.toString().isBlank()) return null;
+        return Double.valueOf(val.toString());
+    }
+
     private boolean isLinkedFamilyMember(User requester, String patientUid) {
         if (!"FAMILY_MEMBER".equals(requester.getRole())) {
             return false;
@@ -211,8 +304,11 @@ public class MedicalController {
         if (patient == null) {
             return false;
         }
-        // If the patient has this requester listed in their family members (by phone)
+        if (relationshipRepository != null && relationshipRepository.existsByPatientIdAndFamilyUserIdAndActiveTrue(patient.getId(), requester.getId())) {
+            return true;
+        }
         return patient.getFamilyMembers().stream()
-                .anyMatch(member -> member.getPhone().equals(requester.getFcmToken()) || member.getName().equals(requester.getFullName()));
+                .anyMatch(member -> (member.getPhone() != null && member.getPhone().equals(requester.getFcmToken()))
+                        || (member.getName() != null && member.getName().equals(requester.getFullName())));
     }
 }

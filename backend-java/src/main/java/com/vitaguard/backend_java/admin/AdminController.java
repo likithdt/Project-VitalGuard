@@ -40,8 +40,11 @@ public class AdminController {
     private final PasswordSetupService passwordSetupService;
 
     private static final List<String> ACTIVE_EMERGENCY_STATUSES = List.of(
-            "DETECTED", "HOSPITAL_ASSIGNED", "DOCTOR_ASSIGNED", "FAMILY_NOTIFIED",
-            "AMBULANCE_REQUESTED", "AMBULANCE_ACCEPTED", "AMBULANCE_DISPATCHED",
+            "CREATED", "DETECTED", "SEARCHING_HOSPITAL", "PENDING_HOSPITAL_ACCEPTANCE",
+            "HOSPITAL_ASSIGNED", "HOSPITAL_ACCEPTED", "NEXT_HOSPITAL_REQUESTED",
+            "DOCTOR_PENDING", "DOCTOR_ASSIGNED", "FAMILY_NOTIFIED",
+            "AMBULANCE_REQUESTED", "AMBULANCE_NOT_REQUIRED", "AMBULANCE_UNAVAILABLE",
+            "AMBULANCE_ACCEPTED", "AMBULANCE_DISPATCHED", "AMBULANCE_EN_ROUTE",
             "EN_ROUTE_TO_PATIENT", "ARRIVED_AT_PATIENT", "PATIENT_PICKED_UP",
             "EN_ROUTE_TO_HOSPITAL", "ARRIVED_AT_HOSPITAL"
     );
@@ -771,13 +774,17 @@ public class AdminController {
         if (authCheck != null) return authCheck;
 
         String name = (String) body.get("name");
-        Double lat = body.containsKey("lat") ? ((Number) body.get("lat")).doubleValue() : 12.9716;
-        Double lng = body.containsKey("lng") ? ((Number) body.get("lng")).doubleValue() : 77.5946;
-        Integer totalBeds = body.containsKey("totalBeds") ? ((Number) body.get("totalBeds")).intValue() : 100;
-        Integer availableBeds = body.containsKey("availableBeds") ? ((Number) body.get("availableBeds")).intValue() : totalBeds;
-        Integer totalDoctors = body.containsKey("totalDoctors") ? ((Number) body.get("totalDoctors")).intValue() : 20;
-        Integer availableDoctors = body.containsKey("availableDoctors") ? ((Number) body.get("availableDoctors")).intValue() : totalDoctors;
-        Double rating = body.containsKey("rating") ? ((Number) body.get("rating")).doubleValue() : 4.5;
+        Double lat = body.containsKey("lat") ? ((Number) body.get("lat")).doubleValue()
+                : (body.containsKey("latitude") && body.get("latitude") instanceof Number n ? n.doubleValue() : 12.9716);
+        Double lng = body.containsKey("lng") ? ((Number) body.get("lng")).doubleValue()
+                : (body.containsKey("longitude") && body.get("longitude") instanceof Number n ? n.doubleValue() : 77.5946);
+        Integer totalBeds = body.containsKey("totalBeds") && body.get("totalBeds") instanceof Number n ? n.intValue() : 100;
+        Integer availableBeds = body.containsKey("availableBeds") && body.get("availableBeds") instanceof Number n ? n.intValue() : totalBeds;
+        Integer totalIcuBeds = body.containsKey("totalIcuBeds") && body.get("totalIcuBeds") instanceof Number n ? n.intValue() : 0;
+        Integer availableIcuBeds = body.containsKey("availableIcuBeds") && body.get("availableIcuBeds") instanceof Number n ? n.intValue() : totalIcuBeds;
+        Integer totalDoctors = body.containsKey("totalDoctors") && body.get("totalDoctors") instanceof Number n ? n.intValue() : 20;
+        Integer availableDoctors = body.containsKey("availableDoctors") && body.get("availableDoctors") instanceof Number n ? n.intValue() : totalDoctors;
+        Double rating = body.containsKey("rating") && body.get("rating") instanceof Number n ? n.doubleValue() : 4.5;
 
         if (name == null || name.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Hospital name is required"));
@@ -788,6 +795,10 @@ public class AdminController {
         }
 
         Hospital hospital = new Hospital(name.trim(), lat, lng, totalBeds, availableBeds, totalDoctors, availableDoctors, rating);
+        hospital.setTotalIcuBeds(totalIcuBeds);
+        hospital.setAvailableIcuBeds(availableIcuBeds);
+        if (body.get("address") != null) hospital.setAddress(body.get("address").toString().trim());
+        if (body.get("phone") != null) hospital.setPhone(body.get("phone").toString().trim());
         hospitalRepository.save(hospital);
 
         if (auditLogService != null) {
@@ -841,9 +852,13 @@ public class AdminController {
         if (body.containsKey("lng")) h.setLng(((Number) body.get("lng")).doubleValue());
         if (body.containsKey("totalBeds")) h.setTotalBeds(((Number) body.get("totalBeds")).intValue());
         if (body.containsKey("availableBeds")) h.setAvailableBeds(((Number) body.get("availableBeds")).intValue());
+        if (body.containsKey("totalIcuBeds")) h.setTotalIcuBeds(((Number) body.get("totalIcuBeds")).intValue());
+        if (body.containsKey("availableIcuBeds")) h.setAvailableIcuBeds(((Number) body.get("availableIcuBeds")).intValue());
         if (body.containsKey("totalDoctors")) h.setTotalDoctors(((Number) body.get("totalDoctors")).intValue());
         if (body.containsKey("availableDoctors")) h.setAvailableDoctors(((Number) body.get("availableDoctors")).intValue());
         if (body.containsKey("rating")) h.setRating(((Number) body.get("rating")).doubleValue());
+        if (body.containsKey("address")) h.setAddress((String) body.get("address"));
+        if (body.containsKey("phone")) h.setPhone((String) body.get("phone"));
 
         hospitalRepository.save(h);
         return ResponseEntity.ok(h);

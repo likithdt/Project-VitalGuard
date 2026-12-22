@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import StatusBadge from './StatusBadge';
+import API from '../services/api';
 import { getDrivingRoute, calcHaversineDistance } from '../services/routing';
 import { createStompClient } from '../services/websocket';
+import { useMapsConfig } from '../context/MapsConfigContext';
+import { useGoogleMapsReady, buildPinIcon, VITALGUARD_MAP_STYLES } from '../services/useGoogleMapsReady';
 
 /**
  * LiveTrackingMap
@@ -17,7 +20,7 @@ import { createStompClient } from '../services/websocket';
  * 6. Patient Emergency Dashboard
  * 
  * Key Features:
- * - 100% reliable Leaflet + OpenStreetMap geographical road tiles (No blank map issues).
+ * - Google Maps JavaScript API (@vis.gl/react-google-maps) with tactical vector radar fallback.
  * - Automatic container sizing via ResizeObserver and invalidateSize safeguards.
  * - Two distinct route segments:
  *     * Segment 1 (Ambulance → Patient): Teal / Amber road line for pickup journey.
@@ -79,8 +82,8 @@ const LiveTrackingMap = ({
   ambulanceLocation,
   hospitalLocation,
   ambulanceStatus = 'EN_ROUTE_TO_PATIENT',
-  ambulanceUnitId = 'AMB-102',
-  driverName = 'Officer Rajiv',
+  ambulanceUnitId = 'Awaiting Dispatch',
+  driverName = 'Unassigned',
   driverPhone = '9876543210',
   driverRating = 4.9,
   vehicleRegistration = 'KA-01-EQ-9042',
@@ -102,7 +105,8 @@ const LiveTrackingMap = ({
   onRouteCalculated
 }) => {
   const containerRef = useRef(null);
-  const leafletMapRef = useRef(null);
+  const googleMapRef = useRef(null);
+  const infoWindowRef = useRef(null);
   const resizeObserverRef = useRef(null);
 
   // Markers and Polyline Layers
@@ -110,11 +114,39 @@ const LiveTrackingMap = ({
   const polylinesRef = useRef({ leg1: null, leg2: null, completed: null });
 
   // Map state
-  const [mapProvider, setMapProvider] = useState('leaflet'); // 'leaflet' | 'canvas'
+  const { ready: googleMapsReady, hasApiKey: mapsHasApiKey } = useGoogleMapsReady();
+  const [mapProvider, setMapProvider] = useState('google'); // 'google' | 'canvas'
   const [isFollowing, setIsFollowing] = useState(followAmbulance);
   const [lastGpsUpdate, setLastGpsUpdate] = useState(new Date());
   const [telemetryAgeSec, setTelemetryAgeSec] = useState(0);
   const [currentHeading, setCurrentHeading] = useState(0);
+
+  const mapsConfig = useMapsConfig();
+  const [breadcrumbTrail, setBreadcrumbTrail] = useState([]);
+
+  // Fetch historical GPS breadcrumb trail when emergencyId is available
+  useEffect(() => {
+    if (!emergencyId) {
+      setBreadcrumbTrail([]);
+      return;
+    }
+    let active = true;
+    try {
+      const req = API.get(`/emergency/${emergencyId}/location-logs`);
+      if (req && typeof req.then === 'function') {
+        req.then((res) => {
+          if (active && Array.isArray(res?.data)) {
+            setBreadcrumbTrail(res.data);
+          }
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore if mocked
+    }
+    return () => {
+      active = false;
+    };
+  }, [emergencyId]);
 
   // Keep track of real-time telemetry age in seconds
   useEffect(() => {
@@ -375,78 +407,66 @@ const LiveTrackingMap = ({
   }, [currentAmbCoord, patPos, hospPos, isHeadingToHospital, roadLeg1, roadLeg2, onRouteCalculated]);
 
   // ==========================================================================
-  // BLANK MAP FIX: LEAFLET MAP INITIALIZATION & RESIZE OBSERVER
+  // GOOGLE MAPS INITIALIZATION & RESIZE OBSERVER
   // ==========================================================================
-  const initLeafletMap = useCallback(() => {
-    const L = typeof window !== 'undefined' ? window.L : null;
-    if (!L || !containerRef.current) {
+  const initGoogleMap = useCallback(() => {
+    const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+    if (!gmaps || !containerRef.current) {
       setMapProvider('canvas');
       return false;
     }
 
-    // Safely remove any existing Leaflet map instance
-    if (leafletMapRef.current) {
-      try {
-        leafletMapRef.current.remove();
-      } catch {
-        // ignore
-      }
-      leafletMapRef.current = null;
+    if (googleMapRef.current) {
+      setMapProvider('google');
+      return true;
     }
 
     const defaultLat = patPos?.[0] || hospPos?.[0] || 12.9716;
     const defaultLng = patPos?.[1] || hospPos?.[1] || 77.5946;
 
     try {
-      const map = L.map(containerRef.current, {
-        center: [defaultLat, defaultLng],
+      const map = new gmaps.Map(containerRef.current, {
+        center: { lat: defaultLat, lng: defaultLng },
         zoom: 13,
-        zoomControl: false,
-        attributionControl: true
+        styles: VITALGUARD_MAP_STYLES,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        zoomControl: true,
+        zoomControlOptions: { position: gmaps.ControlPosition.LEFT_BOTTOM }
       });
 
-      // High-contrast, clean OpenStreetMap standard road tiles (keyless, 100% reliable)
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19
-      }).addTo(map);
+      infoWindowRef.current = new gmaps.InfoWindow();
+      googleMapRef.current = map;
+      setMapProvider('google');
 
-      // Add zoom control in bottom-left
-      L.control.zoom({ position: 'bottomleft' }).addTo(map);
-
-      leafletMapRef.current = map;
-      setMapProvider('leaflet');
-
-      // Crucial Blank Map Fix: Invalidate size after layout completes at key milestones
       setTimeout(() => {
-        try { map.invalidateSize(); } catch { /* ignore */ }
-      }, 50);
-      setTimeout(() => {
-        try { map.invalidateSize(); } catch { /* ignore */ }
+        try { gmaps.event.trigger(map, 'resize'); } catch { /* ignore */ }
       }, 150);
-      setTimeout(() => {
-        try { map.invalidateSize(); } catch { /* ignore */ }
-      }, 400);
 
       if (onMapLoad) onMapLoad(map);
       return true;
     } catch (err) {
-      console.warn('[LiveTrackingMap] Leaflet map init failed, switching to vector canvas:', err);
+      console.warn('[LiveTrackingMap] Google Maps init failed, switching to vector canvas:', err);
       setMapProvider('canvas');
       return false;
     }
   }, [onMapLoad]);
 
-  // Mount Leaflet and attach ResizeObserver to prevent blank tiles on tab switches
+  // Mount Google Map once loaded and attach ResizeObserver for tab switches
   useEffect(() => {
-    initLeafletMap();
+    if (googleMapsReady) {
+      initGoogleMap();
+    } else {
+      setMapProvider('canvas');
+    }
 
-    // Attach ResizeObserver to automatically resize map whenever parent tab or container dimensions change
     if (containerRef.current && typeof ResizeObserver !== 'undefined') {
       resizeObserverRef.current = new ResizeObserver(() => {
-        if (leafletMapRef.current) {
+        const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+        if (googleMapRef.current && gmaps) {
           try {
-            leafletMapRef.current.invalidateSize();
+            gmaps.event.trigger(googleMapRef.current, 'resize');
           } catch {
             // ignore
           }
@@ -460,23 +480,21 @@ const LiveTrackingMap = ({
         resizeObserverRef.current.disconnect();
         resizeObserverRef.current = null;
       }
-      if (leafletMapRef.current) {
-        try {
-          leafletMapRef.current.remove();
-        } catch {
-          // ignore
-        }
-        leafletMapRef.current = null;
-      }
+      Object.values(markersRef.current).forEach((m) => m && m.setMap && m.setMap(null));
+      Object.values(polylinesRef.current).forEach((p) => p && p.setMap && p.setMap(null));
+      markersRef.current = { patient: null, ambulance: null, hospital: null };
+      polylinesRef.current = { leg1: null, leg2: null, completed: null };
+      googleMapRef.current = null;
     };
-  }, [initLeafletMap]);
+  }, [googleMapsReady, initGoogleMap]);
 
-  // Window resize & visibility change listener to guarantee zero blank maps
+  // Window resize & visibility change listener
   useEffect(() => {
     const handleResize = () => {
-      if (leafletMapRef.current) {
+      const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+      if (googleMapRef.current && gmaps) {
         try {
-          leafletMapRef.current.invalidateSize();
+          gmaps.event.trigger(googleMapRef.current, 'resize');
         } catch {
           // ignore
         }
@@ -493,269 +511,155 @@ const LiveTrackingMap = ({
   }, []);
 
   // ==========================================================================
-  // UPDATE LEAFLET MARKERS & TWO-TONE ROAD POLYLINES
+  // UPDATE GOOGLE MAPS MARKERS & TWO-TONE ROAD POLYLINES
   // ==========================================================================
-  const updateLeafletMap = useCallback(() => {
-    const L = typeof window !== 'undefined' ? window.L : null;
-    const map = leafletMapRef.current;
-    if (!L || !map) return;
+  const updateGoogleMap = useCallback(() => {
+    const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+    const map = googleMapRef.current;
+    if (!gmaps || !map) return;
 
-    const boundsPoints = [];
+    const toLatLng = (pt) => ({ lat: Number(pt[0]), lng: Number(pt[1]) });
+    const bounds = new gmaps.LatLngBounds();
+    let boundsCount = 0;
 
-    // 1. Patient Marker (Pickup location with glowing radar pulse)
+    const bindPopup = (marker, html) => {
+      marker.addListener('click', () => {
+        if (infoWindowRef.current) {
+          infoWindowRef.current.setContent(html);
+          infoWindowRef.current.open({ anchor: marker, map });
+        }
+      });
+    };
+
+    // 1. Patient Marker
     if (patPos) {
-      boundsPoints.push(patPos);
-      const patientIcon = L.divIcon({
-        className: 'custom-leaflet-patient-icon',
-        html: `
-          <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%);">
-            <div style="
-              width: 38px;
-              height: 38px;
-              border-radius: 50%;
-              background: #0D9488;
-              border: 3px solid #FFFFFF;
-              box-shadow: 0 0 16px rgba(13, 148, 136, 0.65);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 19px;
-            ">
-              📍
-            </div>
-            <div style="
-              font-size: 10px;
-              font-weight: 800;
-              color: #0F766E;
-              background: rgba(255, 255, 255, 0.98);
-              padding: 2px 8px;
-              border-radius: 12px;
-              border: 1px solid #99F6E4;
-              box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-              white-space: nowrap;
-              margin-top: 3px;
-              letter-spacing: 0.04em;
-            ">
-              PATIENT PICKUP (HOME)
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
-      });
-
+      const pos = toLatLng(patPos);
+      bounds.extend(pos);
+      boundsCount += 1;
+      const icon = buildPinIcon(gmaps, { bg: '#059669', emoji: '📍', size: 40 });
       if (!markersRef.current.patient) {
-        markersRef.current.patient = L.marker(patPos, { icon: patientIcon, zIndexOffset: 800 })
-          .bindPopup(`<strong>PATIENT HOME (PICKUP ORIGIN)</strong><br/>${pickupAddress || 'Patient Home Location'}<br/>GPS: ${patPos[0].toFixed(4)}, ${patPos[1].toFixed(4)}`)
-          .addTo(map);
+        const marker = new gmaps.Marker({
+          position: pos,
+          map,
+          icon,
+          zIndex: 800,
+          title: 'PATIENT PICKUP (HOME)'
+        });
+        bindPopup(marker, `<strong>PATIENT HOME (PICKUP ORIGIN)</strong><br/>${pickupAddress || 'Patient Home Location'}<br/>GPS: ${patPos[0].toFixed(4)}, ${patPos[1].toFixed(4)}`);
+        markersRef.current.patient = marker;
       } else {
-        markersRef.current.patient.setLatLng(patPos);
+        markersRef.current.patient.setPosition(pos);
       }
     }
 
-    // 2. Hospital Marker (Destination with medical shield)
+    // 2. Hospital Marker
     if (hospPos) {
-      boundsPoints.push(hospPos);
-      const hospitalIcon = L.divIcon({
-        className: 'custom-leaflet-hospital-icon',
-        html: `
-          <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%);">
-            <div style="
-              width: 40px;
-              height: 40px;
-              border-radius: 50%;
-              background: #0B1F3A;
-              border: 3px solid #FFFFFF;
-              box-shadow: 0 0 16px rgba(11, 31, 58, 0.55);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 20px;
-            ">
-              🏥
-            </div>
-            <div style="
-              font-size: 10px;
-              font-weight: 800;
-              color: #0B1F3A;
-              background: rgba(255, 255, 255, 0.96);
-              padding: 2px 8px;
-              border-radius: 12px;
-              border: 1px solid #D3E1F3;
-              box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-              white-space: nowrap;
-              margin-top: 3px;
-              letter-spacing: 0.04em;
-            ">
-              DESTINATION HOSPITAL
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
-      });
-
+      const pos = toLatLng(hospPos);
+      bounds.extend(pos);
+      boundsCount += 1;
+      const icon = buildPinIcon(gmaps, { bg: '#0B0E14', emoji: '🏥', size: 42, border: '#6EE7B7' });
       if (!markersRef.current.hospital) {
-        markersRef.current.hospital = L.marker(hospPos, { icon: hospitalIcon, zIndexOffset: 700 })
-          .bindPopup(`<strong>DESTINATION HOSPITAL</strong><br/>${hospitalName || 'Destination Hospital'}<br/>${hospitalAddress || 'Emergency Medical Center'}<br/>GPS: ${hospPos[0].toFixed(4)}, ${hospPos[1].toFixed(4)}`)
-          .addTo(map);
+        const marker = new gmaps.Marker({
+          position: pos,
+          map,
+          icon,
+          zIndex: 700,
+          title: hospitalName || 'DESTINATION HOSPITAL'
+        });
+        bindPopup(marker, `<strong>DESTINATION HOSPITAL</strong><br/>${hospitalName || 'Destination Hospital'}<br/>${hospitalAddress || 'Emergency Medical Center'}<br/>GPS: ${hospPos[0].toFixed(4)}, ${hospPos[1].toFixed(4)}`);
+        markersRef.current.hospital = marker;
       } else {
-        markersRef.current.hospital.setLatLng(hospPos);
+        markersRef.current.hospital.setPosition(pos);
       }
     }
 
-    // 3. Ambulance Marker (Smooth movement, directional rotation, siren pulse)
+    // 3. Ambulance Marker
     if (currentAmbCoord) {
-      boundsPoints.push(currentAmbCoord);
-      const ambulanceIcon = L.divIcon({
-        className: 'custom-leaflet-ambulance-icon',
-        html: `
-          <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%);">
-            <div style="
-              position: relative;
-              width: 48px;
-              height: 48px;
-              border-radius: 50%;
-              background: #DC2626;
-              border: 3px solid #FFFFFF;
-              box-shadow: 0 0 20px rgba(220, 38, 38, 0.8);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 24px;
-              animation: ambulanceBeacon 1.2s infinite ease-in-out;
-            ">
-              <span style="display:inline-block; transform: rotate(${currentHeading}deg); transition: transform 0.4s ease;">
-                🚑
-              </span>
-              <div style="
-                position: absolute;
-                top: -3px;
-                right: -3px;
-                width: 14px;
-                height: 14px;
-                border-radius: 50%;
-                background: #38BDF8;
-                border: 2px solid #FFFFFF;
-                box-shadow: 0 0 8px #38BDF8;
-                animation: sirenBeaconPulse 0.8s infinite alternate;
-              " />
-            </div>
-            <div style="
-              font-size: 10px;
-              font-weight: 800;
-              color: #DC2626;
-              background: rgba(255, 255, 255, 0.98);
-              padding: 2px 8px;
-              border-radius: 12px;
-              border: 1px solid #FECACA;
-              box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
-              white-space: nowrap;
-              margin-top: 3px;
-              letter-spacing: 0.05em;
-            ">
-              ${ambulanceUnitId}
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
-      });
-
+      const pos = toLatLng(currentAmbCoord);
+      bounds.extend(pos);
+      boundsCount += 1;
+      const icon = buildPinIcon(gmaps, { bg: '#E11D48', emoji: '🚑', size: 48, heading: currentHeading });
       if (!markersRef.current.ambulance) {
-        markersRef.current.ambulance = L.marker(currentAmbCoord, { icon: ambulanceIcon, zIndexOffset: 1200 })
-          .bindPopup(`<strong>${ambulanceUnitId} (${vehicleRegistration})</strong><br/>Driver: ${driverName}<br/>Status: ${normalizedStatus}`)
-          .addTo(map);
+        const marker = new gmaps.Marker({
+          position: pos,
+          map,
+          icon,
+          zIndex: 1200,
+          title: ambulanceUnitId
+        });
+        bindPopup(marker, `<strong>${ambulanceUnitId} (${vehicleRegistration})</strong><br/>Driver: ${driverName}<br/>Status: ${normalizedStatus}`);
+        markersRef.current.ambulance = marker;
       } else {
-        markersRef.current.ambulance.setIcon(ambulanceIcon);
-        markersRef.current.ambulance.setLatLng(currentAmbCoord);
+        markersRef.current.ambulance.setIcon(icon);
+        markersRef.current.ambulance.setPosition(pos);
       }
 
-      // Auto-follow moving ambulance if enabled
       if (isFollowing) {
-        map.panTo(currentAmbCoord, { animate: true, duration: 0.7 });
+        map.panTo(pos);
       }
     }
 
-    // 4. Two Complete Route Segments:
-    // PRIMARY HIGHLIGHTED ROUTE: Patient Home Location -> Destination Hospital
-    // SECONDARY APPROACH ROUTE: Ambulance -> Patient Home Pickup (when approaching patient)
+    // 4. Two Complete Route Segments
     if (showRoute) {
-      const leg1Coords = roadLeg1?.coordinates || (currentAmbCoord && patPos ? [currentAmbCoord, patPos] : []);
-      const leg2Coords = roadLeg2?.coordinates || (patPos && hospPos ? [patPos, hospPos] : []);
+      const leg1Coords = (roadLeg1?.coordinates || (currentAmbCoord && patPos ? [currentAmbCoord, patPos] : [])).map(toLatLng);
+      const leg2Coords = (roadLeg2?.coordinates || (patPos && hospPos ? [patPos, hospPos] : [])).map(toLatLng);
 
-      // 4A. PRIMARY ROUTE (PATIENT HOME -> DESTINATION HOSPITAL)
-      // ALWAYS drawn from Patient Home GPS coordinates to Destination Hospital
-      // Stays visible across ALL stages (Stage 1: En Route to Patient, Stage 2: Patient Onboard, Stage 3: Completed)
+      // 4A. Primary route: Patient Home -> Destination Hospital
       if (leg2Coords.length >= 2) {
         if (polylinesRef.current.leg2) {
-          polylinesRef.current.leg2.setLatLngs(leg2Coords);
-          polylinesRef.current.leg2.setStyle({
-            color: '#2563EB',
-            weight: 6,
-            opacity: 0.95,
-            lineCap: 'round',
-            lineJoin: 'round'
-          });
+          polylinesRef.current.leg2.setPath(leg2Coords);
         } else {
-          polylinesRef.current.leg2 = L.polyline(leg2Coords, {
-            color: '#2563EB',
-            weight: 6,
-            opacity: 0.95,
-            lineCap: 'round',
-            lineJoin: 'round'
-          }).addTo(map);
+          polylinesRef.current.leg2 = new gmaps.Polyline({
+            path: leg2Coords,
+            geodesic: true,
+            strokeColor: '#2563EB',
+            strokeOpacity: 0.95,
+            strokeWeight: 6,
+            map
+          });
         }
       }
 
-      // 4B. SECONDARY APPROACH ROUTE (AMBULANCE -> PATIENT HOME PICKUP)
+      // 4B. Secondary approach route: Ambulance -> Patient Home Pickup
       if (!isHeadingToHospital && !isCompleted) {
-        // Stage 1: Ambulance travelling to patient pickup
         if (leg1Coords.length >= 2) {
           if (polylinesRef.current.leg1) {
-            polylinesRef.current.leg1.setLatLngs(leg1Coords);
-            polylinesRef.current.leg1.setStyle({
-              color: '#0D9488',
-              weight: 4.5,
-              opacity: 0.9,
-              dashArray: '6, 8',
-              lineCap: 'round',
-              lineJoin: 'round'
+            polylinesRef.current.leg1.setPath(leg1Coords);
+            polylinesRef.current.leg1.setOptions({
+              strokeOpacity: 0,
+              icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.9, scale: 3, strokeColor: '#0D9488' }, offset: '0', repeat: '14px' }]
             });
           } else {
-            polylinesRef.current.leg1 = L.polyline(leg1Coords, {
-              color: '#0D9488',
-              weight: 4.5,
-              opacity: 0.9,
-              dashArray: '6, 8',
-              lineCap: 'round',
-              lineJoin: 'round'
-            }).addTo(map);
+            polylinesRef.current.leg1 = new gmaps.Polyline({
+              path: leg1Coords,
+              geodesic: true,
+              strokeColor: '#0D9488',
+              strokeOpacity: 0,
+              strokeWeight: 4,
+              icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.9, scale: 3, strokeColor: '#0D9488' }, offset: '0', repeat: '14px' }],
+              map
+            });
           }
         }
-      } else {
-        // Stage 2 & 3: Patient Onboard / Hospital Transit / Completed
-        // Keep the approach path muted so attention stays on the primary Patient Home -> Hospital route
-        if (leg1Coords.length >= 2 && polylinesRef.current.leg1) {
-          polylinesRef.current.leg1.setStyle({
-            color: '#94A3B8',
-            weight: 3,
-            opacity: 0.45,
-            dashArray: '4, 6'
-          });
-        }
+      } else if (polylinesRef.current.leg1) {
+        polylinesRef.current.leg1.setOptions({
+          strokeOpacity: 0,
+          icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.45, scale: 2, strokeColor: '#94A3B8' }, offset: '0', repeat: '12px' }]
+        });
       }
     }
 
-    // Automatically zoom and fit the entire Patient Home -> Hospital route inside map
-    if (!autoFittedRef.current && boundsPoints.length >= 2) {
+    if (!autoFittedRef.current && boundsCount >= 2) {
       try {
         if (roadLeg2?.coordinates && roadLeg2.coordinates.length > 0) {
-          boundsPoints.push(roadLeg2.coordinates[0]);
-          boundsPoints.push(roadLeg2.coordinates[Math.floor(roadLeg2.coordinates.length / 2)]);
-          boundsPoints.push(roadLeg2.coordinates[roadLeg2.coordinates.length - 1]);
+          bounds.extend(toLatLng(roadLeg2.coordinates[0]));
+          bounds.extend(toLatLng(roadLeg2.coordinates[Math.floor(roadLeg2.coordinates.length / 2)]));
+          bounds.extend(toLatLng(roadLeg2.coordinates[roadLeg2.coordinates.length - 1]));
         }
-        map.fitBounds(boundsPoints, { padding: [55, 55], maxZoom: 15 });
+        map.fitBounds(bounds, 55);
         autoFittedRef.current = true;
       } catch {
-        // ignore bounds calculation error
+        // ignore
       }
     }
   }, [
@@ -778,35 +682,34 @@ const LiveTrackingMap = ({
     roadLeg2
   ]);
 
-  // Trigger map updates whenever coordinates, routes, or status change
   useEffect(() => {
-    updateLeafletMap();
-  }, [updateLeafletMap]);
+    updateGoogleMap();
+  }, [updateGoogleMap]);
 
-  // Fit bounds handler - perfectly frames the complete Patient Home -> Hospital route
   const handleFitBounds = () => {
     setIsFollowing(false);
-    if (leafletMapRef.current) {
-      const bounds = [];
-      if (patPos) bounds.push(patPos);
-      if (hospPos) bounds.push(hospPos);
-      if (currentAmbCoord) bounds.push(currentAmbCoord);
+    const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+    if (googleMapRef.current && gmaps) {
+      const bounds = new gmaps.LatLngBounds();
+      let count = 0;
+      if (patPos) { bounds.extend({ lat: Number(patPos[0]), lng: Number(patPos[1]) }); count += 1; }
+      if (hospPos) { bounds.extend({ lat: Number(hospPos[0]), lng: Number(hospPos[1]) }); count += 1; }
+      if (currentAmbCoord) { bounds.extend({ lat: Number(currentAmbCoord[0]), lng: Number(currentAmbCoord[1]) }); count += 1; }
       if (roadLeg2?.coordinates && roadLeg2.coordinates.length > 0) {
-        bounds.push(roadLeg2.coordinates[0]);
-        bounds.push(roadLeg2.coordinates[Math.floor(roadLeg2.coordinates.length / 2)]);
-        bounds.push(roadLeg2.coordinates[roadLeg2.coordinates.length - 1]);
+        const last = roadLeg2.coordinates[roadLeg2.coordinates.length - 1];
+        bounds.extend({ lat: Number(roadLeg2.coordinates[0][0]), lng: Number(roadLeg2.coordinates[0][1]) });
+        bounds.extend({ lat: Number(last[0]), lng: Number(last[1]) });
       }
-      if (bounds.length >= 2) {
-        leafletMapRef.current.fitBounds(bounds, { padding: [55, 55], maxZoom: 15 });
+      if (count >= 2) {
+        googleMapRef.current.fitBounds(bounds, 55);
       }
     }
   };
 
-  // Toggle follow mode
   const handleToggleFollow = () => {
     setIsFollowing(prev => !prev);
-    if (!isFollowing && currentAmbCoord && leafletMapRef.current) {
-      leafletMapRef.current.panTo(currentAmbCoord, { animate: true });
+    if (!isFollowing && currentAmbCoord && googleMapRef.current) {
+      googleMapRef.current.panTo({ lat: Number(currentAmbCoord[0]), lng: Number(currentAmbCoord[1]) });
     }
   };
 
@@ -942,57 +845,24 @@ const LiveTrackingMap = ({
   };
 
   return (
-    <div className="live-tracking-map-wrapper" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+    <div className="live-tracking-map-wrapper flex flex-col w-full">
       {/* Location Warning Banners */}
       {isGpsDenied && (
-        <div style={{
-          background: '#FEF2F2',
-          border: '1px solid #FECACA',
-          borderRadius: '8px',
-          padding: '8px 14px',
-          marginBottom: '8px',
-          fontSize: '12px',
-          color: '#DC2626',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
+        <div className="bg-red-50 border border-red-200 rounded-lg px-3.5 py-2 mb-2 text-xs text-red-700 flex items-center gap-2">
           <span>⚠️</span>
           <span><strong>LOCATION PERMISSION DENIED:</strong> Live tracking requires device GPS location permissions in your browser.</span>
         </div>
       )}
 
       {isGpsConnectionLost && !isGpsDenied && (
-        <div style={{
-          background: '#FEF2F2',
-          border: '1px solid #FECACA',
-          borderRadius: '8px',
-          padding: '8px 14px',
-          marginBottom: '8px',
-          fontSize: '12px',
-          color: '#B91C1C',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
+        <div className="bg-red-50 border border-red-200 rounded-lg px-3.5 py-2 mb-2 text-xs text-red-800 flex items-center gap-2">
           <span>⚡</span>
           <span><strong>CONNECTION LOST:</strong> Telemetry connection to dispatch server disconnected. Re-establishing link...</span>
         </div>
       )}
 
       {isTrackingActive && !isGpsDenied && !isGpsUnavailable && !isGpsConnectionLost && (isGpsStale || telemetryAgeSec > 30) && telemetryAgeSec > 30 && (
-        <div style={{
-          background: '#FFFBEB',
-          border: '1px solid #FDE68A',
-          borderRadius: '8px',
-          padding: '8px 14px',
-          marginBottom: '8px',
-          fontSize: '12px',
-          color: '#B45309',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
+        <div className="bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2 mb-2 text-xs text-amber-800 flex items-center gap-2">
           <span>⏱️</span>
           <span><strong>GPS TELEMETRY STALE:</strong> Last satellite fix was received {telemetryAgeSec > 0 ? `${telemetryAgeSec} seconds ago` : 'over 30 seconds ago'}. Re-acquiring telemetry...</span>
         </div>
@@ -1000,62 +870,38 @@ const LiveTrackingMap = ({
 
       {/* Main Map Container Frame */}
       <div
-        className="map-container-frame"
-        style={{
-          height,
-          position: 'relative',
-          borderRadius: 'var(--radius-xl, 16px)',
-          overflow: 'hidden',
-          border: '1.5px solid var(--color-gray-200, #E2E8F0)',
-          boxShadow: '0 4px 20px rgba(11, 31, 58, 0.08)',
-          background: '#F8FAFC'
-        }}
+        className="map-container-frame relative rounded-[24px] overflow-hidden border border-white bg-slate-50 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.22)]"
+        style={{ height }}
       >
-        {/* Leaflet DOM container */}
+        {/* Google Maps DOM container */}
         <div
           ref={containerRef}
-          style={{
-            width: '100%',
-            height: '100%',
-            display: mapProvider === 'canvas' ? 'none' : 'block'
-          }}
+          className={mapProvider === 'canvas' ? 'hidden w-full h-full' : 'block w-full h-full'}
         />
 
         {/* Tactical vector canvas fallback */}
         {mapProvider === 'canvas' && renderTacticalCanvas()}
 
+        {!mapsHasApiKey && (
+          <div className="absolute bottom-14 left-3.5 z-10 bg-amber-50/95 border border-amber-300 text-amber-900 text-[11px] font-medium px-3 py-1.5 rounded-lg shadow-sm">
+            Set <code className="font-mono font-bold">VITE_GOOGLE_MAPS_API_KEY</code> in <code className="font-mono font-bold">frontend/.env</code> to load live Google Maps tiles.
+          </div>
+        )}
+
         {/* Floating Top-Left Status Badge */}
-        <div
-          className="map-floating-status"
-          style={{
-            position: 'absolute',
-            top: '14px',
-            left: '14px',
-            background: 'rgba(255, 255, 255, 0.96)',
-            backdropFilter: 'blur(8px)',
-            border: '1px solid var(--color-gray-200, #E2E8F0)',
-            borderRadius: '12px',
-            padding: '8px 14px',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            zIndex: 10,
-            maxWidth: '380px'
-          }}
-        >
-          <span style={{ fontSize: '24px' }}>🚑</span>
+        <div className="map-floating-status absolute top-3.5 left-3.5 z-10 max-w-sm bg-white/92 backdrop-blur-xl border border-white rounded-2xl px-4 py-2.5 shadow-lg flex items-center gap-3">
+          <span className="text-2xl">🚑</span>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 800, color: '#0B1F3A' }}>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-sm font-bold text-slate-900">
                 {ambulanceUnitId}
               </span>
-              <StatusBadge status={normalizedStatus} size="sm" showIcon={false} />
+              <StatusBadge status={normalizedStatus} size="sm" />
             </div>
-            <div style={{ fontSize: '11px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
+            <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
               <span>Paramedic: {driverName}</span>
               <span>•</span>
-              <span style={{ color: '#0D9488', fontWeight: 700 }}>
+              <span className="text-teal-700 font-semibold">
                 {isCancelled ? 'Incident Cancelled' : isCompleted ? 'Patient Admitted' : isHeadingToHospital ? 'Hospital Transit' : isAtPatientScene ? 'At Patient Scene' : 'Patient Intercept'}
               </span>
             </div>
@@ -1063,81 +909,31 @@ const LiveTrackingMap = ({
         </div>
 
         {/* Floating Top-Right Controls */}
-        <div
-          className="map-floating-mode"
-          style={{
-            position: 'absolute',
-            top: '14px',
-            right: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            zIndex: 10
-          }}
-        >
-          {/* Live GPS streaming badge */}
-          <div style={{
-            background: 'rgba(11, 31, 58, 0.92)',
-            backdropFilter: 'blur(6px)',
-            color: '#FFFFFF',
-            fontSize: '11px',
-            fontWeight: 700,
-            padding: '5px 12px',
-            borderRadius: '20px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.15)',
-            border: '1px solid rgba(255, 255, 255, 0.15)'
-          }}>
+        <div className="map-floating-mode absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
+          <div className="bg-slate-900/90 backdrop-blur-sm text-white text-[11px] font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md border border-white/15">
             <span
-              className="pulse-dot"
-              style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                backgroundColor: isDispatched ? '#10B981' : '#F59E0B',
-                display: 'inline-block'
-              }}
+              className={`pulse-dot w-2 h-2 rounded-full inline-block ${
+                isDispatched ? 'bg-emerald-500' : 'bg-amber-500'
+              }`}
             />
-            <span style={{ letterSpacing: '0.04em' }}>
-              LIVE GPS STREAMING • OPENSTREETMAP
+            <span className="tracking-wide">
+              LIVE GPS STREAMING • GOOGLE MAPS
             </span>
           </div>
 
-          {/* Toggle between Leaflet Map and Tactical Canvas */}
           <button
             type="button"
-            onClick={() => setMapProvider(prev => prev === 'leaflet' ? 'canvas' : 'leaflet')}
-            className="btn btn-secondary btn-sm"
-            style={{
-              background: 'rgba(255, 255, 255, 0.95)',
-              padding: '5px 10px',
-              fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
-            }}
-            title="Toggle between Map and Tactical Radar"
+            onClick={() => setMapProvider(prev => prev === 'google' ? 'canvas' : 'google')}
+            className="px-3 py-1.5 rounded-full border border-white bg-white/95 hover:bg-white text-[11px] font-semibold text-slate-700 shadow-sm cursor-pointer"
+            title="Toggle between Google Maps and Tactical Radar"
           >
-            {mapProvider === 'leaflet' ? '📡 Radar' : '🗺️ Map'}
+            {mapProvider === 'google' ? '📡 Radar' : '🗺️ Map'}
           </button>
 
-          {/* Fit Full Route Button */}
           <button
             type="button"
             onClick={handleFitBounds}
-            className="btn btn-secondary btn-sm"
-            style={{
-              background: 'rgba(255, 255, 255, 0.95)',
-              padding: '5px 10px',
-              fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
-            }}
+            className="px-3 py-1.5 rounded-full border border-white bg-white/95 hover:bg-white text-[11px] font-semibold text-slate-700 shadow-sm cursor-pointer"
             title="Fit all markers in view"
           >
             🔍 Fit
@@ -1146,10 +942,6 @@ const LiveTrackingMap = ({
 
         {/* Inline styles for smooth marker transitions and emergency beacons */}
         <style>{`
-          .custom-leaflet-ambulance-icon {
-            transition: transform 0.8s cubic-bezier(0.25, 0.1, 0.25, 1) !important;
-            will-change: transform;
-          }
           @keyframes ambulanceBeacon {
             0%, 100% { box-shadow: 0 0 16px rgba(220, 38, 38, 0.7); }
             50% { box-shadow: 0 0 28px rgba(220, 38, 38, 1), 0 0 10px rgba(56, 189, 248, 0.85); }
@@ -1166,45 +958,25 @@ const LiveTrackingMap = ({
         `}</style>
 
         {/* Floating ETA & Distance Telemetry Card (Bottom-Right) */}
-        <div
-          className="map-floating-eta"
-          style={{
-            position: 'absolute',
-            bottom: '14px',
-            right: '14px',
-            background: 'rgba(255, 255, 255, 0.97)',
-            backdropFilter: 'blur(10px)',
-            border: '1.5px solid var(--color-gray-200, #E2E8F0)',
-            borderRadius: '14px',
-            padding: '12px 16px',
-            boxShadow: '0 6px 24px rgba(11, 31, 58, 0.15)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            zIndex: 10,
-            minWidth: '320px'
-          }}
-        >
-          {/* Header Row: Stage indicator & Follow/Fit controls */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <span style={{
-              fontSize: '10.5px',
-              fontWeight: 800,
-              padding: '3px 8px',
-              borderRadius: '6px',
-              background: isCompleted ? '#ECFDF5' : isHeadingToHospital ? '#EFF6FF' : '#F0FDFA',
-              color: isCompleted ? '#059669' : isHeadingToHospital ? '#1D4ED8' : '#0F766E',
-              border: `1px solid ${isCompleted ? '#A7F3D0' : isHeadingToHospital ? '#BFDBFE' : '#99F6E4'}`
-            }}>
+        <div className="map-floating-eta absolute bottom-3.5 right-3.5 z-10 min-w-[320px] bg-white/92 backdrop-blur-xl border border-white rounded-2xl p-4 shadow-xl flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`text-[10.5px] font-bold px-2 py-0.5 rounded-md border ${
+                isCompleted
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : isHeadingToHospital
+                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                  : 'bg-teal-50 text-teal-800 border-teal-200'
+              }`}
+            >
               {isCompleted ? '✅ STAGE 3: COMPLETED' : isHeadingToHospital ? '🏥 STAGE 2: PATIENT ONBOARD' : '🚑 STAGE 1: APPROACHING PICKUP'}
             </span>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleFitBounds}
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '4px 8px', fontSize: '11px', fontWeight: 700, borderRadius: '6px' }}
+                className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
                 title="Fit full Patient to Hospital route in view"
               >
                 🔍 Fit Route
@@ -1212,16 +984,11 @@ const LiveTrackingMap = ({
               <button
                 type="button"
                 onClick={handleToggleFollow}
-                className={`btn btn-sm ${isFollowing ? 'btn-primary' : 'btn-secondary'}`}
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  borderRadius: '6px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
+                  isFollowing
+                    ? 'bg-teal-700 border-teal-700 text-white'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
                 title="Auto-center map on moving ambulance"
               >
                 <span>{isFollowing ? '🎯' : '🧭'}</span>
@@ -1230,67 +997,46 @@ const LiveTrackingMap = ({
             </div>
           </div>
 
-          {/* Metric Grid: Separating Ambulance -> Patient vs Patient -> Hospital */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '8px',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
-            borderRadius: '10px',
-            padding: '10px'
-          }}>
-            {/* Metric 1: Ambulance to Patient (Approach) */}
-            <div style={{ borderRight: '1px solid #E2E8F0', paddingRight: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 800, color: '#0D9488', textTransform: 'uppercase' }}>
+          <div className="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+            <div className="border-r border-slate-200 pr-2">
+              <div className="flex items-center gap-1 text-[10px] font-bold text-teal-700 uppercase">
                 <span>🚑</span>
                 <span>To Patient</span>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 900, color: '#0B1F3A', marginTop: '2px' }}>
+              <div className="text-sm font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                 {isHeadingToHospital || isCompleted ? 'Reached' : (distAmbToPat != null ? `${distAmbToPat} km` : '1.3 km')}
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', marginTop: '1px' }}>
+              <div className="text-[11px] font-semibold text-slate-500 font-mono tabular-nums">
                 {isHeadingToHospital || isCompleted ? 'Onboard' : (etaAmbToPat != null ? `${etaAmbToPat} mins` : '4 mins')}
               </div>
             </div>
 
-            {/* Metric 2: Complete Route (Patient Home -> Hospital) */}
-            <div style={{ paddingLeft: '4px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 800, color: '#2563EB', textTransform: 'uppercase' }}>
+            <div className="pl-1">
+              <div className="flex items-center gap-1 text-[10px] font-bold text-blue-700 uppercase">
                 <span>🏥</span>
                 <span>Patient ➔ Hospital</span>
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 900, color: '#0B1F3A', marginTop: '2px' }}>
+              <div className="text-sm font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                 {distPatToHosp != null ? `${distPatToHosp} km` : '4.5 km'}
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#2563EB', marginTop: '1px' }}>
+              <div className="text-[11px] font-semibold text-blue-700 font-mono tabular-nums">
                 {etaPatToHosp != null ? `${etaPatToHosp} mins` : '10 mins'}
               </div>
             </div>
           </div>
 
-          {/* Destination & Transit Sub-banner */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            color: '#475569',
-            borderTop: '1px solid #F1F5F9',
-            paddingTop: '6px',
-            gap: '8px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 border-t border-slate-100 pt-1.5">
+            <div className="flex items-center gap-1 truncate">
               <span>📍</span>
-              <span style={{ color: '#64748B' }}>Pickup:</span>
-              <strong style={{ color: '#0F172A', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span className="text-slate-500">Pickup:</span>
+              <strong className="text-slate-900 truncate max-w-[100px]">
                 {pickupAddress || 'Patient Home'}
               </strong>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div className="flex items-center gap-1 truncate">
               <span>🏥</span>
-              <span style={{ color: '#64748B' }}>Dest:</span>
-              <strong style={{ color: '#0F172A', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span className="text-slate-500">Dest:</span>
+              <strong className="text-slate-900 truncate max-w-[110px]">
                 {hospitalName || 'Hospital'}
               </strong>
             </div>
@@ -1298,32 +1044,24 @@ const LiveTrackingMap = ({
         </div>
 
         {/* Floating Route Legend (Bottom-Left) */}
-        <div style={{
-          position: 'absolute',
-          bottom: '14px',
-          left: '14px',
-          background: 'rgba(255, 255, 255, 0.94)',
-          backdropFilter: 'blur(6px)',
-          border: '1px solid #E2E8F0',
-          borderRadius: '10px',
-          padding: '6px 12px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          fontSize: '11px',
-          fontWeight: 700,
-          color: '#475569',
-          zIndex: 10,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <span style={{ width: '12px', height: '4px', background: '#0D9488', borderRadius: '2px', display: 'inline-block' }} />
+        <div className="absolute bottom-3.5 left-3.5 z-10 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg px-3 py-1.5 flex items-center gap-3 text-[11px] font-semibold text-slate-600 shadow-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 h-1 bg-teal-600 rounded-xs inline-block" />
             <span>Ambulance → Patient</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <span style={{ width: '12px', height: '4px', background: '#2563EB', borderRadius: '2px', display: 'inline-block' }} />
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 h-1 bg-blue-600 rounded-xs inline-block" />
             <span>Patient → Hospital</span>
           </div>
+          {breadcrumbTrail.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 bg-teal-700 rounded-full inline-block" />
+              <span className="font-mono">{breadcrumbTrail.length} GPS pts</span>
+            </div>
+          )}
+          {mapsConfig?.hasApiKey && (
+            <span className="text-[10px] text-teal-700">Google Routes Ready</span>
+          )}
         </div>
       </div>
     </div>

@@ -1,20 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <script>
       if (typeof global === 'undefined') {
-        var global = window;
+        window.global = window;
       }
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VitalGuard — Intelligent Emergency SOS & Health Command System</title>
-    <meta name="description" content="VitalGuard — Real-time health monitoring, predictive vital regressions, intelligent hospital assignment, and ambulance dispatch tracking." />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <title>VitalGuard — Clinical Telemetry & Emergency Dispatch Command</title>
+    <link rel="icon" type="image/png" href="/vitalguard-logo.png" />
+    <meta
+      name="description"
+      content="Real-time physiological telemetry, predictive risk triage, hospital resource command, and live ambulance dispatch tracking."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body>
+  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-teal-100 selection:text-teal-900">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

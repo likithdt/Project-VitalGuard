@@ -13,6 +13,9 @@ public class MedicalHistory {
     @Column(nullable = false)
     private String patientUid; // User's uid (e.g. LKT01)
 
+    private Long userId;
+    private Long emergencyId;
+
     private String date;
 
     @Column(columnDefinition = "TEXT")
@@ -88,4 +91,10 @@ public class MedicalHistory {
 
     public String getVitals() { return vitals; }
     public void setVitals(String vitals) { this.vitals = vitals; }
+
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
+
+    public Long getEmergencyId() { return emergencyId; }
+    public void setEmergencyId(Long emergencyId) { this.emergencyId = emergencyId; }
 }

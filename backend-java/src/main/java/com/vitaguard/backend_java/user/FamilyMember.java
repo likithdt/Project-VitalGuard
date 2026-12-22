@@ -19,6 +19,7 @@ public class FamilyMember {
     private String name;
     private String phone;
     private String relationship;
+    private Boolean isPrimary = false;
 
     public FamilyMember() {}
 
@@ -43,4 +44,7 @@ public class FamilyMember {
 
     public String getRelationship() { return relationship; }
     public void setRelationship(String relationship) { this.relationship = relationship; }
+
+    public Boolean getIsPrimary() { return isPrimary != null ? isPrimary : false; }
+    public void setIsPrimary(Boolean isPrimary) { this.isPrimary = isPrimary; }
 }

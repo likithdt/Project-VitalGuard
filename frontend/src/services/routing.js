@@ -1,19 +1,60 @@
 /**
  * VitalGuard Routing & Navigation Service
- * 
- * Interacts with OSRM (Open Source Routing Machine) driving profile
- * to calculate road distance, driving ETA, and exact road geometry polyline waypoints.
- * 
- * Fallback: Realistic curved road interpolation with a 1.35x road factor
- * when network is offline or routing API is rate-limited.
+ *
+ * Uses the Google Routes API (routes.googleapis.com/directions/v2:computeRoutes)
+ * for traffic-aware driving directions, road distance, ETA, and encoded polyline geometry.
+ *
+ * Fallback: Curved road interpolation with a 1.35x urban road factor when no API key
+ * is configured, offline, or rate-limited.
  */
 
 const routeCache = new Map();
 
+// Decode Google Encoded Polyline Algorithm format into [[lat, lng], ...]
+export function decodeEncodedPolyline(encoded) {
+  if (!encoded || typeof encoded !== 'string') return [];
+  const points = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let byte;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20 && index < encoded.length);
+    lat += result & 1 ? ~(result >> 1) : result >> 1;
+
+    shift = 0;
+    result = 0;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20 && index < encoded.length);
+    lng += result & 1 ? ~(result >> 1) : result >> 1;
+
+    points.push([lat / 1e5, lng / 1e5]);
+  }
+  return points;
+}
+
+// Parse Google Routes duration string (e.g. "1522s") into whole minutes
+function parseDurationMinutes(durationStr) {
+  if (!durationStr) return null;
+  const seconds = parseFloat(String(durationStr).replace(/s$/i, ''));
+  if (!Number.isFinite(seconds)) return null;
+  return Math.max(1, Math.round(seconds / 60));
+}
+
 // Calculate Haversine straight-line distance in km
 export const calcHaversineDistance = (lat1, lon1, lat2, lon2) => {
   if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
-  const R = 6371; // Earth radius in km
+  const R = 6371;
   const dLat = (lat2 - lat1) * (Math.PI / 180);
   const dLon = (lon2 - lon1) * (Math.PI / 180);
   const a =
@@ -28,7 +69,6 @@ export const calcHaversineDistance = (lat1, lon1, lat2, lon2) => {
 export const generateCurvedRoute = (start, end, segments = 16) => {
   if (!start || !end) return [];
   const coords = [];
-  // Perpendicular offset for realistic street curving
   const dx = end[1] - start[1];
   const dy = end[0] - start[0];
   const midLat = (start[0] + end[0]) / 2 + dx * 0.15;
@@ -44,13 +84,13 @@ export const generateCurvedRoute = (start, end, segments = 16) => {
 };
 
 /**
- * Fetch driving directions from OSRM
+ * Fetch traffic-aware driving directions from Google Routes API.
  * @param {[number, number]} start [lat, lng]
  * @param {[number, number]} end [lat, lng]
- * @returns {Promise<{ distanceKm: number, etaMinutes: number, coordinates: [number, number][] }>}
+ * @returns {Promise<{ distanceKm: number, etaMinutes: number, coordinates: [number, number][], provider: string }>}
  */
 export async function getDrivingRoute(start, end) {
-  if (!start || !end || !start[0] || !start[1] || !end[0] || !end[1]) {
+  if (!start || !end || start[0] == null || start[1] == null || end[0] == null || end[1] == null) {
     return null;
   }
 
@@ -64,11 +104,8 @@ export async function getDrivingRoute(start, end) {
     return routeCache.get(cacheKey);
   }
 
-  // Calculate fallback estimation in advance
   const straightLine = calcHaversineDistance(startLat, startLng, endLat, endLng) || 1.0;
-  // Road distance factor ~1.35x in urban settings
   const fallbackDistanceKm = Number((straightLine * 1.35).toFixed(1));
-  // Average urban emergency speed ~32 km/h
   const fallbackEtaMinutes = Math.max(1, Math.round((fallbackDistanceKm / 32) * 60));
   const fallbackCoords = generateCurvedRoute([startLat, startLng], [endLat, endLng]);
 
@@ -76,15 +113,33 @@ export async function getDrivingRoute(start, end) {
     distanceKm: fallbackDistanceKm,
     etaMinutes: fallbackEtaMinutes,
     coordinates: fallbackCoords,
-    provider: 'fallback-road-model'
+    provider: 'fallback-road-model',
   };
+
+  const apiKey = String(import.meta.env?.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+  if (!apiKey) {
+    return fallbackResult;
+  }
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000); // 4s timeout
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`;
-    const res = await fetch(osrmUrl, { signal: controller.signal });
+    const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
+      },
+      body: JSON.stringify({
+        origin: { location: { latLng: { latitude: startLat, longitude: startLng } } },
+        destination: { location: { latLng: { latitude: endLat, longitude: endLng } } },
+        travelMode: 'DRIVE',
+        routingPreference: 'TRAFFIC_AWARE',
+      }),
+    });
     clearTimeout(timeoutId);
 
     if (!res.ok) {
@@ -93,25 +148,22 @@ export async function getDrivingRoute(start, end) {
     }
 
     const data = await res.json();
-    if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
-      const route = data.routes[0];
-      const distKm = Number((route.distance / 1000).toFixed(1));
-      const etaMin = Math.max(1, Math.round(route.duration / 60));
-      // GeoJSON coordinates are [lng, lat], convert to [lat, lng]
-      const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-
+    const route = data?.routes?.[0];
+    if (route && route.distanceMeters != null) {
+      const distKm = Number((route.distanceMeters / 1000).toFixed(1));
+      const etaMin = parseDurationMinutes(route.duration) ?? fallbackEtaMinutes;
+      const decoded = decodeEncodedPolyline(route.polyline?.encodedPolyline);
       const result = {
         distanceKm: distKm,
         etaMinutes: etaMin,
-        coordinates: coords,
-        provider: 'osrm-driving'
+        coordinates: decoded.length >= 2 ? decoded : fallbackCoords,
+        provider: 'google-routes',
       };
-
       routeCache.set(cacheKey, result);
       return result;
     }
-  } catch (err) {
-    // Network error or timeout, return realistic fallback
+  } catch {
+    // Network error or timeout, return fallback road estimate
   }
 
   routeCache.set(cacheKey, fallbackResult);
@@ -119,15 +171,12 @@ export async function getDrivingRoute(start, end) {
 }
 
 /**
- * Calculate complete journey telemetry for all transit phases
- * @param {[number, number]} ambulanceCoord
- * @param {[number, number]} patientCoord
- * @param {[number, number]} hospitalCoord
+ * Calculate complete journey telemetry for all transit phases.
  */
 export async function calculateCompleteJourneyTelemetry(ambulanceCoord, patientCoord, hospitalCoord) {
   const [ambToPat, patToHosp] = await Promise.all([
     ambulanceCoord && patientCoord ? getDrivingRoute(ambulanceCoord, patientCoord) : Promise.resolve(null),
-    patientCoord && hospitalCoord ? getDrivingRoute(patientCoord, hospitalCoord) : Promise.resolve(null)
+    patientCoord && hospitalCoord ? getDrivingRoute(patientCoord, hospitalCoord) : Promise.resolve(null),
   ]);
 
   const distToPat = ambToPat?.distanceKm != null ? ambToPat.distanceKm : null;
@@ -147,6 +196,6 @@ export async function calculateCompleteJourneyTelemetry(ambulanceCoord, patientC
     ambulanceToPatient: { distanceKm: distToPat, etaMinutes: etaToPat, coordinates: ambToPat?.coordinates || [] },
     patientToHospital: { distanceKm: distPatToHosp, etaMinutes: etaPatToHosp, coordinates: patToHosp?.coordinates || [] },
     totalDistanceKm: totalDist,
-    totalEtaMinutes: totalEta
+    totalEtaMinutes: totalEta,
   };
 }

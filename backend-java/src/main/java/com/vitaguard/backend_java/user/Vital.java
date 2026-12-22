@@ -26,6 +26,10 @@ public class Vital {
 
     private Boolean alertTriggered = false;
     private String alertMessage;
+    private Integer riskScore;
+    private String riskLevel;
+    @Column(columnDefinition = "TEXT")
+    private String anomalies;
 
     private LocalDateTime recordedAt;
 
@@ -90,4 +94,13 @@ public class Vital {
 
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
+
+    public Integer getRiskScore() { return riskScore; }
+    public void setRiskScore(Integer riskScore) { this.riskScore = riskScore; }
+
+    public String getRiskLevel() { return riskLevel; }
+    public void setRiskLevel(String riskLevel) { this.riskLevel = riskLevel; }
+
+    public String getAnomalies() { return anomalies; }
+    public void setAnomalies(String anomalies) { this.anomalies = anomalies; }
 }

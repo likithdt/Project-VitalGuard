@@ -1,8 +1,14 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 
+export const getApiBaseUrl = () => {
+  const envUrl = import.meta.env?.VITE_API_URL || import.meta.env?.VITE_API_BASE_URL;
+  if (envUrl) return envUrl;
+  return 'http://localhost:8000/api';
+};
+
 const API = axios.create({
-  baseURL: 'http://localhost:8000/api',
+  baseURL: getApiBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
   },
@@ -27,9 +33,12 @@ API.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      window.location.href = '/login';
+      if (currentPath !== '/login' && currentPath !== '/signup' && typeof window !== 'undefined') {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }

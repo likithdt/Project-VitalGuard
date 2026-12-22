@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import API from '../services/api';
 import StatusBadge from '../components/StatusBadge';
+import { VitalGuardMark } from '../components/Sidebar';
 
 export default function SetupPassword() {
   const [searchParams] = useSearchParams();
@@ -22,7 +24,9 @@ export default function SetupPassword() {
   useEffect(() => {
     if (!token) {
       setVerifying(false);
-      setVerifyError('No setup token provided. Please use the activation link provided by your System Administrator.');
+      setVerifyError(
+        'No setup token provided. Please use the activation link provided by your System Administrator.'
+      );
       return;
     }
 
@@ -32,7 +36,9 @@ export default function SetupPassword() {
         const res = await API.get(`/auth/setup-password?token=${encodeURIComponent(token)}`);
         setTokenDetails(res.data);
       } catch (err) {
-        setVerifyError(err.response?.data?.error || 'Password setup link is invalid or has expired.');
+        setVerifyError(
+          err.response?.data?.error || 'Password setup link is invalid or has expired.'
+        );
       } finally {
         setVerifying(false);
       }
@@ -49,7 +55,6 @@ export default function SetupPassword() {
       setSubmitError('Password must be at least 6 characters long.');
       return;
     }
-
     if (newPassword !== confirmPassword) {
       setSubmitError('Passwords do not match.');
       return;
@@ -57,10 +62,7 @@ export default function SetupPassword() {
 
     try {
       setSubmitting(true);
-      await API.post('/auth/setup-password', {
-        token,
-        newPassword
-      });
+      await API.post('/auth/setup-password', { token, newPassword });
       setSuccess(true);
     } catch (err) {
       setSubmitError(err.response?.data?.error || 'Failed to set password. Please try again.');
@@ -81,280 +83,172 @@ export default function SetupPassword() {
   const strength = getPasswordStrength();
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'radial-gradient(circle at 50% 0%, #1e3a8a 0%, #0B1F3A 70%, #050d1a 100%)',
-      padding: '24px',
-      fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      position: 'relative'
-    }}>
-      {/* Decorative Grid Mesh */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        backgroundImage: 'radial-gradient(rgba(13, 148, 136, 0.15) 1px, transparent 1px)',
-        backgroundSize: '24px 24px',
-        opacity: 0.6,
-        pointerEvents: 'none'
-      }} />
-
-      <div className="card" style={{
-        maxWidth: '480px',
-        width: '100%',
-        padding: '36px 32px',
-        background: '#ffffff',
-        borderRadius: '20px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1)',
-        position: 'relative',
-        zIndex: 1
-      }}>
-        {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '56px',
-            height: '56px',
-            borderRadius: '16px',
-            background: 'linear-gradient(135deg, #0D9488 0%, #2563EB 100%)',
-            color: '#fff',
-            fontSize: '24px',
-            marginBottom: '14px',
-            boxShadow: '0 8px 20px rgba(13, 148, 136, 0.3)'
-          }}>
-            🔐
+    <div
+      className="min-h-screen flex items-center justify-center p-6"
+      style={{
+        background:
+          'radial-gradient(1200px 680px at 8% -10%, rgba(196, 200, 232, 0.55) 0%, transparent 62%), radial-gradient(900px 600px at 96% 6%, rgba(241, 206, 214, 0.48) 0%, transparent 58%), linear-gradient(180deg, #F3F4FA 0%, #F7F7FA 55%, #F2F0F7 100%)',
+      }}
+    >
+      <div className="w-full max-w-md bg-white/88 backdrop-blur-xl border border-white rounded-[32px] p-7 sm:p-8 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.2)] space-y-5">
+        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+          <VitalGuardMark className="w-11 h-11 shrink-0" />
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+              Account Activation
+            </p>
+            <h1 className="font-display text-lg font-bold text-slate-900">
+              Configure Staff Password
+            </h1>
           </div>
-          <div style={{
-            fontSize: '11px',
-            fontWeight: 800,
-            textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-            color: '#0D9488',
-            marginBottom: '4px'
-          }}>
-            Privileged Access Activation
-          </div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#0B1F3A', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
-            Set Account Password
-          </h1>
-          <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: 1.5 }}>
-            VitalGuard Secure Clinical & Dispatch Network
-          </p>
         </div>
 
         {verifying && (
-          <div style={{ textAlign: 'center', padding: '36px 0' }}>
-            <div className="status-spinner" style={{ margin: '0 auto 16px auto', width: '36px', height: '36px', borderWidth: '3px' }} />
-            <p style={{ fontSize: '14px', color: '#64748B', fontWeight: 500 }}>Verifying cryptographic activation token...</p>
+          <div className="py-8 flex flex-col items-center gap-3 text-center">
+            <div className="w-6 h-6 border-2 border-slate-200 border-t-emerald-600 rounded-full animate-spin" />
+            <p className="text-xs text-slate-500">Verifying activation token...</p>
           </div>
         )}
 
         {!verifying && verifyError && (
-          <div style={{ textAlign: 'center' }}>
-            <div style={{
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#991b1b',
-              padding: '18px',
-              borderRadius: '12px',
-              fontSize: '14px',
-              marginBottom: '24px',
-              lineHeight: 1.5,
-              textAlign: 'left'
-            }}>
-              <div style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>⚠️</span> Link Expired or Invalid
+          <div className="space-y-4">
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Link Expired or Invalid</p>
+                <p className="mt-1">{verifyError}</p>
               </div>
-              <div>{verifyError}</div>
             </div>
             <Link
               to="/login"
-              className="btn btn-primary"
-              style={{ width: '100%', display: 'inline-block', textAlign: 'center', textDecoration: 'none', padding: '12px' }}
+              className="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-lg bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-semibold no-underline"
             >
-              Return to Login
+              Return to Sign In
             </Link>
           </div>
         )}
 
         {!verifying && !verifyError && success && (
-          <div style={{ textAlign: 'center' }}>
-            <div style={{
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              color: '#166534',
-              padding: '24px 20px',
-              borderRadius: '14px',
-              fontSize: '14px',
-              marginBottom: '24px',
-              lineHeight: 1.6
-            }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '50%',
-                background: '#dcfce7',
-                color: '#16A34A',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '24px',
-                fontWeight: 800,
-                marginBottom: '10px'
-              }}>
-                ✓
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1.5">
+              <div className="flex items-center gap-2 font-bold text-sm text-emerald-800">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Password Set Successfully</span>
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#166534', marginBottom: '4px' }}>
-                Password Set Successfully!
-              </div>
-              <p style={{ margin: '8px 0 0 0', color: '#15803d' }}>
-                Your account is now <strong>ACTIVE</strong> with verified credentials. You can now log in to access your role-specific console.
+              <p className="text-emerald-700 leading-relaxed">
+                Your account is now active with verified credentials. You can now sign in to access your clinical console.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => navigate('/login')}
-              className="btn btn-primary"
-              style={{ width: '100%', padding: '13px', fontSize: '15px', fontWeight: 700 }}
+              className="w-full py-2.5 px-4 rounded-lg bg-[#0B0E14] hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer"
             >
-              Proceed to Login →
+              Proceed to Sign In
             </button>
           </div>
         )}
 
         {!verifying && !verifyError && !success && tokenDetails && (
-          <div>
-            {/* User Details Preview */}
-            <div style={{
-              background: '#F5F8FC',
-              border: '1px solid #E2E8F0',
-              borderRadius: '12px',
-              padding: '14px 16px',
-              marginBottom: '20px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', letterSpacing: '0.04em' }}>VERIFIED ACCOUNT</span>
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Verified Account
+                </span>
                 <StatusBadge status={tokenDetails.role} size="sm" />
               </div>
-              <div style={{ fontSize: '15px', fontWeight: 800, color: '#172B4D' }}>
+              <p className="text-sm font-bold text-slate-900">
                 {tokenDetails.fullName || tokenDetails.email}
-              </div>
-              <div style={{ fontSize: '13px', color: '#64748B', marginTop: '2px' }}>
-                {tokenDetails.email}
-              </div>
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">{tokenDetails.email}</p>
             </div>
 
             {submitError && (
-              <div style={{
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#991b1b',
-                padding: '12px 14px',
-                borderRadius: '10px',
-                fontSize: '13px',
-                marginBottom: '18px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <span>⚠️</span>
+              <div
+                role="alert"
+                className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{submitError}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ fontSize: '13px', fontWeight: 700, color: '#172B4D' }}>
-                    New Password
-                  </label>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  New Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoFocus
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                  />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#0D9488',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      padding: 0
-                    }}
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
                   >
-                    {showPassword ? 'Hide' : 'Show'}
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  className="form-input"
-                  placeholder="Enter secure password (min. 6 characters)"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  autoFocus
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                />
 
-                {/* Password strength bar */}
                 {newPassword && (
-                  <div style={{ marginTop: '8px' }}>
-                    <div style={{
-                      height: '4px',
-                      width: '100%',
-                      background: '#E2E8F0',
-                      borderRadius: '2px',
-                      overflow: 'hidden'
-                    }}>
-                      <div style={{
-                        height: '100%',
-                        width: `${strength}%`,
-                        background: strength > 70 ? '#16A34A' : strength > 35 ? '#F59E0B' : '#DC2626',
-                        transition: 'all 0.2s ease'
-                      }} />
+                  <div className="mt-2 space-y-1">
+                    <div className="h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all ${
+                          strength > 70
+                            ? 'bg-emerald-600'
+                            : strength > 35
+                            ? 'bg-amber-500'
+                            : 'bg-red-600'
+                        }`}
+                        style={{ width: `${strength}%` }}
+                      />
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748B', marginTop: '4px' }}>
+                    <div className="flex justify-between text-[11px] text-slate-500">
                       <span>Strength</span>
-                      <span>{strength > 70 ? 'Strong' : strength > 35 ? 'Moderate' : 'Weak (min. 6 chars)'}</span>
+                      <span>
+                        {strength > 70 ? 'Strong' : strength > 35 ? 'Moderate' : 'Weak (min 6 chars)'}
+                      </span>
                     </div>
                   </div>
                 )}
               </div>
 
-              <div style={{ marginBottom: '24px' }}>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#172B4D', marginBottom: '6px' }}>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Confirm Password
                 </label>
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  className="form-input"
-                  placeholder="Re-enter your password"
+                  required
+                  minLength={6}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  style={{ width: '100%', boxSizing: 'border-box' }}
+                  placeholder="Re-enter your password"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="btn btn-primary"
-                style={{
-                  width: '100%',
-                  padding: '13px',
-                  fontSize: '15px',
-                  fontWeight: 700,
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)'
-                }}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0B0E14] hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
-                {submitting ? 'Setting Password...' : 'Activate Account & Set Password'}
+                <Lock className="w-4 h-4" />
+                <span>{submitting ? 'Setting Password...' : 'Activate Account & Save Password'}</span>
               </button>
             </form>
           </div>
@@ -363,4 +257,3 @@ export default function SetupPassword() {
     </div>
   );
 }
-

@@ -1,10 +1,36 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams, useInRouterContext } from 'react-router-dom';
+import {
+  Activity,
+  AlertTriangle,
+  Ambulance,
+  BedDouble,
+  Building2,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Eye,
+  HeartPulse,
+  MapPin,
+  Navigation,
+  Phone,
+  Play,
+  RefreshCw,
+  Settings,
+  ShieldAlert,
+  Stethoscope,
+  Thermometer,
+  Truck,
+  User,
+  Wind,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API, { isActiveEmergency, useApiResource } from '../services/api';
 import { useRealtimeRefresh, useAmbulanceLocationSender } from '../services/websocket';
 import { calcHaversineDistance } from '../services/routing';
-import DashboardLayout from '../components/DashboardLayout';
+import RoleShell from '../components/RoleShell';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import EmergencyTimeline from '../components/EmergencyTimeline';
@@ -60,7 +86,78 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [isSimulatingGps, setIsSimulatingGps] = useState(false);
   const [routeTelemetry, setRouteTelemetry] = useState(null);
+  const [thresholdsModalPatient, setThresholdsModalPatient] = useState(null);
+  const [thresholdForm, setThresholdForm] = useState({
+    minHr: '', maxHr: '', minSpo2: '', maxTemp: '',
+    minSystolicBp: '', maxSystolicBp: '', maxGlucose: '',
+    minRespiratoryRate: '', maxRespiratoryRate: ''
+  });
+  const [thresholdMsg, setThresholdMsg] = useState('');
+  const [thresholdSaving, setThresholdSaving] = useState(false);
+  const [handoffForm, setHandoffForm] = useState({ prehospitalVitals: '', interventions: '', handoverNotes: '' });
+  const [handoffMsg, setHandoffMsg] = useState('');
+  const [handoffSaving, setHandoffSaving] = useState(false);
   const gpsIntervalRef = useRef(null);
+
+  const openThresholdsEditor = async (patientUid) => {
+    if (!patientUid) return;
+    setThresholdMsg('');
+    setThresholdsModalPatient(patientUid);
+    try {
+      const res = await API.get(`/patients/${encodeURIComponent(patientUid)}/thresholds`);
+      const t = res?.data || {};
+      setThresholdForm({
+        minHr: t.minHr ?? '',
+        maxHr: t.maxHr ?? '',
+        minSpo2: t.minSpo2 ?? '',
+        maxTemp: t.maxTemp ?? '',
+        minSystolicBp: t.minSystolicBp ?? '',
+        maxSystolicBp: t.maxSystolicBp ?? '',
+        maxGlucose: t.maxGlucose ?? '',
+        minRespiratoryRate: t.minRespiratoryRate ?? '',
+        maxRespiratoryRate: t.maxRespiratoryRate ?? '',
+      });
+    } catch {
+      // keep blank defaults
+    }
+  };
+
+  const savePatientThresholds = async (e) => {
+    e.preventDefault();
+    if (!thresholdsModalPatient) return;
+    setThresholdSaving(true);
+    setThresholdMsg('');
+    try {
+      const payload = {};
+      Object.entries(thresholdForm).forEach(([k, v]) => {
+        payload[k] = v === '' || v == null ? null : Number(v);
+      });
+      await API.put(`/patients/${encodeURIComponent(thresholdsModalPatient)}/thresholds`, payload);
+      setThresholdMsg('Clinical thresholds saved.');
+      setTimeout(() => setThresholdsModalPatient(null), 800);
+    } catch (err) {
+      setThresholdMsg(err?.response?.data?.error || 'Failed to save thresholds.');
+    } finally {
+      setThresholdSaving(false);
+    }
+  };
+
+  const saveHandoffNotes = async (emergencyId, markHandedOver = false) => {
+    if (!emergencyId) return;
+    setHandoffSaving(true);
+    setHandoffMsg('');
+    try {
+      await API.put(`/emergency/${emergencyId}/handoff`, {
+        ...handoffForm,
+        handedOver: markHandedOver,
+      });
+      setHandoffMsg(markHandedOver ? 'Patient handoff recorded.' : 'Prehospital notes updated.');
+    } catch (err) {
+      setHandoffMsg(err?.response?.data?.error || 'Unable to save handoff record.');
+    } finally {
+      setHandoffSaving(false);
+    }
+  };
 
   // Live GPS Telemetry Sender for Ambulance Driver (with test mock fallback)
   const defaultSender = () => ({
@@ -101,11 +198,13 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
   }, [stopTracking, logout]);
 
   const toggleDriverAvailability = async () => {
+    const prevVal = isDriverAvailable;
     const nextVal = !isDriverAvailable;
     setIsDriverAvailable(nextVal);
     try {
       await API.post('/ambulance/status', { status: nextVal ? 'AVAILABLE' : 'BUSY' });
     } catch (e) {
+      setIsDriverAvailable(prevVal);
       console.warn('Failed to update driver availability on server:', e);
     }
   };
@@ -218,6 +317,7 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
       const jobRes = await API.get('/ambulance/current-job');
       if (jobRes.data && jobRes.data.ambulance) {
         setCurrentJob(jobRes.data);
+        setIsDriverAvailable(jobRes.data.ambulance.status !== 'BUSY' && jobRes.data.ambulance.status !== 'OFFLINE');
       } else {
         setCurrentJob(null);
       }
@@ -666,62 +766,127 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
     const criticalEmergencies = emergencies.filter(e => e.severity === 'CRITICAL' && e.status !== 'RESOLVED');
     const incomingPending = emergencies.filter(e => e.status === 'HOSPITAL_ASSIGNED' || e.status === 'PENDING_HOSPITAL_ACCEPTANCE' || e.status === 'NEXT_HOSPITAL_REQUESTED');
 
+    const totalBeds = selectedHospital?.totalBeds || 100;
+    const availBeds = selectedHospital?.availableBeds ?? 12;
+    const hospReadiness = Math.round((availBeds / Math.max(1, totalBeds)) * 100);
+    const onDutyDocs = doctors.filter(d => d.onDuty && d.availableForEmergency).length;
+
+    const totalDocs = Math.max(1, doctors.length);
+    const totalDutyPct = Math.round((onDutyDocs / totalDocs) * 100);
+    const occBeds = Math.max(0, totalBeds - availBeds);
+    const occPct = Math.round((occBeds / Math.max(1, totalBeds)) * 100);
+
     return (
-      <div>
-        {/* Emergency SOS Queue & Overview - Section 6, 7, 8 */}
+      <div className="space-y-6">
         {activeTab === 'queue' && (
           <>
-            {/* Section 6: Header */}
-            <div style={{ marginBottom: 'var(--space-6)' }}>
-              <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                Hospital Overview & Emergency Queue
-              </h2>
-              <p style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-gray-500)', marginTop: '2px' }}>
-                Monitor incoming emergencies and coordinate care.
-              </p>
+            {/* Hospital Operations Masthead */}
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 px-1">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 mb-1">
+                  ER Floor &amp; Capacity Control Board
+                </p>
+                <h2 className="font-display text-3xl sm:text-[36px] font-medium tracking-[-0.03em] text-slate-900 leading-[1.08]">
+                  Hospital Overview &amp; Emergency Queue
+                </h2>
+                <p className="text-sm text-slate-500 mt-1">
+                  {activeEmergencies.length === 0
+                    ? `${selectedHospital?.name || 'Your facility'} is running smoother than a freshly waxed hallway.`
+                    : `Live triage & bed choreography at ${selectedHospital?.name || 'your facility'} — keep bays & doctors moving.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchTab('resources')}
+                className="px-5 py-2.5 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer self-start lg:self-auto"
+              >
+                Manage Resources →
+              </button>
             </div>
 
-            {/* Section 6: Top Statistics */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: 'var(--space-4)',
-              marginBottom: 'var(--space-6)'
-            }}>
-              <StatCard
-                label="Active Emergencies"
-                value={activeEmergencies.length}
-                icon="🚨"
-                color={activeEmergencies.length > 0 ? 'critical' : 'primary'}
-                subtitle="Triaged by AI pipeline"
-              />
+            {/* 3-Card Live Capacity Matrix (Beds / Physicians / ER Intake) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Bed Capacity Bar Card */}
+              <div className="rounded-[26px] bg-white/88 backdrop-blur-xl border border-white p-5 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] flex flex-col justify-between gap-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Bed Utilization</div>
+                    <div className="font-display text-3xl font-medium tabular-nums text-slate-900 mt-1">
+                      {availBeds} <span className="text-sm font-normal text-slate-400">/ {totalBeds} free</span>
+                    </div>
+                  </div>
+                  <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                    <BedDouble className="w-5 h-5" />
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${hospReadiness < 20 ? 'bg-rose-500' : hospReadiness < 40 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                      style={{ width: `${Math.max(4, occPct)}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[11px] text-slate-500">
+                    <span>{occPct}% occupied</span>
+                    <span className="font-semibold text-emerald-700">{hospReadiness}% ready</span>
+                  </div>
+                </div>
+              </div>
 
-              <StatCard
-                label="Critical Patients"
-                value={criticalEmergencies.length}
-                icon="⚠️"
-                color={criticalEmergencies.length > 0 ? 'critical' : 'warning'}
-                subtitle="Immediate priority"
-              />
+              {/* Specialist Coverage Bar Card */}
+              <div className="rounded-[26px] bg-white/88 backdrop-blur-xl border border-white p-5 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] flex flex-col justify-between gap-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Doctor Coverage</div>
+                    <div className="font-display text-3xl font-medium tabular-nums text-slate-900 mt-1">
+                      {onDutyDocs} <span className="text-sm font-normal text-slate-400">ready for ER</span>
+                    </div>
+                  </div>
+                  <span className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                    <Stethoscope className="w-5 h-5" />
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-sky-500 transition-all"
+                      style={{ width: `${Math.max(6, totalDutyPct)}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[11px] text-slate-500">
+                    <span>{doctors.filter(d => d.onDuty).length} on duty</span>
+                    <span className="font-semibold text-slate-700">{ambulances.length} Amb linked</span>
+                  </div>
+                </div>
+              </div>
 
-              <StatCard
-                label="Available Doctors"
-                value={doctors.filter(d => d.onDuty && d.availableForEmergency).length}
-                icon="👨‍⚕️"
-                color="success"
-                subtitle={`${doctors.filter(d => d.onDuty).length} total on duty`}
-              />
-
-              <StatCard
-                label="Active Ambulances / Beds"
-                value={`${ambulances.length} Amb / ${selectedHospital?.availableBeds || 12} Beds`}
-                icon="🚑"
-                color="info"
-                subtitle="Fleet & trauma capacity"
-              />
+              {/* Live ER Intake Card */}
+              <div
+                className="rounded-[26px] p-5 text-white flex flex-col justify-between gap-4 shadow-[0_18px_40px_-22px_rgba(15,23,42,0.45)]"
+                style={{
+                  background: criticalEmergencies.length > 0
+                    ? 'linear-gradient(135deg, #0B0E14 0%, #4C1D24 58%, #9F1239 100%)'
+                    : 'linear-gradient(135deg, #0B0E14 0%, #1E293B 60%, #14532D 100%)'
+                }}
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">Live ER Intake</div>
+                    <div className="font-display text-3xl font-medium tabular-nums text-white mt-1">
+                      {activeEmergencies.length} <span className="text-sm font-normal text-white/65">active</span>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] font-bold">
+                    {wsConnected ? 'LIVE' : 'STANDBY'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] pt-2 border-t border-white/15 text-white/80">
+                  <span>{criticalEmergencies.length} critical</span>
+                  <span>{incomingPending.length} awaiting accept</span>
+                </div>
+              </div>
             </div>
 
-            {/* Section 7: Incoming Emergency Alert */}
             {incomingPending.map(alert => (
               <EmergencyAlert
                 key={alert.id}
@@ -733,24 +898,17 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
               />
             ))}
 
-            {/* Emergency Queue & Details Split View - Section 8 */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
-              gap: 'var(--space-5)'
-            }}>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
               {/* Queue List */}
-              <div className="card">
-                <div className="card-header">
-                  <h3 className="card-title">
-                    <span>🚨</span>
+              <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+                <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                  <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-red-600" />
                     <span>Prioritized SOS Queue</span>
                   </h3>
-                  <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>
-                    By Severity
-                  </span>
+                  <span className="text-[11px] font-medium text-slate-500">By Severity</span>
                 </div>
-                <div className="card-content" style={{ maxHeight: '600px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+                <div className="p-4 max-h-[600px] overflow-y-auto space-y-3">
                   {activeEmergencies.length === 0 ? (
                     <EmptyState title="No active emergency alerts" message="Queue standing by for triage events." />
                   ) : (
@@ -760,46 +918,33 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                         <div
                           key={eq.id}
                           onClick={() => setSelectedEmergency(eq)}
-                          style={{
-                            padding: '12px 14px',
-                            border: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-gray-200)'}`,
-                            borderRadius: 'var(--radius-md)',
-                            background: isSelected ? 'var(--color-primary-bg)' : 'var(--color-white)',
-                            cursor: 'pointer',
-                            boxShadow: isSelected ? 'var(--shadow-sm)' : 'none',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className={`p-4 rounded-[20px] border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-emerald-400 bg-emerald-50/45 ring-2 ring-emerald-100'
+                              : 'border-slate-100 bg-slate-50/70 hover:border-slate-200'
+                          }`}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                            <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-gray-900)' }}>
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="font-mono text-xs font-bold text-slate-900">
                               SOS-{eq.id}
                             </span>
                             <StatusBadge status={eq.severity} size="sm" />
                           </div>
-
-                          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-gray-800)' }}>
+                          <div className="text-xs font-semibold text-slate-800">
                             {eq.patientName || eq.patientUid}
                           </div>
-
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>
+                          <div className="text-[11px] text-slate-500 font-mono mt-0.5">
                             Vitals: {eq.detectedVitals || 'HR 145 BPM, SpO2 82%'}
                           </div>
-
-                          <div style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            marginTop: '8px',
-                            paddingTop: '6px',
-                            borderTop: '1px dashed var(--color-gray-200)',
-                            fontSize: '11px',
-                            color: 'var(--color-gray-500)',
-                            flexWrap: 'wrap',
-                            gap: '4px'
-                          }}>
-                            <span>Risk: <strong>{eq.riskScore || 0}/100</strong></span>
-                            <span>Ambulance: <strong style={{ color: eq.ambulanceStatus && eq.ambulanceStatus !== 'STANDBY' ? 'var(--color-teal)' : 'inherit' }}>{eq.ambulanceStatus ? eq.ambulanceStatus.replace(/_/g, ' ') : (eq.requiresAmbulance === true ? 'Requested' : eq.requiresAmbulance === false ? 'Not required' : 'Pending Assessment')}</strong></span>
-                            <span>Dept: <strong>{eq.requiredDepartment || 'Trauma'}</strong></span>
+                          <div className="mt-2 pt-2 border-t border-dashed border-slate-200 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500">
+                            <span>Risk: <strong className="text-slate-800">{eq.riskScore || 0}/100</strong></span>
+                            <span>
+                              Ambulance:{' '}
+                              <strong className={eq.ambulanceStatus && eq.ambulanceStatus !== 'STANDBY' ? 'text-emerald-700' : 'text-slate-700'}>
+                                {eq.ambulanceStatus ? eq.ambulanceStatus.replace(/_/g, ' ') : (eq.requiresAmbulance === true ? 'Requested' : eq.requiresAmbulance === false ? 'Not required' : 'Pending Assessment')}
+                              </strong>
+                            </span>
+                            <span>Dept: <strong className="text-slate-800">{eq.requiredDepartment || 'Trauma'}</strong></span>
                           </div>
                         </div>
                       );
@@ -808,369 +953,337 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                 </div>
               </div>
 
-              {/* Emergency Details (Section 8) */}
-              <div className="card">
+              {/* Emergency Details */}
+              <div className="lg:col-span-2 bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
                 {selectedEmergency ? (
                   <div>
-                    <div className="card-header" style={{ background: 'var(--color-gray-50)' }}>
+                    <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '18px', fontWeight: 800 }}>Incident SOS-{selectedEmergency.id}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-base font-bold text-slate-900">
+                            Incident SOS-{selectedEmergency.id}
+                          </span>
                           <StatusBadge status={selectedEmergency.severity} size="sm" />
                         </div>
-                        <div style={{ fontSize: '12px', color: 'var(--color-gray-500)', marginTop: '2px' }}>
+                        <p className="text-xs text-slate-500 font-mono mt-0.5">
                           Received: {selectedEmergency.createdAt ? new Date(selectedEmergency.createdAt).toLocaleTimeString() : 'Recent'}
-                        </div>
+                        </p>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        {/* Section 9: Accept / Reject Flow */}
+                      <div className="flex flex-wrap items-center gap-2">
                         {(selectedEmergency.status === 'HOSPITAL_ASSIGNED' || selectedEmergency.status === 'PENDING_HOSPITAL_ACCEPTANCE' || selectedEmergency.status === 'NEXT_HOSPITAL_REQUESTED') ? (
                           <>
                             <button
+                              type="button"
                               onClick={() => acceptCase(selectedEmergency.id)}
-                              className="btn btn-critical btn-sm"
-                              style={{ fontWeight: 800 }}
                               data-testid="accept-emergency-btn"
                               aria-label="Accept Emergency"
+                              className="px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
                             >
                               ✓ ACCEPT EMERGENCY
                             </button>
                             <button
+                              type="button"
                               onClick={() => rejectCase(selectedEmergency.id)}
-                              className="btn btn-secondary btn-sm"
-                              style={{ fontWeight: 800, color: 'var(--color-critical)' }}
                               data-testid="reject-emergency-btn"
                               aria-label="Reject Emergency"
+                              className="px-4 py-1.5 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold cursor-pointer"
                             >
                               ✕ REJECT EMERGENCY
                             </button>
                           </>
                         ) : (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-success)', fontWeight: 700, fontSize: '12px' }}>
-                            <span>✓ Emergency Accepted</span>
-                          </div>
+                          <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Emergency Accepted</span>
+                          </span>
                         )}
 
                         <button
+                          type="button"
                           onClick={() => resolveCase(selectedEmergency.id)}
-                          className="btn btn-success btn-sm"
-                          style={{ fontWeight: 700 }}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
                         >
-                          🏁 Mark Resolved
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Mark Resolved</span>
                         </button>
                       </div>
                     </div>
 
-                    <div className="card-content">
-                      {/* Section 8: Left, Center, Right 3-column analysis */}
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                        gap: 'var(--space-4)',
-                        marginBottom: 'var(--space-5)'
-                      }}>
-                        {/* Left: Patient Information */}
-                        <div style={{ background: 'var(--color-gray-50)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-gray-200)' }}>
-                          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                    <div className="p-5 space-y-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="p-4 rounded-[20px] bg-slate-50/80 border border-slate-100">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                             Patient Information
-                          </div>
-                          <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+                          </p>
+                          <p className="text-sm font-bold text-slate-900">
                             {selectedEmergency.patientName || selectedEmergency.patientUid}
-                          </div>
-                          <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '4px' }}>
+                          </p>
+                          <p className="text-xs text-slate-600 mt-1">
                             Age: {selectedEmergency.patientAge || '42'} • Blood: {selectedEmergency.patientBloodGroup || 'O+'}
-                          </div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-critical)', fontWeight: 600, marginTop: '6px' }}>
+                          </p>
+                          <p className="text-[11px] font-mono font-semibold text-rose-700 mt-1.5">
                             Vitals: {selectedEmergency.detectedVitals || 'HR 145 BPM, SpO2 82%'}
-                          </div>
+                          </p>
                         </div>
 
-                        {/* Center: Risk Analysis */}
-                        <div style={{ background: 'var(--color-gray-50)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-gray-200)' }}>
-                          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                        <div className="p-4 rounded-[20px] bg-slate-50/80 border border-slate-100">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                             Risk Analysis
-                          </div>
-                          <div style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-critical)' }}>
+                          </p>
+                          <p className="font-mono text-2xl font-bold text-rose-700 tabular-nums">
                             {selectedEmergency.riskScore || 92} / 100
-                          </div>
-                          <div style={{ marginTop: '4px' }}>
+                          </p>
+                          <div className="mt-1">
                             <StatusBadge status={selectedEmergency.severity || 'CRITICAL'} size="sm" />
                           </div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-600)', marginTop: '6px' }}>
+                          <p className="text-[11px] text-slate-600 mt-1.5">
                             Target Dept: <strong>{selectedEmergency.requiredDepartment || 'Cardiology'}</strong>
-                          </div>
+                          </p>
                         </div>
 
-                        {/* Right: Emergency Workflow */}
-                        <div style={{ background: 'var(--color-gray-50)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-gray-200)' }}>
-                          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase', marginBottom: '6px' }}>
+                        <div className="p-4 rounded-[20px] bg-slate-50/80 border border-slate-100">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                             Assigned Resources
-                          </div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-primary)' }}>
-                            {selectedEmergency.doctorName ? `Dr. ${selectedEmergency.doctorName}` : 'Dr. Sharma (Cardiology)'}
-                          </div>
-                          <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '4px' }}>
+                          </p>
+                          <p className="text-xs font-bold text-emerald-700">
+                            {selectedEmergency.doctorName ? `Dr. ${selectedEmergency.doctorName}` : 'Pending Physician'}
+                          </p>
+                          <p className="text-xs text-slate-600 mt-1">
                             Ambulance: <strong>{selectedEmergency.ambulanceUnitId || (selectedEmergency.requiresAmbulance ? 'REQUESTED' : 'NOT REQUIRED')}</strong>
-                          </div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '4px' }}>
-                            Status: <StatusBadge status={selectedEmergency.status} size="sm" showIcon={false} />
+                          </p>
+                          <div className="mt-1.5">
+                            <StatusBadge status={selectedEmergency.status} size="sm" />
                           </div>
                         </div>
                       </div>
 
-                      {/* Clinical Ambulance Assessment & Dispatch Controls */}
-                      {selectedEmergency.requiresAmbulance === true || selectedEmergency.status === 'AMBULANCE_REQUESTED' || selectedEmergency.status === 'AMBULANCE_ACCEPTED' || selectedEmergency.status === 'AMBULANCE_DISPATCHED' || selectedEmergency.status === 'EN_ROUTE_TO_PATIENT' || selectedEmergency.status === 'ARRIVED_AT_PATIENT' || selectedEmergency.status === 'PATIENT_PICKED_UP' || selectedEmergency.status === 'EN_ROUTE_TO_HOSPITAL' || selectedEmergency.status === 'ARRIVED_AT_HOSPITAL' ? (
-                        <div style={{
-                          background: 'rgba(16, 185, 129, 0.08)',
-                          border: '1px solid var(--color-success)',
-                          padding: '12px 16px',
-                          borderRadius: 'var(--radius-md)',
-                          marginBottom: 'var(--space-4)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          flexWrap: 'wrap',
-                          gap: '12px'
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <span style={{ fontSize: '20px' }}>🚑</span>
+                      {selectedEmergency.requiresAmbulance === true || ['AMBULANCE_REQUESTED', 'AMBULANCE_ACCEPTED', 'AMBULANCE_DISPATCHED', 'EN_ROUTE_TO_PATIENT', 'ARRIVED_AT_PATIENT', 'PATIENT_PICKED_UP', 'EN_ROUTE_TO_HOSPITAL', 'ARRIVED_AT_HOSPITAL'].includes(selectedEmergency.status) ? (
+                        <div className="p-4 rounded-[20px] bg-emerald-50/75 border border-emerald-200/80 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <Ambulance className="w-5 h-5 text-emerald-700 shrink-0" />
                             <div>
-                              <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                                Ambulance Dispatched: <span style={{ color: 'var(--color-primary)' }}>{selectedEmergency.ambulanceUnitId || 'Seeking Available Driver'}</span>
-                              </div>
-                              <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
+                              <p className="text-xs font-bold text-slate-900">
+                                Ambulance Dispatched:{' '}
+                                <span className="text-emerald-700 font-mono">
+                                  {selectedEmergency.ambulanceUnitId || 'Seeking Available Driver'}
+                                </span>
+                              </p>
+                              <p className="text-xs text-slate-600">
                                 Status: <strong>{selectedEmergency.status?.replace(/_/g, ' ')}</strong> • Real-time GPS Telemetry Active
-                              </div>
-                            </div>
-                          </div>
-                          <div style={{ display: 'flex', gap: '8px' }}>
-                            <button
-                              onClick={() => handleAmbulanceDecision(selectedEmergency.id, false)}
-                              className="btn btn-secondary btn-sm"
-                              style={{ fontSize: '11px', fontWeight: 600 }}
-                            >
-                              Cancel Ambulance Dispatch
-                            </button>
-                          </div>
-                        </div>
-                      ) : selectedEmergency.requiresAmbulance === false || selectedEmergency.status === 'AMBULANCE_NOT_REQUIRED' ? (
-                        <div style={{
-                          background: 'rgba(100, 116, 139, 0.08)',
-                          border: '1px solid var(--color-gray-300)',
-                          padding: '12px 16px',
-                          borderRadius: 'var(--radius-md)',
-                          marginBottom: 'var(--space-4)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          flexWrap: 'wrap',
-                          gap: '12px'
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <span style={{ fontSize: '20px' }}>🏥</span>
-                            <div>
-                              <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                                Ambulance Not Required (Assessed by Medical Staff)
-                              </div>
-                              <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
-                                Patient condition managed on-site / Outpatient emergency. No fleet vehicle dispatched.
-                              </div>
+                              </p>
                             </div>
                           </div>
                           <button
-                            onClick={() => handleAmbulanceDecision(selectedEmergency.id, true)}
-                            className="btn btn-critical btn-sm"
-                            style={{ fontWeight: 800, fontSize: '12px' }}
+                            type="button"
+                            onClick={() => handleAmbulanceDecision(selectedEmergency.id, false)}
+                            className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
                           >
-                            🚑 Upgrade: Dispatch Ambulance
+                            Cancel Ambulance Dispatch
+                          </button>
+                        </div>
+                      ) : selectedEmergency.requiresAmbulance === false || selectedEmergency.status === 'AMBULANCE_NOT_REQUIRED' ? (
+                        <div className="p-4 rounded-[20px] bg-slate-50/80 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <Building2 className="w-5 h-5 text-slate-600 shrink-0" />
+                            <div>
+                              <p className="text-xs font-bold text-slate-900">
+                                Ambulance Not Required (Assessed by Medical Staff)
+                              </p>
+                              <p className="text-xs text-slate-600">
+                                Patient condition managed on-site / Outpatient emergency.
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleAmbulanceDecision(selectedEmergency.id, true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                          >
+                            <Ambulance className="w-3.5 h-3.5" />
+                            <span>Upgrade: Dispatch Ambulance</span>
                           </button>
                         </div>
                       ) : (
-                        <div style={{
-                          background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.06), rgba(245, 158, 11, 0.06))',
-                          border: '1px solid var(--color-warning)',
-                          padding: '14px 18px',
-                          borderRadius: 'var(--radius-md)',
-                          marginBottom: 'var(--space-4)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          flexWrap: 'wrap',
-                          gap: '12px'
-                        }}>
+                        <div className="p-4 rounded-[20px] bg-amber-50/75 border border-amber-200/80 flex flex-wrap items-center justify-between gap-3">
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                              <span style={{ fontSize: '16px' }}>👨‍⚕️</span>
-                              <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <Stethoscope className="w-4 h-4 text-amber-700" />
+                              <span className="text-xs font-bold text-slate-900">
                                 Clinical Ambulance Decision Required
                               </span>
-                              <span style={{ fontSize: '11px', background: 'var(--color-warning-bg)', color: 'var(--color-warning-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
                                 Awaiting Assessment
                               </span>
                             </div>
-                            <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
-                              Evaluate patient vitals and triage severity. Explicitly decide if ambulance transport is required:
-                            </div>
+                            <p className="text-xs text-slate-600">
+                              Evaluate patient vitals and triage severity. Decide if ambulance transport is required:
+                            </p>
                           </div>
-                          <div style={{ display: 'flex', gap: '10px' }}>
+                          <div className="flex flex-wrap gap-2">
                             <button
+                              type="button"
                               onClick={() => handleAmbulanceDecision(selectedEmergency.id, true)}
-                              className="btn btn-critical btn-sm"
-                              style={{ fontWeight: 800, fontSize: '12px' }}
+                              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
                             >
-                              🚑 Dispatch Ambulance (Required)
+                              <Ambulance className="w-3.5 h-3.5" />
+                              <span>Dispatch Ambulance (Required)</span>
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleAmbulanceDecision(selectedEmergency.id, false)}
-                              className="btn btn-secondary btn-sm"
-                              style={{ fontWeight: 700, fontSize: '12px' }}
+                              className="px-4 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                             >
-                              🚫 No Ambulance Needed
+                              No Ambulance Needed
                             </button>
                           </div>
                         </div>
                       )}
 
-                      {/* Section 8 Below: LIVE AMBULANCE TRACKING */}
                       {(selectedEmergency.requiresAmbulance !== false && (
                         selectedEmergency.ambulanceId ||
                         selectedEmergency.ambulanceUnitId ||
                         selectedEmergency.requiresAmbulance ||
                         ['AMBULANCE_REQUESTED', 'PENDING_DRIVER_ACCEPTANCE', 'AMBULANCE_ACCEPTED', 'DRIVER_ACCEPTED', 'AMBULANCE_DISPATCHED', 'EN_ROUTE_TO_PATIENT', 'ARRIVED_AT_PATIENT', 'PATIENT_PICKED_UP', 'PATIENT_ONBOARD', 'EN_ROUTE_TO_HOSPITAL', 'ARRIVED_AT_HOSPITAL'].includes(selectedEmergency.status)
                       )) && (
-                          <div style={{ marginTop: 'var(--space-5)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                              <h4 style={{ fontWeight: 800, fontSize: '14px', color: 'var(--color-gray-900)' }}>
-                                🗺️ Live Ambulance Tracking
-                              </h4>
-                              <span style={{ fontSize: '12px', color: 'var(--color-secondary)', fontWeight: 600 }}>
-                                📍 Patient • 🚑 Ambulance • 🏥 Hospital
-                              </span>
-                            </div>
-
-                            <LiveTrackingMap
-                              emergencyId={selectedEmergency.id}
-                              emergency={selectedEmergency}
-                              patientLocation={[selectedEmergency.latitude, selectedEmergency.longitude]}
-                              hospitalLocation={selectedEmergency.hospitalLat && selectedEmergency.hospitalLng ? [selectedEmergency.hospitalLat, selectedEmergency.hospitalLng] : [12.9716, 77.5946]}
-                              ambulanceLocation={
-                                (ambulanceLocationsMap && ambulanceLocationsMap[selectedEmergency.id])
-                                  ? [ambulanceLocationsMap[selectedEmergency.id].latitude, ambulanceLocationsMap[selectedEmergency.id].longitude]
-                                  : (ambulanceLocation ? [ambulanceLocation.latitude, ambulanceLocation.longitude] : [selectedEmergency.ambulanceLat || 12.9650, selectedEmergency.ambulanceLng || 77.5850])
-                              }
-                              ambulanceStatus={selectedEmergency.status}
-                              ambulanceUnitId={selectedEmergency.ambulanceUnitId || 'AMB-102'}
-                              driverName={selectedEmergency.driverName}
-                              hospitalName={selectedEmergency.hospitalName || 'Destination Hospital'}
-                              hospitalAddress={selectedEmergency.hospitalAddress || 'Emergency Medical Center'}
-                              pickupAddress={selectedEmergency.pickupAddress || 'Patient Incident Location'}
-                              height="360px"
-                            />
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-display text-sm font-bold text-slate-900">
+                              Live Ambulance Tracking
+                            </h4>
+                            <span className="text-xs text-slate-500 font-medium">
+                              Patient · Ambulance · Hospital
+                            </span>
                           </div>
-                        )}
+                          <LiveTrackingMap
+                            emergencyId={selectedEmergency.id}
+                            emergency={selectedEmergency}
+                            patientLocation={[selectedEmergency.latitude, selectedEmergency.longitude]}
+                            hospitalLocation={selectedEmergency.hospitalLat && selectedEmergency.hospitalLng ? [selectedEmergency.hospitalLat, selectedEmergency.hospitalLng] : [12.9716, 77.5946]}
+                            ambulanceLocation={
+                              (ambulanceLocationsMap && ambulanceLocationsMap[selectedEmergency.id])
+                                ? [ambulanceLocationsMap[selectedEmergency.id].latitude, ambulanceLocationsMap[selectedEmergency.id].longitude]
+                                : (ambulanceLocation ? [ambulanceLocation.latitude, ambulanceLocation.longitude] : [selectedEmergency.ambulanceLat || 12.9650, selectedEmergency.ambulanceLng || 77.5850])
+                            }
+                            ambulanceStatus={selectedEmergency.status}
+                            ambulanceUnitId={selectedEmergency.ambulanceUnitId || 'Awaiting Dispatch'}
+                            driverName={selectedEmergency.driverName}
+                            hospitalName={selectedEmergency.hospitalName || 'Destination Hospital'}
+                            hospitalAddress={selectedEmergency.hospitalAddress || 'Emergency Medical Center'}
+                            pickupAddress={selectedEmergency.pickupAddress || 'Patient Incident Location'}
+                            height="360px"
+                          />
+                        </div>
+                      )}
 
-                      {/* Technical details accordion / components */}
                       <EmergencyDetails emergencyId={selectedEmergency.id} revision={revision} />
                     </div>
                   </div>
                 ) : (
-                  <EmptyState
-                    icon="🚨"
-                    title="Select an Emergency from Queue"
-                    message="Click on any SOS incident on the left queue to open clinical command details."
-                  />
+                  <div className="p-6">
+                    <EmptyState
+                      icon={<ShieldAlert className="w-5 h-5" />}
+                      title="Select an Emergency from Queue"
+                      message="Click on any SOS incident on the left queue to open clinical command details."
+                    />
+                  </div>
                 )}
               </div>
             </div>
           </>
         )}
 
-        {/* Resources Tab (Beds & Staff) */}
         {activeTab === 'resources' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 'var(--space-5)' }}>
-            {/* Beds Allocation */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="card-title">
-                  <span>🏥</span>
-                  <span>Beds Capacity Allocation</span>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
+                <BedDouble className="w-4 h-4 text-emerald-700" />
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Beds Capacity Allocation
                 </h3>
               </div>
-              <div className="card-content">
+              <div className="p-5 divide-y divide-slate-100">
                 {departments.map(dep => (
-                  <div
-                    key={dep.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '12px 0',
-                      borderBottom: '1px solid var(--color-gray-200)'
-                    }}
-                  >
+                  <div key={dep.id} className="py-3 flex items-center justify-between gap-3">
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '14px' }}>{dep.name} Unit</div>
-                      <div style={{ fontSize: '12px', color: 'var(--color-gray-500)', marginTop: '2px' }}>
-                        Capacity: <strong>{dep.availableBeds}</strong> / {dep.totalBeds} Available
-                      </div>
+                      <p className="text-sm font-bold text-slate-900">{dep.name} Unit</p>
+                      <p className="text-xs text-slate-500 font-mono">
+                        Capacity: <strong className="text-slate-900">{dep.availableBeds}</strong> / {dep.totalBeds} Available
+                      </p>
                     </div>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button onClick={() => updateBeds(dep, -1)} className="btn btn-secondary btn-sm" style={{ padding: '4px 10px' }}>-</button>
-                      <button onClick={() => updateBeds(dep, 1)} className="btn btn-secondary btn-sm" style={{ padding: '4px 10px' }}>+</button>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateBeds(dep, -1)}
+                        className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateBeds(dep, 1)}
+                        className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold cursor-pointer"
+                      >
+                        +
+                      </button>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Doctors on Duty */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="card-title">
-                  <span>👨‍⚕️</span>
-                  <span>Specialist Doctors on Duty</span>
+            <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
+                <Stethoscope className="w-4 h-4 text-emerald-700" />
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Specialist Doctors on Duty
                 </h3>
               </div>
-              <div className="card-content">
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Physician</th>
-                        <th>Specialty</th>
-                        <th>Duty</th>
-                        <th>Emergency</th>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-semibold">
+                      <th className="py-3 px-4">Physician</th>
+                      <th className="py-3 px-4">Specialty</th>
+                      <th className="py-3 px-4">Duty</th>
+                      <th className="py-3 px-4">Emergency</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {doctors.map(d => (
+                      <tr key={d.id} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-4 font-semibold text-slate-900">{d.name}</td>
+                        <td className="py-3 px-4 text-slate-600">{d.specialization}</td>
+                        <td className="py-3 px-4">
+                          <button
+                            type="button"
+                            onClick={() => toggleDoctorDuty(d, 'onDuty')}
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                              d.onDuty
+                                ? 'bg-emerald-600 text-white'
+                                : 'border border-slate-200 bg-white text-slate-700'
+                            }`}
+                          >
+                            {d.onDuty ? 'ON' : 'OFF'}
+                          </button>
+                        </td>
+                        <td className="py-3 px-4">
+                          <button
+                            type="button"
+                            onClick={() => toggleDoctorDuty(d, 'availableForEmergency')}
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                              d.availableForEmergency
+                                ? 'bg-[#0B0E14] text-white'
+                                : 'border border-slate-200 bg-white text-slate-700'
+                            }`}
+                          >
+                            {d.availableForEmergency ? 'FREE' : 'BUSY'}
+                          </button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {doctors.map(d => (
-                        <tr key={d.id}>
-                          <td style={{ fontWeight: 700 }}>{d.name}</td>
-                          <td>{d.specialization}</td>
-                          <td>
-                            <button
-                              onClick={() => toggleDoctorDuty(d, 'onDuty')}
-                              className={`btn btn-sm ${d.onDuty ? 'btn-success' : 'btn-secondary'}`}
-                              style={{ padding: '3px 8px' }}
-                            >
-                              {d.onDuty ? 'ON' : 'OFF'}
-                            </button>
-                          </td>
-                          <td>
-                            <button
-                              onClick={() => toggleDoctorDuty(d, 'availableForEmergency')}
-                              className={`btn btn-sm ${d.availableForEmergency ? 'btn-primary' : 'btn-secondary'}`}
-                              style={{ padding: '3px 8px' }}
-                            >
-                              {d.availableForEmergency ? 'FREE' : 'BUSY'}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -1193,129 +1306,126 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
     );
     const activeDoctorIncident = (selectedEmergency && selectedEmergency.status !== 'RESOLVED' && selectedEmergency.status !== 'COMPLETED') ? selectedEmergency : (assignedEmergencies[0] || null);
 
+    const critCount = assignedEmergencies.filter(e => e.severity === 'CRITICAL').length;
+    const docReadiness = assignedEmergencies.length === 0 ? 100 : Math.max(15, 100 - assignedEmergencies.length * 18);
+
     return (
-      <div>
-        {/* Section 10: Header */}
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-          <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-            Good morning, Dr. {user?.fullName?.split(' ')[0] || 'Specialist'}
-          </h2>
-          <p style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-gray-500)', marginTop: '2px' }}>
-            Today's Clinical Emergency Overview
-          </p>
-        </div>
-
-        {/* Section 10: Stats */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: 'var(--space-4)',
-          marginBottom: 'var(--space-6)'
-        }}>
-          <StatCard
-            label="Active Emergencies"
-            value={assignedEmergencies.length}
-            icon="🚨"
-            color={assignedEmergencies.length > 0 ? 'critical' : 'primary'}
-          />
-
-          <StatCard
-            label="Critical Patients"
-            value={assignedEmergencies.filter(e => e.severity === 'CRITICAL').length}
-            icon="⚠️"
-            color="critical"
-          />
-
-          <StatCard
-            label="Available Status"
-            value="ON DUTY"
-            icon="👨‍⚕️"
-            color="success"
-            subtitle="Ready for emergency triage"
-          />
-
-          <StatCard
-            label="Pending Assessments"
-            value={pendingAssessments.length}
-            icon="📋"
-            color={pendingAssessments.length > 0 ? 'warning' : 'success'}
-            subtitle={isAssessmentsLoading ? 'Loading...' : 'Clinical evaluations needed'}
-          />
-        </div>
-
-        {/* Section 10b: Pending Emergency Assessments */}
-        {pendingAssessments.length > 0 && (
-          <div className="card" style={{ marginBottom: 'var(--space-5)', border: '2px solid var(--color-warning)', boxShadow: '0 4px 16px rgba(245, 158, 11, 0.12)' }}>
-            <div className="card-header" style={{ background: 'var(--color-warning-bg)', borderBottom: '1px solid var(--color-warning-border)' }}>
-              <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '18px' }}>📋</span>
-                <span>Pending Emergency Assessments</span>
-                <span style={{
-                  background: 'var(--color-warning)',
-                  color: '#fff',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  marginLeft: 'auto'
-                }}>
-                  {pendingAssessments.length} URGENT
-                </span>
-              </h3>
+      <div className="space-y-5">
+        {/* Clinical Shift Header + Horizontal Triage Strip */}
+        <div className="rounded-[28px] bg-white/88 backdrop-blur-xl border border-white p-5 sm:p-6 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">
+                Physician Emergency Portal
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold">
+                ON DUTY
+              </span>
             </div>
-            <div className="card-content" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-slate-900">
+              Good morning, Dr. {user?.fullName?.split(' ')[0] || 'Specialist'}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Today&apos;s Clinical Emergency Overview —{' '}
+              {assignedEmergencies.length === 0 && pendingAssessments.length === 0
+                ? 'Zero emergencies waiting. You may actually finish that coffee warm.'
+                : `${assignedEmergencies.length} active case${assignedEmergencies.length === 1 ? '' : 's'} sorted by severity & risk.`}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 shrink-0">
+            <div className="rounded-[20px] bg-slate-50/90 border border-slate-100 px-4 py-3 min-w-[116px]">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active</div>
+              <div className={`font-display text-2xl font-medium tabular-nums mt-0.5 ${assignedEmergencies.length > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+                {assignedEmergencies.length}
+              </div>
+              <div className="text-[10px] text-slate-500">Assigned cases</div>
+            </div>
+            <div className="rounded-[20px] bg-rose-50/75 border border-rose-100 px-4 py-3 min-w-[116px]">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-rose-500">Critical</div>
+              <div className="font-display text-2xl font-medium tabular-nums mt-0.5 text-rose-700">
+                {critCount}
+              </div>
+              <div className="text-[10px] text-rose-600/80">Immediate triage</div>
+            </div>
+            <div className="rounded-[20px] bg-amber-50/80 border border-amber-200/80 px-4 py-3 min-w-[126px]">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600">Assessments</div>
+              <div className="font-display text-2xl font-medium tabular-nums mt-0.5 text-amber-800">
+                {pendingAssessments.length}
+              </div>
+              <div className="text-[10px] text-amber-700/80">
+                {isAssessmentsLoading ? 'Loading...' : 'Awaiting review'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {pendingAssessments.length > 0 && (
+          <div className="bg-amber-50/80 backdrop-blur-xl border border-amber-300/90 rounded-[26px] overflow-hidden shadow-[0_14px_32px_-22px_rgba(217,119,6,0.35)]">
+            <div className="px-5 py-3.5 bg-amber-100/70 border-b border-amber-200 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ClipboardCheck className="w-4 h-4 text-amber-800" />
+                <h3 className="font-display text-sm font-bold text-slate-900">
+                  Pending Emergency Assessments
+                </h3>
+              </div>
+              <span className="px-3 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-bold font-mono">
+                {pendingAssessments.length} URGENT
+              </span>
+            </div>
+            <div className="p-4 space-y-3">
               {pendingAssessments.map(assessment => {
                 const emergency = assessment.emergency || {};
                 const isCritical = emergency.severity === 'CRITICAL';
                 return (
                   <div
                     key={assessment.id}
-                    style={{
-                      padding: '16px',
-                      border: `1px solid ${isCritical ? 'var(--color-critical)' : 'var(--color-warning)'}`,
-                      borderRadius: 'var(--radius-md)',
-                      background: isCritical ? 'var(--color-critical-bg)' : 'var(--color-warning-bg)',
-                      boxShadow: isCritical ? '0 2px 8px rgba(220, 38, 38, 0.1)' : 'none'
-                    }}
+                    className={`p-4 rounded-[20px] border bg-white/90 ${
+                      isCritical
+                        ? 'border-rose-300'
+                        : 'border-amber-200'
+                    }`}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                    <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
                       <div>
-                        <div style={{ fontWeight: 800, fontSize: '15px', color: 'var(--color-gray-900)' }}>
+                        <p className="text-sm font-bold text-slate-900 font-mono">
                           Assessment #{assessment.id} • Emergency SOS-{emergency.id}
-                        </div>
-                        <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '2px' }}>
+                        </p>
+                        <p className="text-xs text-slate-600 mt-0.5">
                           Patient: <strong>{emergency.patientName || emergency.patientUid}</strong> • {emergency.requiredDepartment || 'Emergency'} Dept
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--color-critical)', fontWeight: 600, marginTop: '4px' }}>
+                        </p>
+                        <p className="text-xs font-mono font-semibold text-rose-700 mt-1">
                           {emergency.detectedVitals || 'Vitals telemetry pending'}
-                        </div>
+                        </p>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                      <div className="flex flex-col items-end gap-1">
                         <StatusBadge status={emergency.severity} size="sm" />
                         <StatusBadge status={assessment.status} size="sm" />
-                        <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>
+                        <span className="text-[10px] font-mono text-slate-500">
                           Created: {assessment.createdAt ? new Date(assessment.createdAt).toLocaleTimeString() : 'Just now'}
-                        </div>
+                        </span>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <div className="flex flex-wrap gap-2">
                       <button
+                        type="button"
                         onClick={() => openAssessment(assessment)}
-                        className="btn btn-critical btn-sm"
-                        style={{ fontWeight: 800, fontSize: '12px' }}
                         disabled={isAssessmentsLoading}
                         data-testid="pending-start-assessment-btn"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
-                        📋 {assessment.status === 'PENDING' ? 'Start Assessment' : 'Continue Assessment'}
+                        <ClipboardCheck className="w-3.5 h-3.5" />
+                        <span>{assessment.status === 'PENDING' ? 'Start Assessment' : 'Continue Assessment'}</span>
                       </button>
                       <button
+                        type="button"
                         onClick={() => openPatientDetails(emergency.id || assessment.emergencyId)}
-                        className="btn btn-secondary btn-sm"
-                        style={{ fontWeight: 700, fontSize: '11px' }}
                         data-testid="pending-view-patient-btn"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                       >
-                        👁 View Patient Details
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View Patient Details</span>
                       </button>
                     </div>
                   </div>
@@ -1325,24 +1435,19 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
           </div>
         )}
 
-        {/* Section 10 & 11: Assigned Emergencies & Patient Monitoring View */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
-          gap: 'var(--space-5)'
-        }}>
-          {/* Section 10: Assigned Emergencies List */}
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <span>📋</span>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          {/* Assigned Emergencies List */}
+          <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+            <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
+                <ClipboardCheck className="w-4 h-4 text-emerald-700" />
                 <span>Assigned Emergencies</span>
               </h3>
-              <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>
+              <span className="text-[11px] font-mono text-slate-500">
                 {assignedEmergencies.length} cases
               </span>
             </div>
-            <div className="card-content" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <div className="p-4 space-y-3">
               {assignedEmergencies.length === 0 ? (
                 <EmptyState title="No active cases assigned" message="Standby for incoming triage." />
               ) : (
@@ -1352,38 +1457,32 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                     <div
                       key={eq.id}
                       onClick={() => setSelectedEmergency(eq)}
-                      style={{
-                        padding: '12px 14px',
-                        border: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-gray-200)'}`,
-                        borderRadius: 'var(--radius-md)',
-                        background: isSelected ? 'var(--color-primary-bg)' : 'white',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
+                      className={`p-4 rounded-[20px] border transition-all cursor-pointer ${
+                        isSelected
+                          ? 'border-emerald-400 bg-emerald-50/45 ring-2 ring-emerald-100'
+                          : 'border-slate-100 bg-slate-50/70 hover:border-slate-200'
+                      }`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontWeight: 800, fontSize: '14px' }}>SOS-{eq.id}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-slate-900">SOS-{eq.id}</span>
                         <StatusBadge status={eq.severity} size="sm" />
                       </div>
-
-                      <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-gray-800)', marginTop: '4px' }}>
+                      <div className="text-xs font-semibold text-slate-800 mt-1">
                         Patient: {eq.patientName || eq.patientUid}
                       </div>
-
-                      <div style={{ fontSize: '11px', color: 'var(--color-critical)', marginTop: '2px' }}>
+                      <div className="text-[11px] font-mono text-red-700 mt-0.5">
                         {eq.detectedVitals || 'Vitals telemetry pending'}
                       </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', fontSize: '11px', color: 'var(--color-gray-500)' }}>
-                        <span>Risk: <strong>{eq.riskScore != null ? eq.riskScore : 'N/A'}/100</strong></span>
+                      <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                        <span>Risk: <strong className="text-slate-800">{eq.riskScore != null ? eq.riskScore : 'N/A'}/100</strong></span>
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             openPatientDetails(eq.id);
                           }}
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '2px 8px', fontSize: '10px' }}
                           data-testid="assigned-view-patient-btn"
+                          className="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[10px] font-bold text-slate-700 cursor-pointer"
                         >
                           VIEW PATIENT
                         </button>
@@ -1395,204 +1494,180 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
             </div>
           </div>
 
-          {/* Section 11: Doctor Patient View */}
-          <div className="card">
+          {/* Active Doctor Patient View */}
+          <div className="lg:col-span-2 bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
             {activeDoctorIncident ? (
               <div>
-                {/* Top Section 11 */}
-                <div className="card-header" style={{ background: 'var(--color-gray-50)' }}>
+                <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 800 }}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-base font-bold text-slate-900">
                         Patient: {activeDoctorIncident.patientName || activeDoctorIncident.patientUid}
                       </h3>
                       <StatusBadge status={activeDoctorIncident.severity} size="sm" />
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--color-gray-500)', marginTop: '2px' }}>
-                      Risk Score: <strong>{activeDoctorIncident.riskScore || 92}/100</strong> • Status: <StatusBadge status={activeDoctorIncident.status} size="sm" showIcon={false} />
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
+                      <span>Risk Score: <strong className="text-slate-900 font-mono">{activeDoctorIncident.riskScore || 92}/100</strong></span>
+                      <span>•</span>
+                      <span>Status:</span>
+                      <StatusBadge status={activeDoctorIncident.status} size="sm" />
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => handleStartAssessmentForEmergency(activeDoctorIncident)}
-                      className="btn btn-critical btn-sm"
-                      style={{ fontWeight: 800 }}
                       data-testid="active-start-assessment-btn"
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
                     >
-                      📋 Start Assessment
+                      <ClipboardCheck className="w-3.5 h-3.5" />
+                      <span>Start Assessment</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => openPatientDetails(activeDoctorIncident.id)}
-                      className="btn btn-secondary btn-sm"
-                      style={{ fontWeight: 700 }}
                       data-testid="active-view-patient-btn"
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
                     >
-                      👁 View Patient Details
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View Patient Details</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => resolveCase(activeDoctorIncident.id)}
-                      className="btn btn-success btn-sm"
-                      style={{ fontWeight: 800 }}
                       data-testid="active-resolve-emergency-btn"
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
                     >
-                      🏁 RESOLVE EMERGENCY
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>RESOLVE EMERGENCY</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="card-content">
-                  {/* Section 11: Vitals ❤️ 🫁 🌡 */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: 'var(--space-3)',
-                    marginBottom: 'var(--space-5)'
-                  }}>
-                    <div style={{ background: 'var(--color-critical-bg)', border: '1px solid var(--color-critical-border)', padding: '12px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-critical)' }}>❤️ Heart Rate</div>
-                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-critical)', marginTop: '4px' }}>
-                        145 BPM
-                      </div>
-                      <div style={{ fontSize: '10px', color: 'var(--color-critical)', opacity: 0.8 }}>Tachycardia Anomaly</div>
+                <div className="p-5 space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-4 rounded-[20px] bg-rose-50/75 border border-rose-200/80 text-center">
+                      <p className="text-[11px] font-bold text-rose-700 inline-flex items-center gap-1">
+                        <HeartPulse className="w-3.5 h-3.5" />
+                        <span>Heart Rate</span>
+                      </p>
+                      <p className="text-xl font-bold text-rose-700 font-mono tabular-nums mt-1">
+                        {activeDoctorIncident.heartRate ?? activeDoctorIncident.currentVitals?.heartRate ?? 145} BPM
+                      </p>
+                      <p className="text-[10px] text-rose-600">Tachycardia Anomaly</p>
                     </div>
 
-                    <div style={{ background: 'var(--color-secondary-bg)', border: '1px solid var(--color-secondary-border)', padding: '12px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-secondary)' }}>🫁 SpO2</div>
-                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-secondary)', marginTop: '4px' }}>
-                        82%
-                      </div>
-                      <div style={{ fontSize: '10px', color: 'var(--color-secondary)', opacity: 0.8 }}>Severe Hypoxia</div>
+                    <div className="p-4 rounded-[20px] bg-sky-50/75 border border-sky-200/80 text-center">
+                      <p className="text-[11px] font-bold text-sky-700 inline-flex items-center gap-1">
+                        <Wind className="w-3.5 h-3.5" />
+                        <span>SpO2</span>
+                      </p>
+                      <p className="text-xl font-bold text-sky-700 font-mono tabular-nums mt-1">
+                        {activeDoctorIncident.spo2 ?? activeDoctorIncident.currentVitals?.spo2 ?? 82}%
+                      </p>
+                      <p className="text-[10px] text-sky-600">Severe Hypoxia</p>
                     </div>
 
-                    <div style={{ background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', padding: '12px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-warning)' }}>🌡 Temperature</div>
-                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--color-warning)', marginTop: '4px' }}>
-                        39.8°C
-                      </div>
-                      <div style={{ fontSize: '10px', color: 'var(--color-warning)', opacity: 0.8 }}>Hyperpyrexia</div>
+                    <div className="p-4 rounded-[20px] bg-amber-50/75 border border-amber-200/80 text-center">
+                      <p className="text-[11px] font-bold text-amber-700 inline-flex items-center gap-1">
+                        <Thermometer className="w-3.5 h-3.5" />
+                        <span>Temperature</span>
+                      </p>
+                      <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1">
+                        {activeDoctorIncident.temperature ?? activeDoctorIncident.currentVitals?.temperature ?? 39.8}°C
+                      </p>
+                      <p className="text-[10px] text-amber-600">Hyperpyrexia</p>
                     </div>
                   </div>
 
-                  {/* Doctor Clinical Ambulance Decision Controls */}
                   {activeDoctorIncident.requiresAmbulance ? (
-                    <div style={{
-                      background: 'rgba(13, 148, 136, 0.08)',
-                      border: '1px solid var(--color-teal, #0D9488)',
-                      padding: '12px 16px',
-                      borderRadius: 'var(--radius-md)',
-                      marginBottom: 'var(--space-4)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '12px'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ fontSize: '20px' }}>🚑</span>
+                    <div className="p-4 rounded-[20px] bg-emerald-50/75 border border-emerald-200/80 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <Ambulance className="w-5 h-5 text-emerald-700 shrink-0" />
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                            Ambulance Dispatched: <span style={{ color: 'var(--color-primary)' }}>{activeDoctorIncident.ambulanceUnitId || 'Seeking Available Driver'}</span>
-                          </div>
-                          <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
+                          <p className="text-xs font-bold text-slate-900">
+                            Ambulance Dispatched:{' '}
+                            <span className="text-emerald-700 font-mono">
+                              {activeDoctorIncident.ambulanceUnitId || 'Seeking Available Driver'}
+                            </span>
+                          </p>
+                          <p className="text-xs text-slate-600">
                             Status: <strong>{activeDoctorIncident.status?.replace(/_/g, ' ')}</strong> • Real-time GPS Telemetry Active
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                          onClick={() => handleAmbulanceDecision(activeDoctorIncident.id, false)}
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontSize: '11px', fontWeight: 600 }}
-                        >
-                          Cancel Ambulance Dispatch
-                        </button>
-                      </div>
-                    </div>
-                  ) : activeDoctorIncident.requiresAmbulance === false || activeDoctorIncident.status === 'AMBULANCE_NOT_REQUIRED' ? (
-                    <div style={{
-                      background: 'rgba(100, 116, 139, 0.08)',
-                      border: '1px solid var(--color-gray-300)',
-                      padding: '12px 16px',
-                      borderRadius: 'var(--radius-md)',
-                      marginBottom: 'var(--space-4)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '12px'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ fontSize: '20px' }}>🏥</span>
-                        <div>
-                          <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                            Ambulance Not Required (Assessed by Medical Staff)
-                          </div>
-                          <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
-                            Patient condition managed on-site / Outpatient emergency. No fleet vehicle dispatched.
-                          </div>
+                          </p>
                         </div>
                       </div>
                       <button
-                        onClick={() => handleAmbulanceDecision(activeDoctorIncident.id, true)}
-                        className="btn btn-critical btn-sm"
-                        style={{ fontWeight: 800, fontSize: '12px' }}
-                        data-testid="ambulance-required-btn"
+                        type="button"
+                        onClick={() => handleAmbulanceDecision(activeDoctorIncident.id, false)}
+                        className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
                       >
-                        🚑 Upgrade: Dispatch Ambulance
+                        Cancel Ambulance Dispatch
+                      </button>
+                    </div>
+                  ) : activeDoctorIncident.requiresAmbulance === false || activeDoctorIncident.status === 'AMBULANCE_NOT_REQUIRED' ? (
+                    <div className="p-4 rounded-[20px] bg-slate-50/80 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <Building2 className="w-5 h-5 text-slate-600 shrink-0" />
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">
+                            Ambulance Not Required (Assessed by Medical Staff)
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            Patient condition managed on-site / Outpatient emergency.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAmbulanceDecision(activeDoctorIncident.id, true)}
+                        data-testid="ambulance-required-btn"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Ambulance className="w-3.5 h-3.5" />
+                        <span>Upgrade: Dispatch Ambulance</span>
                       </button>
                     </div>
                   ) : (
-                    <div style={{
-                      background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.06), rgba(245, 158, 11, 0.06))',
-                      border: '1px solid var(--color-warning)',
-                      padding: '14px 18px',
-                      borderRadius: 'var(--radius-md)',
-                      marginBottom: 'var(--space-4)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '12px'
-                    }}>
+                    <div className="p-4 rounded-[20px] bg-amber-50/75 border border-amber-200/80 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                          <span style={{ fontSize: '16px' }}>👨‍⚕️</span>
-                          <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <Stethoscope className="w-4 h-4 text-amber-700" />
+                          <span className="text-xs font-bold text-slate-900">
                             Clinical Ambulance Decision Required
                           </span>
-                          <span style={{ fontSize: '11px', background: 'var(--color-warning-bg)', color: 'var(--color-warning-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
                             Awaiting Assessment
                           </span>
                         </div>
-                        <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
-                          Evaluate patient vitals and triage severity. Explicitly decide if ambulance transport is required:
-                        </div>
+                        <p className="text-xs text-slate-600">
+                          Evaluate patient vitals and triage severity. Decide if ambulance transport is required:
+                        </p>
                       </div>
-                      <div style={{ display: 'flex', gap: '10px' }}>
+                      <div className="flex flex-wrap gap-2">
                         <button
+                          type="button"
                           onClick={() => handleAmbulanceDecision(activeDoctorIncident.id, true)}
-                          className="btn btn-critical btn-sm"
-                          style={{ fontWeight: 800, fontSize: '12px' }}
                           data-testid="ambulance-required-btn"
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
                         >
-                          🚑 Dispatch Ambulance (Required)
+                          <Ambulance className="w-3.5 h-3.5" />
+                          <span>Dispatch Ambulance (Required)</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleAmbulanceDecision(activeDoctorIncident.id, false)}
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontWeight: 700, fontSize: '12px' }}
                           data-testid="ambulance-not-required-btn"
+                          className="px-4 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                         >
-                          🚫 No Ambulance Needed
+                          No Ambulance Needed
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Section 11: Emergency Timeline */}
-                  <div style={{ marginBottom: 'var(--space-5)' }}>
-                    <h4 style={{ fontSize: '13px', fontWeight: 800, marginBottom: '8px', color: 'var(--color-gray-800)' }}>
+                  <div className="space-y-2">
+                    <h4 className="font-display text-xs font-bold uppercase tracking-wider text-slate-600">
                       Emergency Workflow Timeline
                     </h4>
                     <EmergencyTimeline
@@ -1601,10 +1676,9 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                     />
                   </div>
 
-                  {/* Section 11: Ambulance Tracking Google Map */}
-                  <div>
-                    <h4 style={{ fontSize: '13px', fontWeight: 800, marginBottom: '8px', color: 'var(--color-gray-900)' }}>
-                      Live Ambulance Tracking (Patient 📍, Ambulance 🚑, Hospital 🏥)
+                  <div className="space-y-2">
+                    <h4 className="font-display text-sm font-bold text-slate-900">
+                      Live Ambulance Tracking
                     </h4>
                     <LiveTrackingMap
                       emergencyId={activeDoctorIncident.id}
@@ -1617,7 +1691,7 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                           : (ambulanceLocation ? [ambulanceLocation.latitude, ambulanceLocation.longitude] : [activeDoctorIncident.ambulanceLat || 12.9650, activeDoctorIncident.ambulanceLng || 77.5850])
                       }
                       ambulanceStatus={activeDoctorIncident.status}
-                      ambulanceUnitId={activeDoctorIncident.ambulanceUnitId || 'AMB-102'}
+                      ambulanceUnitId={activeDoctorIncident.ambulanceUnitId || 'Awaiting Dispatch'}
                       driverName={activeDoctorIncident.driverName}
                       hospitalName={activeDoctorIncident.hospitalName || 'Destination Hospital'}
                       hospitalAddress={activeDoctorIncident.hospitalAddress || 'Emergency Medical Center'}
@@ -1625,10 +1699,23 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                       height="340px"
                     />
                   </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => openThresholdsEditor(activeDoctorIncident.patientUid)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <Settings className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Configure Vital Thresholds ({activeDoctorIncident.patientUid})</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
-              <EmptyState title="No active assigned cases" message="Select a case from the list on the left." />
+              <div className="p-6">
+                <EmptyState title="No active assigned cases" message="Select a case from the list on the left." />
+              </div>
             )}
           </div>
         </div>
@@ -1694,12 +1781,14 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
     const nextAllowedStage = getNextAllowedStage(currentStatus);
 
     // Coordinate & Telemetry calculation
-    const ambLat = currentCoords?.latitude || currentAmbulance?.latitude || 12.9650;
-    const ambLng = currentCoords?.longitude || currentAmbulance?.longitude || 77.5850;
     const patLat = activeEmergency?.latitude || 12.9716;
     const patLng = activeEmergency?.longitude || 77.5946;
     const hospLat = activeEmergency?.hospitalLat || 12.9800;
     const hospLng = activeEmergency?.hospitalLng || 77.6000;
+    const browserCoordsNearPatient = currentCoords?.latitude != null && currentCoords?.longitude != null
+      && calcHaversineDistance(currentCoords.latitude, currentCoords.longitude, patLat, patLng) <= 10;
+    const ambLat = (browserCoordsNearPatient ? currentCoords.latitude : null) || currentAmbulance?.latitude || 12.9680;
+    const ambLng = (browserCoordsNearPatient ? currentCoords.longitude : null) || currentAmbulance?.longitude || 77.5980;
 
     const straightDistToPat = calcHaversineDistance(ambLat, ambLng, patLat, patLng);
     const straightDistPatToHosp = calcHaversineDistance(patLat, patLng, hospLat, hospLng);
@@ -1723,424 +1812,315 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
 
     const isJourneyActive = currentStatus !== 'ACCEPTED' && currentStatus !== 'DRIVER_ACCEPTED' && currentStatus !== 'REQUESTED' && currentStatus !== 'AVAILABLE';
 
+    const driverProgressPct = activeEmergency ? Math.round(((currentStageIdx + 1) / 8) * 100) : 100;
+
     return (
-      <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
-        {/* Top Section: Driver Console Header with Emergency ID, Unit ID, Journey Status, and Live GPS Status */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 'var(--space-4)',
-          marginBottom: 'var(--space-5)',
-          background: '#FFFFFF',
-          padding: '16px 20px',
-          borderRadius: 'var(--radius-xl, 16px)',
-          border: '1px solid var(--color-gray-200)',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.04)'
-        }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '26px' }}>🚑</span>
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* In-Cab Obsidian Cockpit HUD (unique road-mode layout for Driver) */}
+        <div
+          className="rounded-[30px] p-6 sm:p-7 text-white shadow-[0_24px_54px_-24px_rgba(11,14,20,0.65)] border border-white/10 space-y-5"
+          style={{
+            background: activeEmergency
+              ? 'linear-gradient(125deg, #090C12 0%, #3B1321 56%, #881337 100%)'
+              : 'linear-gradient(125deg, #090C12 0%, #111827 52%, #064E3B 100%)',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-white/12 border border-white/20 flex items-center justify-center shrink-0">
+                <Ambulance className="w-7 h-7 text-emerald-300" />
+              </div>
               <div>
-                <h2 style={{ fontSize: 'var(--font-size-xl)', fontWeight: 900, color: '#0B1F3A', margin: 0 }}>
-                  Ambulance Command Console
-                </h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '3px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-primary)' }}>
-                    Ambulance ID: {unitIdentifier}
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                    Ambulance Command Console
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 font-mono text-[11px] font-bold text-emerald-200">
+                    {unitIdentifier}
                   </span>
-                  <span style={{ color: 'var(--color-gray-300)' }}>•</span>
-                  <span style={{ fontSize: '13px', color: 'var(--color-gray-600)' }}>
-                    Driver: <strong>{user?.fullName || 'Active Operator'}</strong>
-                  </span>
+                  {activeEmergency && <StatusBadge status={currentStatus} size="sm" />}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-white/75 mt-1">
+                  <span className="font-mono font-bold text-emerald-200">Ambulance ID: {unitIdentifier}</span>
+                  <span>•</span>
+                  <span>Driver: <strong className="text-white">{user?.fullName || 'Active Operator'}</strong></span>
                   {activeEmergency && (
                     <>
-                      <span style={{ color: 'var(--color-gray-300)' }}>•</span>
-                      <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-critical)' }}>
-                        Emergency ID: SOS-{activeEmergency.id}
-                      </span>
-                      <StatusBadge status={currentStatus} size="sm" />
+                      <span>•</span>
+                      <span className="font-mono font-bold text-rose-200">Emergency ID: SOS-{activeEmergency.id}</span>
                     </>
                   )}
                 </div>
               </div>
             </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            {/* Live GPS Telemetry Connection Status Badge */}
-            <div style={{
-              background: gpsStatus === 'ACTIVE' ? '#ECFDF5' : gpsStatus === 'STALE' ? '#FFFBEB' : gpsStatus === 'CONNECTION_LOST' ? '#FEF2F2' : gpsStatus === 'DENIED' ? '#FEE2E2' : '#F1F5F9',
-              border: `1px solid ${gpsStatus === 'ACTIVE' ? '#A7F3D0' : gpsStatus === 'STALE' ? '#FDE68A' : gpsStatus === 'CONNECTION_LOST' ? '#FECACA' : gpsStatus === 'DENIED' ? '#FCA5A5' : '#CBD5E1'}`,
-              padding: '6px 14px',
-              borderRadius: '20px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '11.5px',
-              fontWeight: 800,
-              color: gpsStatus === 'ACTIVE' ? '#059669' : gpsStatus === 'STALE' ? '#D97706' : gpsStatus === 'CONNECTION_LOST' ? '#DC2626' : gpsStatus === 'DENIED' ? '#DC2626' : '#475569'
-            }}>
-              <span style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: gpsStatus === 'ACTIVE' ? '#10B981' : gpsStatus === 'STALE' ? '#F59E0B' : gpsStatus === 'CONNECTION_LOST' ? '#EF4444' : gpsStatus === 'DENIED' ? '#EF4444' : '#94A3B8',
-                boxShadow: gpsStatus === 'ACTIVE' ? '0 0 8px #10B981' : 'none'
-              }} />
-              <span>
-                {gpsStatus === 'ACTIVE' ? 'LIVE GPS ACTIVE' :
-                  gpsStatus === 'STALE' ? 'STALE GPS (>30s)' :
-                    gpsStatus === 'CONNECTION_LOST' ? 'CONNECTION LOST' :
-                      gpsStatus === 'DENIED' ? 'GPS PERMISSION DENIED' :
-                        gpsStatus === 'UNAVAILABLE' ? 'LOCATION UNAVAILABLE' :
-                          gpsStatus === 'REQUESTING' ? 'ACQUIRING GPS LOCK...' : 'GPS STANDBY'}
-              </span>
-            </div>
-
-            {/* WebSocket Dispatch Broker Badge */}
-            <div style={{
-              background: wsConnected ? 'var(--color-success-bg, #ECFDF5)' : 'var(--color-warning-bg, #FFFBEB)',
-              border: `1px solid ${wsConnected ? 'var(--color-success-border, #A7F3D0)' : 'var(--color-warning-border, #FDE68A)'}`,
-              padding: '6px 12px',
-              borderRadius: '20px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '11px',
-              fontWeight: 700,
-              color: wsConnected ? 'var(--color-success, #059669)' : 'var(--color-warning, #D97706)'
-            }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: wsConnected ? '#10B981' : '#F59E0B' }} />
-              <span>{wsConnected ? 'BROKER CONNECTED' : 'RECONNECTING...'}</span>
-            </div>
 
             <button
               type="button"
               onClick={toggleDriverAvailability}
-              className={`btn btn-sm ${isDriverAvailable ? 'btn-success' : 'btn-secondary'}`}
-              style={{ fontWeight: 800, padding: '7px 14px' }}
               title="Toggle ambulance duty availability"
+              className={`px-5 py-2.5 rounded-full text-xs font-bold cursor-pointer transition-all ${
+                isDriverAvailable
+                  ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-[0_10px_24px_-10px_rgba(52,211,153,0.65)]'
+                  : 'bg-white/15 hover:bg-white/25 text-white border border-white/25'
+              }`}
             >
               {isDriverAvailable ? '✓ ON DUTY / AVAILABLE' : 'BUSY / OUT OF SERVICE'}
             </button>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-white/12">
+            <div className="rounded-[20px] bg-white/8 border border-white/12 p-4">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">Status</div>
+              <div className="font-display text-xl font-semibold text-white mt-1">
+                {activeEmergency ? `Stage ${currentStageIdx + 1}/8` : 'STANDBY'}
+              </div>
+              <div className="text-[11px] text-white/60 mt-0.5 truncate">
+                {activeEmergency ? currentStatus.replace(/_/g, ' ') : 'Resist the urge to test the siren.'}
+              </div>
+            </div>
+
+            <div className="rounded-[20px] bg-white/8 border border-white/12 p-4">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">Incoming Offers</div>
+              <div className="font-display text-2xl font-medium tabular-nums text-white mt-1">{pendingRequests.length}</div>
+              <div className="text-[11px] text-white/60 mt-0.5">
+                {pendingRequests.length > 0 ? 'Tap Accept below' : 'Auto-dispatch armed'}
+              </div>
+            </div>
+
+            <div className="rounded-[20px] bg-white/8 border border-white/12 p-4">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">Distance</div>
+              <div className="font-display text-2xl font-medium tabular-nums text-white mt-1">
+                {activeEmergency ? `${displayRemainingDist} km` : '—'}
+              </div>
+              <div className="text-[11px] text-white/60 mt-0.5">
+                {isHeadingToHospital ? 'To hospital bay' : 'To pickup pin'}
+              </div>
+            </div>
+
+            <div className="rounded-[20px] bg-white/8 border border-white/12 p-4">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">Estimated ETA</div>
+              <div className="font-display text-2xl font-medium tabular-nums text-emerald-300 mt-1">
+                {activeEmergency ? `${displayRemainingEta} min` : '—'}
+              </div>
+              <div className="text-[11px] text-white/60 mt-0.5 flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${gpsStatus === 'ACTIVE' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                <span>
+                  {gpsStatus === 'ACTIVE' ? 'LIVE GPS ACTIVE' :
+                    gpsStatus === 'STALE' ? 'STALE GPS (>30s)' :
+                      gpsStatus === 'CONNECTION_LOST' ? 'CONNECTION LOST' :
+                        gpsStatus === 'DENIED' ? 'GPS DENIED' :
+                          wsConnected ? 'BROKER CONNECTED' : 'RECONNECTING...'}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Driver Notification Banner */}
         {driverNotification && (
           <div
-            className={`alert alert-${driverNotification.type === 'success' ? 'success' : driverNotification.type === 'warning' ? 'warning' : 'critical'}`}
-            style={{
-              marginBottom: 'var(--space-5)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '12px 18px',
-              borderRadius: 'var(--radius-lg)',
-              animation: 'fadeIn 0.2s ease-out'
-            }}
+            className={`px-4 py-3 rounded-xl border flex items-center justify-between gap-3 text-xs font-semibold ${
+              driverNotification.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : driverNotification.type === 'warning'
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '18px' }}>
-                {driverNotification.type === 'success' ? '✓' : driverNotification.type === 'warning' ? '⚠️' : '🚨'}
-              </span>
-              <span style={{ fontSize: '13px', fontWeight: 600 }}>{driverNotification.message}</span>
-            </div>
+            <span>{driverNotification.message}</span>
             <button
+              type="button"
               onClick={() => setDriverNotification(null)}
-              className="btn btn-ghost btn-sm"
-              style={{ color: 'var(--color-gray-500)', fontSize: '16px' }}
+              className="p-1 rounded hover:bg-black/5 cursor-pointer"
+              aria-label="Dismiss notification"
             >
-              ✕
+              <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* Section 12: Incoming Ambulance Requests */}
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '20px' }}>🚑</span>
-              <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 800, color: 'var(--color-critical)', margin: 0 }}>
+        {/* Incoming Ambulance Requests */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Ambulance className="w-4 h-4 text-red-600" />
+              <h3 className="font-display text-sm font-bold text-red-800">
                 Incoming Ambulance Requests
               </h3>
               {pendingRequests.length > 0 && (
-                <span style={{
-                  background: 'var(--color-critical)',
-                  color: '#FFFFFF',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: '12px'
-                }}>
+                <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-bold font-mono">
                   {pendingRequests.length} PENDING
                 </span>
               )}
             </div>
 
             <button
+              type="button"
               onClick={loadDriverData}
               disabled={isRequestsLoading}
-              className="btn btn-ghost btn-sm"
-              style={{ fontSize: '12px', gap: '4px' }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
             >
-              🔄 Refresh
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
             </button>
           </div>
 
-          {/* Loading State */}
           {isRequestsLoading && pendingRequests.length === 0 && (
-            <div style={{
-              padding: 'var(--space-6)',
-              textAlign: 'center',
-              background: '#FFFFFF',
-              borderRadius: 'var(--radius-lg, 12px)',
-              border: '1px solid var(--color-gray-200)',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-            }}>
-              <span className="status-spinner" style={{ width: '24px', height: '24px', borderWidth: '3px', margin: '0 auto 8px', display: 'inline-block' }} />
-              <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-gray-600)', margin: 0 }}>
+            <div className="p-6 text-center bg-white rounded-xl border border-slate-200 space-y-2">
+              <div className="w-6 h-6 border-2 border-slate-200 border-t-teal-700 rounded-full animate-spin mx-auto" />
+              <p className="text-xs font-semibold text-slate-600">
                 Loading incoming ambulance requests...
               </p>
             </div>
           )}
 
-          {/* Error State */}
           {requestsError && !isRequestsLoading && (
-            <div style={{
-              padding: 'var(--space-4)',
-              background: '#FEE2E2',
-              borderRadius: 'var(--radius-lg, 12px)',
-              border: '1px solid #FCA5A5',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>⚠️</span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: '#991B1B' }}>
-                  {requestsError}
-                </span>
+            <div className="p-4 bg-red-50 rounded-xl border border-red-200 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-red-800">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{requestsError}</span>
               </div>
               <button
+                type="button"
                 onClick={loadDriverData}
-                className="btn btn-sm btn-critical"
-                style={{ fontSize: '12px' }}
+                className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
               >
                 Retry
               </button>
             </div>
           )}
 
-          {/* Empty State */}
           {!isRequestsLoading && !requestsError && pendingRequests.length === 0 && (
-            <div
-              className="empty-state"
-              style={{
-                padding: 'var(--space-6)',
-                textAlign: 'center',
-                background: '#FFFFFF',
-                borderRadius: 'var(--radius-lg, 12px)',
-                border: '1px dashed var(--color-gray-300)',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-              }}
-            >
-              <span style={{ fontSize: '32px', display: 'block', marginBottom: '8px' }}>🚑</span>
-              <p style={{ fontSize: '15px', fontWeight: 700, color: 'var(--color-gray-700)', margin: 0 }}>
-                No incoming ambulance requests
-              </p>
-              <p style={{ fontSize: '12.5px', color: 'var(--color-gray-500)', marginTop: '4px', marginBottom: 0 }}>
-                All available ambulance units are currently on standby. Real-time emergency dispatches will appear here automatically.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Truck className="w-5 h-5" />}
+              title="No incoming ambulance requests"
+              message="All available ambulance units are currently on standby. Real-time emergency dispatches will appear here automatically."
+            />
           )}
 
-          {/* Pending Request Cards */}
           {!isRequestsLoading && pendingRequests.length > 0 && pendingRequests.map(req => {
             const reqKey = req.requestId || req.id;
             const isLoading = actionLoadingId === req.id || actionLoadingId === req.requestId;
             return (
               <div
                 key={reqKey}
-                className="incoming-alert-card"
-                style={{
-                  marginBottom: 'var(--space-4)',
-                  background: '#FFFFFF',
-                  border: '2px solid var(--color-critical)',
-                  boxShadow: '0 4px 20px rgba(220, 38, 38, 0.12)'
-                }}
+                className="bg-white border-2 border-red-500 rounded-xl p-5 shadow-md space-y-4"
               >
-                {/* Alert Header */}
-                <div className="incoming-alert-header">
-                  <div className="incoming-alert-title">
-                    <span>🚨</span>
-                    <span>Emergency ID: SOS-{req.emergencyId || req.id} (Request #{req.requestId || req.id})</span>
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-red-100">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-red-600" />
+                    <span className="font-mono text-sm font-bold text-slate-900">
+                      Emergency ID: SOS-{req.emergencyId || req.id} (Request #{req.requestId || req.id})
+                    </span>
                     <StatusBadge status={req.severity || 'CRITICAL'} size="sm" />
                     {req.emergencyType && (
-                      <span style={{
-                        background: '#EFF6FF',
-                        color: '#1D4ED8',
-                        border: '1px solid #BFDBFE',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        padding: '2px 8px',
-                        borderRadius: '4px'
-                      }}>
+                      <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-bold">
                         {req.emergencyType}
                       </span>
                     )}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{
-                      background: 'var(--color-critical)',
-                      color: '#FFFFFF',
-                      fontSize: '11px',
-                      fontWeight: 800,
-                      padding: '3px 8px',
-                      borderRadius: '4px'
-                    }}>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold font-mono">
                       TRIAGE RISK {req.riskScore != null ? req.riskScore : 90}/100
                     </span>
-                    <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>
-                      🕒 {req.requestedAt ? new Date(req.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Just now'}
+                    <span className="text-[11px] font-mono text-slate-500">
+                      {req.requestedAt ? new Date(req.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Just now'}
                     </span>
                   </div>
                 </div>
 
-                {/* Dispatch Details Grid */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: 'var(--space-4)',
-                  marginBottom: 'var(--space-4)',
-                  padding: 'var(--space-3) 0'
-                }}>
-                  {/* Patient Information */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                   <div>
-                    <div className="incoming-alert-item-label">Patient Information</div>
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Patient Information
+                    </p>
+                    <p className="text-sm font-bold text-slate-900 mt-0.5">
                       {req.patientName || 'Emergency Patient'}
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '2px' }}>
+                    </p>
+                    <p className="text-slate-600 mt-0.5">
                       {req.patientAge ? `${req.patientAge} yrs • ` : ''}
                       Blood Group: <strong>{req.patientBloodGroup || 'O+'}</strong>
-                    </div>
+                    </p>
                     {req.patientPhone && (
-                      <div style={{ fontSize: '12px', color: 'var(--color-primary)', marginTop: '2px' }}>
-                        📞 {req.patientPhone}
-                      </div>
+                      <p className="text-emerald-700 font-mono mt-0.5">{req.patientPhone}</p>
                     )}
                   </div>
 
-                  {/* Pickup Address & Coordinates */}
                   <div>
-                    <div className="incoming-alert-item-label">Pickup Address</div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-gray-800)', lineHeight: 1.4 }}>
-                      📍 {req.pickupAddress || req.patientAddress || 'Current GPS Telemetry'}
-                    </div>
-                    <div style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--color-gray-500)', marginTop: '3px' }}>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Pickup Address
+                    </p>
+                    <p className="font-semibold text-slate-800 mt-0.5">
+                      {req.pickupAddress || req.patientAddress || 'Current GPS Telemetry'}
+                    </p>
+                    <p className="text-[11px] font-mono text-slate-500 mt-0.5">
                       Coordinates: {req.pickupLat?.toFixed(4)}, {req.pickupLng?.toFixed(4)}
-                    </div>
+                    </p>
                   </div>
 
-                  {/* Destination Hospital */}
                   <div>
-                    <div className="incoming-alert-item-label">Destination Hospital</div>
-                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-teal)' }}>
-                      🏥 {req.destinationHospital || req.hospitalName || 'Pending Hospital Assignment'}
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--color-gray-500)', marginTop: '2px' }}>
-                      Emergency Trauma & Resuscitation Center
-                    </div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Destination Hospital
+                    </p>
+                    <p className="text-sm font-bold text-emerald-700 mt-0.5">
+                      {req.destinationHospital || req.hospitalName || 'Pending Hospital Assignment'}
+                    </p>
+                    <p className="text-slate-500 mt-0.5">
+                      Emergency Trauma &amp; Resuscitation Center
+                    </p>
                   </div>
 
-                  {/* Distance to pickup */}
                   <div>
-                    <div className="incoming-alert-item-label">Distance to Pickup</div>
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-primary)' }}>
-                      📏 {req.distanceKm != null ? `${req.distanceKm} km` : (req.pickupToHospitalDistanceKm != null ? `${req.pickupToHospitalDistanceKm} km` : 'Unavailable')}
-                    </div>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-teal)', marginTop: '2px' }}>
-                      ⏱️ {req.etaMinutes != null ? `~${req.etaMinutes} min response time` : (req.pickupToHospitalEtaMinutes != null ? `~${req.pickupToHospitalEtaMinutes} min response time` : 'ETA Unavailable')}
-                    </div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Distance to Pickup
+                    </p>
+                    <p className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                      {req.distanceKm != null ? `${req.distanceKm} km` : (req.pickupToHospitalDistanceKm != null ? `${req.pickupToHospitalDistanceKm} km` : 'Unavailable')}
+                    </p>
+                    <p className="font-semibold text-emerald-700 font-mono mt-0.5">
+                      {req.etaMinutes != null ? `~${req.etaMinutes} min response time` : (req.pickupToHospitalEtaMinutes != null ? `~${req.pickupToHospitalEtaMinutes} min response time` : 'ETA Unavailable')}
+                    </p>
                   </div>
                 </div>
 
-                {/* Symptoms & Notes */}
                 {(req.symptoms || req.symptomDescription) && (
-                  <div style={{
-                    background: 'var(--color-gray-50)',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    marginBottom: 'var(--space-4)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    flexWrap: 'wrap'
-                  }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>
+                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-[11px] font-bold uppercase text-slate-500">
                       Reported Symptoms:
                     </span>
                     {(Array.isArray(req.symptoms) ? req.symptoms : [req.symptoms || req.symptomDescription]).map((s, idx) => (
-                      <span key={idx} style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        background: '#FEE2E2',
-                        color: '#991B1B',
-                        padding: '2px 8px',
-                        borderRadius: '12px'
-                      }}>
+                      <span key={idx} className="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[11px] font-semibold">
                         {s}
                       </span>
                     ))}
                     {req.symptomDescription && req.symptomDescription !== req.symptoms && (
-                      <span style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginLeft: '4px' }}>
-                        • {req.symptomDescription}
-                      </span>
+                      <span className="text-slate-600">• {req.symptomDescription}</span>
                     )}
                   </div>
                 )}
 
-                {/* Action Buttons: Accept Request & Reject Request */}
-                <div style={{
-                  display: 'flex',
-                  gap: 'var(--space-3)',
-                  justifyContent: 'flex-end',
-                  alignItems: 'center',
-                  borderTop: '1px solid rgba(220, 38, 38, 0.15)',
-                  paddingTop: 'var(--space-4)',
-                  flexWrap: 'wrap'
-                }}>
-                  {/* Reject Request Action */}
+                <div className="pt-3 border-t border-red-100 flex flex-wrap justify-end gap-2.5">
                   <button
                     type="button"
                     onClick={() => declineDriverRequest(req.requestId || req.id)}
                     disabled={isLoading}
-                    className="btn-dispatch-decline"
                     data-testid="reject-request-btn"
                     aria-label="Reject Request"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
-                    <span aria-hidden="true">✕</span>
+                    <X className="w-3.5 h-3.5" />
                     <span>{isLoading ? 'Processing...' : 'Reject Request'}</span>
                   </button>
 
-                  {/* Accept Request Action */}
                   <button
                     type="button"
                     onClick={() => acceptDriverRequest(req.requestId || req.id)}
                     disabled={isLoading}
-                    className="btn-dispatch-accept"
                     data-testid="accept-request-btn"
                     aria-label="Accept Request"
+                    className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50 shadow-sm"
                   >
-                    {isLoading ? (
-                      <span className="status-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px' }} />
-                    ) : (
-                      <span aria-hidden="true">✓</span>
-                    )}
+                    <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{isLoading ? 'Accepting...' : 'Accept Request'}</span>
                   </button>
                 </div>
@@ -2149,122 +2129,85 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
           })}
         </div>
 
-        {/* Section 13: Active Emergency Response Console */}
+        {/* Active Emergency Response Console */}
         {activeEmergency ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-            {/* Active Response Header Banner */}
-            <div style={{
-              background: '#FFFFFF',
-              border: '2px solid var(--color-teal, #0D9488)',
-              borderRadius: 'var(--radius-xl, 16px)',
-              padding: '16px 20px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '12px',
-              boxShadow: '0 4px 20px rgba(13, 148, 136, 0.12)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '28px' }}>🚑</span>
+          <div className="space-y-4">
+            <div className="bg-white/90 backdrop-blur-xl border border-emerald-300 rounded-[26px] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_14px_34px_-22px_rgba(16,185,129,0.35)]">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Ambulance className="w-5 h-5" />
+                </div>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 900, fontSize: '16px', color: '#0B1F3A' }}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-base font-bold text-slate-900">
                       ACTIVE EMERGENCY DISPATCH: SOS-{activeEmergency.id}
                     </span>
                     <StatusBadge status={activeEmergency.severity || 'CRITICAL'} size="sm" />
                     <StatusBadge status={currentStatus} size="sm" />
                   </div>
-                  <div style={{ fontSize: '13px', color: 'var(--color-gray-600)', marginTop: '3px' }}>
-                    Patient: <strong>{activeEmergency.patientName || activeEmergency.patientUid}</strong> • Destination: <strong>{activeEmergency.hospitalName || activeEmergency.destinationHospital || 'City Emergency Dept'}</strong>
-                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Patient: <strong>{activeEmergency.patientName || activeEmergency.patientUid}</strong> • Destination:{' '}
+                    <strong>{activeEmergency.hospitalName || activeEmergency.destinationHospital || 'City Emergency Dept'}</strong>
+                  </p>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                {/* Start Journey Callout Button if Accepted & Not Yet Started */}
+              <div className="flex flex-wrap items-center gap-2">
                 {(!isJourneyActive || currentStatus === 'ACCEPTED' || currentStatus === 'DRIVER_ACCEPTED') && (
                   <button
                     type="button"
                     onClick={handleStartJourney}
                     disabled={isUpdatingStatus}
-                    className="btn btn-primary"
-                    style={{
-                      fontWeight: 800,
-                      fontSize: '13.5px',
-                      padding: '9px 18px',
-                      background: 'linear-gradient(135deg, #2563EB, #1D4ED8)',
-                      color: '#FFFFFF',
-                      boxShadow: '0 2px 10px rgba(37, 99, 235, 0.35)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
                   >
-                    <span>🚀 Start Live Transit</span>
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Start Live Transit</span>
                   </button>
                 )}
 
-                {/* GPS Simulation Toggle for Dev/Demo */}
                 <button
                   type="button"
                   onClick={() => toggleGpsSimulation(activeEmergency)}
-                  className={`btn btn-sm ${isSimulatingGps ? 'btn-critical' : 'btn-secondary'}`}
-                  style={{ fontWeight: 700, padding: '7px 14px' }}
                   title="Stream simulated movement coordinates along route"
+                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer ${
+                    isSimulatingGps
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                      : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                  }`}
                 >
-                  📡 {isSimulatingGps ? 'Pause GPS Stream' : 'Stream Simulated GPS'}
+                  <Navigation className="w-3.5 h-3.5" />
+                  <span>{isSimulatingGps ? 'Pause GPS Stream' : 'Stream Simulated GPS'}</span>
                 </button>
               </div>
             </div>
 
-            {/* Start Journey Standby Banner if not started */}
             {(!isJourneyActive || currentStatus === 'ACCEPTED' || currentStatus === 'DRIVER_ACCEPTED') && (
-              <div style={{
-                background: '#EFF6FF',
-                border: '1px solid #BFDBFE',
-                borderRadius: 'var(--radius-lg, 12px)',
-                padding: '14px 18px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '22px' }}>📍</span>
+              <div className="bg-sky-50/85 backdrop-blur-xl border border-sky-200 rounded-[24px] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <MapPin className="w-5 h-5 text-sky-700 shrink-0" />
                   <div>
-                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#1D4ED8' }}>
+                    <p className="text-xs font-bold text-sky-950">
                       Dispatch Accepted — Unit Ready for Deployment
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#3B82F6', marginTop: '2px' }}>
+                    </p>
+                    <p className="text-xs text-sky-800">
                       Live GPS telemetry and route navigation activate when you click <strong>Start Journey</strong>.
-                    </div>
+                    </p>
                   </div>
                 </div>
-
                 <button
                   type="button"
                   onClick={handleStartJourney}
                   disabled={isUpdatingStatus}
-                  className="btn btn-primary"
-                  style={{ fontWeight: 800, fontSize: '13px', padding: '8px 16px' }}
+                  className="px-5 py-2 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
                 >
-                  🚀 Start Journey Now
+                  Start Journey Now
                 </button>
               </div>
             )}
 
-            {/* Main Section & Side Panel Grid (Section 6 Layout) */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1.75fr) minmax(320px, 1.25fr)',
-              gap: 'var(--space-5)',
-              alignItems: 'start'
-            }}>
-              {/* Left Column: Interactive Map, 8-Stage Timeline Stepper & Action Controls */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                {/* Interactive Leaflet Tracking Map with custom markers and OSRM driving routes */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+              {/* Left 2 Columns: Map, 8-Stage Timeline, Controls */}
+              <div className="lg:col-span-2 space-y-4">
                 <LiveTrackingMap
                   patientLocation={[activeEmergency.patientLatitude || activeEmergency.latitude || 12.9716, activeEmergency.patientLongitude || activeEmergency.longitude || 77.5946]}
                   hospitalLocation={activeEmergency.hospitalLat && activeEmergency.hospitalLng ? [activeEmergency.hospitalLat, activeEmergency.hospitalLng] : (activeEmergency.hospitalLatitude && activeEmergency.hospitalLongitude ? [activeEmergency.hospitalLatitude, activeEmergency.hospitalLongitude] : [12.9800, 77.6000])}
@@ -2288,77 +2231,44 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                   onRouteCalculated={(data) => setRouteTelemetry(data)}
                 />
 
-                {/* 8-Stage Journey Status Timeline Stepper */}
-                <div className="card" style={{ padding: 'var(--space-4)' }}>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '12px',
-                    flexWrap: 'wrap',
-                    gap: '8px'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '16px' }}>⏱️</span>
-                      <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                        8-Stage Emergency Transit Timeline
-                      </span>
+                {/* 8-Stage Journey Status Stepper */}
+                <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                      <Clock className="w-4 h-4 text-emerald-700" />
+                      <span>8-Stage Emergency Transit Timeline</span>
                     </div>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-primary)' }}>
+                    <span className="text-xs font-semibold text-emerald-700 font-mono">
                       Stage {currentStageIdx + 1} of 8: {stages8[currentStageIdx]?.shortLabel}
                     </span>
                   </div>
 
-                  {/* Visual 8-Step Timeline Strip */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(8, 1fr)',
-                    gap: '4px',
-                    position: 'relative',
-                    marginBottom: '8px'
-                  }}>
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
                     {stages8.map((stg, idx) => {
                       const isPast = idx < currentStageIdx;
                       const isCurrent = idx === currentStageIdx;
                       return (
-                        <div
-                          key={stg.key}
-                          style={{
-                            textAlign: 'center',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            position: 'relative'
-                          }}
-                        >
-                          <div style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '12px',
-                            fontWeight: 800,
-                            background: isPast ? '#059669' : isCurrent ? '#2563EB' : '#F1F5F9',
-                            color: (isPast || isCurrent) ? '#FFFFFF' : '#94A3B8',
-                            border: isCurrent ? '3px solid #BFDBFE' : '1px solid transparent',
-                            boxShadow: isCurrent ? '0 0 10px rgba(37, 99, 235, 0.4)' : 'none',
-                            marginBottom: '4px',
-                            transition: 'all 0.2s ease'
-                          }}>
+                        <div key={stg.key} className="flex flex-col items-center text-center">
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1 ${
+                              isPast
+                                ? 'bg-emerald-600 text-white'
+                                : isCurrent
+                                ? 'bg-blue-600 text-white ring-4 ring-blue-100'
+                                : 'bg-slate-100 text-slate-400'
+                            }`}
+                          >
                             {isPast ? '✓' : stg.icon}
                           </div>
-                          <span style={{
-                            fontSize: '10px',
-                            fontWeight: isCurrent ? 800 : 600,
-                            color: isCurrent ? '#1D4ED8' : isPast ? '#059669' : '#64748B',
-                            lineHeight: 1.2,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            maxWidth: '100%'
-                          }}>
+                          <span
+                            className={`text-[10px] truncate max-w-full ${
+                              isCurrent
+                                ? 'font-bold text-blue-700'
+                                : isPast
+                                ? 'font-semibold text-emerald-700'
+                                : 'text-slate-500'
+                            }`}
+                          >
                             {stg.shortLabel}
                           </span>
                         </div>
@@ -2367,32 +2277,23 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                   </div>
                 </div>
 
-                {/* Dispatch Progression Controls (Action Buttons) */}
-                <div className="card" style={{ padding: 'var(--space-5)' }}>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '14px',
-                    flexWrap: 'wrap',
-                    gap: '8px'
-                  }}>
+                {/* Progression Controls */}
+                <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Dispatch Progression Controls
-                      </div>
-                      <div style={{ fontSize: '13px', color: 'var(--color-gray-700)', marginTop: '2px' }}>
-                        Current Unit Stage: <strong style={{ color: 'var(--color-teal)' }}>{currentStatus.replace(/_/g, ' ')}</strong>
-                      </div>
+                      </p>
+                      <p className="text-xs text-slate-700 mt-0.5">
+                        Current Unit Stage: <strong className="text-emerald-700 font-mono">{currentStatus.replace(/_/g, ' ')}</strong>
+                      </p>
                     </div>
-
-                    <span style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
-                      Click step to transition status across all hospital & guardian monitors
+                    <span className="text-[11px] text-slate-500">
+                      Transitions sync across all hospital &amp; guardian monitors
                     </span>
                   </div>
 
-                  {/* Progression Buttons */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {progressionStages.map((stage) => {
                       const isActive = currentStatus === stage.key;
                       const isNext = nextAllowedStage === stage.key;
@@ -2403,19 +2304,13 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                           type="button"
                           onClick={() => updateAmbulanceStatus(stage.key)}
                           disabled={isDisabled}
-                          className={`btn btn-sm ${isActive ? 'btn-teal' : isNext ? 'btn-primary' : 'btn-secondary'}`}
-                          style={{
-                            padding: '10px 8px',
-                            fontSize: '12px',
-                            fontWeight: (isActive || isNext) ? 800 : 600,
-                            border: isActive ? '2px solid var(--color-teal, #0D9488)' : isNext ? '2px solid var(--color-primary)' : '1px solid var(--color-gray-200)',
-                            background: isActive ? 'var(--color-teal-bg, #F0FDFA)' : isNext ? '#EFF6FF' : 'white',
-                            color: isActive ? 'var(--color-teal, #0D9488)' : isNext ? 'var(--color-primary)' : 'var(--color-gray-400)',
-                            boxShadow: isActive ? '0 0 10px rgba(13, 148, 136, 0.25)' : isNext ? '0 2px 8px rgba(37, 99, 235, 0.2)' : 'none',
-                            opacity: (!isActive && !isNext) ? 0.6 : 1,
-                            cursor: isDisabled ? 'not-allowed' : 'pointer',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className={`px-3 py-3 rounded-2xl text-xs transition-all ${
+                            isActive
+                              ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-bold'
+                              : isNext
+                              ? 'border-2 border-[#0B0E14] bg-[#0B0E14] text-white font-bold cursor-pointer shadow-sm'
+                              : 'border border-slate-100 bg-slate-50/70 text-slate-400 font-medium opacity-70 cursor-not-allowed'
+                          }`}
                         >
                           {stage.label}
                         </button>
@@ -2425,214 +2320,221 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
                 </div>
               </div>
 
-              {/* Right Column: Side Information Panel (Section 6 Layout) */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                {/* 1. Live Route & Navigation Telemetry Card */}
-                <div className="card" style={{ padding: 'var(--space-4)', borderTop: '4px solid #2563EB' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '18px' }}>🧭</span>
-                      <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
-                        Live Route Navigation Telemetry
-                      </h4>
-                    </div>
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#2563EB', background: '#EFF6FF', padding: '2px 8px', borderRadius: '12px' }}>
+              {/* Right Column: Side Info Panels */}
+              <div className="space-y-4">
+                <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] p-5 space-y-3 shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)]">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-display text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Navigation className="w-4 h-4 text-emerald-700" />
+                      <span>Live Route Navigation Telemetry</span>
+                    </h4>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
                       OSRM ROUTING
                     </span>
                   </div>
 
-                  {/* Primary Target Metric Banner */}
-                  <div style={{
-                    background: '#F8FAFC',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: '10px',
-                    padding: '12px',
-                    marginBottom: '12px',
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: '8px'
-                  }}>
+                  <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-[18px] bg-slate-50/80 border border-slate-100">
                     <div>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+                      <p className="text-[10px] font-bold uppercase text-slate-500">
                         {isHeadingToHospital ? 'Distance to Hospital' : 'Distance to Patient'}
-                      </div>
-                      <div style={{ fontSize: '20px', fontWeight: 900, color: '#0B1F3A', marginTop: '2px' }}>
-                        📏 {displayRemainingDist != null ? `${displayRemainingDist} km` : 'Calculating...'}
-                      </div>
+                      </p>
+                      <p className="font-mono text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                        {displayRemainingDist != null ? `${displayRemainingDist} km` : 'Calculating...'}
+                      </p>
                     </div>
                     <div>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+                      <p className="text-[10px] font-bold uppercase text-slate-500">
                         Estimated Time (ETA)
-                      </div>
-                      <div style={{ fontSize: '20px', fontWeight: 900, color: '#0D9488', marginTop: '2px' }}>
-                        ⏱️ {displayRemainingEta != null ? `~${displayRemainingEta} min` : 'Calculating...'}
-                      </div>
+                      </p>
+                      <p className="font-mono text-lg font-bold text-emerald-700 tabular-nums mt-0.5">
+                        {displayRemainingEta != null ? `~${displayRemainingEta} min` : 'Calculating...'}
+                      </p>
                     </div>
                   </div>
 
-                  {/* Journey Distance Breakdown */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                      <span style={{ color: '#64748B' }}>Ambulance ➔ Patient:</span>
-                      <span style={{ fontWeight: 800, color: '#0F172A' }}>
+                  <div className="divide-y divide-slate-100 text-xs">
+                    <div className="py-1.5 flex justify-between">
+                      <span className="text-slate-500">Ambulance ➔ Patient:</span>
+                      <span className="font-mono font-semibold text-slate-900">
                         {displayDistToPat} km (~{displayEtaToPat} min)
                       </span>
                     </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                      <span style={{ color: '#64748B' }}>Patient ➔ Hospital:</span>
-                      <span style={{ fontWeight: 800, color: '#0F172A' }}>
+                    <div className="py-1.5 flex justify-between">
+                      <span className="text-slate-500">Patient ➔ Hospital:</span>
+                      <span className="font-mono font-semibold text-slate-900">
                         {displayDistPatToHosp} km (~{displayEtaPatToHosp} min)
                       </span>
                     </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                      <span style={{ color: '#64748B', fontWeight: 700 }}>Total Journey Distance:</span>
-                      <span style={{ fontWeight: 800, color: '#2563EB' }}>
-                        {displayTotalDist} km
+                    <div className="py-1.5 flex justify-between">
+                      <span className="text-slate-600 font-semibold">Total Journey Distance:</span>
+                      <span className="font-mono font-bold text-blue-700">{displayTotalDist} km</span>
+                    </div>
+                    <div className="py-1.5 flex justify-between">
+                      <span className="text-slate-600 font-semibold">Total Journey ETA:</span>
+                      <span className="font-mono font-bold text-emerald-700">~{displayTotalEta} min</span>
+                    </div>
+                    <div className="pt-1.5 flex justify-between">
+                      <span className="text-slate-500">Last GPS Telemetry Fix:</span>
+                      <span className="font-mono text-[11px] font-semibold text-slate-700">
+                        {lastGpsTimestamp ? lastGpsTimestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : (currentAmbulance?.latitude ? 'Live Satellite Link' : 'Waiting for GPS fix...')}
                       </span>
                     </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                      <span style={{ color: '#64748B', fontWeight: 700 }}>Total Journey ETA:</span>
-                      <span style={{ fontWeight: 800, color: '#0D9488' }}>
-                        ~{displayTotalEta} min
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '4px' }}>
-                      <span style={{ color: '#64748B' }}>Last GPS Telemetry Fix:</span>
-                      <span style={{ fontWeight: 700, color: '#475569', fontFamily: 'monospace', fontSize: '11.5px' }}>
-                        🕒 {lastGpsTimestamp ? lastGpsTimestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : (currentAmbulance?.latitude ? 'Live Satellite Link' : 'Waiting for GPS fix...')}
-                      </span>
-                    </div>
-
-                    {gpsError && (
-                      <div style={{
-                        marginTop: '6px',
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        background: '#FEE2E2',
-                        color: '#991B1B',
-                        fontSize: '11px',
-                        fontWeight: 600
-                      }}>
-                        ⚠️ {gpsError}
-                      </div>
-                    )}
                   </div>
+
+                  {gpsError && (
+                    <div className="p-2 rounded-lg bg-red-50 border border-red-200 text-[11px] font-semibold text-red-700">
+                      ⚠️ {gpsError}
+                    </div>
+                  )}
                 </div>
 
-                {/* 2. Patient Details Card */}
-                <div className="card" style={{ padding: 'var(--space-4)', borderTop: '4px solid var(--color-critical)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '18px' }}>👤</span>
-                      <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
-                        Emergency Patient Details
-                      </h4>
-                    </div>
-                    <span style={{
-                      background: 'var(--color-critical)',
-                      color: '#FFFFFF',
-                      fontSize: '10.5px',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '10px'
-                    }}>
+                {/* Patient Details Card */}
+                <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] p-5 space-y-2.5 text-xs shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)]">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-display text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <User className="w-4 h-4 text-red-600" />
+                      <span>Emergency Patient Details</span>
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold font-mono">
                       TRIAGE RISK {activeEmergency.riskScore || 90}/100
                     </span>
                   </div>
-
-                  <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+                  <p className="text-sm font-bold text-slate-900">
                     {activeEmergency.patientName || activeEmergency.patientUid || 'Emergency Patient'}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '2px' }}>
+                  </p>
+                  <p className="text-slate-600">
                     {activeEmergency.patientAge ? `${activeEmergency.patientAge} years old • ` : ''}
                     Blood Group: <strong>{activeEmergency.patientBloodGroup || 'O+'}</strong>
-                  </div>
-
+                  </p>
                   {activeEmergency.patientPhone && (
-                    <div style={{ fontSize: '12px', color: 'var(--color-primary)', marginTop: '4px' }}>
-                      📞 Emergency Contact: <strong>{activeEmergency.patientPhone}</strong>
-                    </div>
+                    <p className="text-emerald-700 font-mono">
+                      Emergency Contact: <strong>{activeEmergency.patientPhone}</strong>
+                    </p>
                   )}
-
-                  {/* Pickup Address */}
-                  <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #F1F5F9' }}>
-                    <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>
-                      📍 Patient Pickup Location
-                    </div>
-                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--color-gray-800)', marginTop: '2px', lineHeight: 1.35 }}>
+                  <div className="pt-2 border-t border-slate-100">
+                    <p className="text-[10px] font-bold uppercase text-slate-500">Patient Pickup Location</p>
+                    <p className="font-semibold text-slate-800 mt-0.5">
                       {activeEmergency.pickupAddress || 'Current GPS Telemetry'}
-                    </div>
-                    <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#64748B', marginTop: '2px' }}>
+                    </p>
+                    <p className="text-[11px] font-mono text-slate-500 mt-0.5">
                       GPS: {activeEmergency.latitude?.toFixed(4)}, {activeEmergency.longitude?.toFixed(4)}
-                    </div>
+                    </p>
                   </div>
-
-                  {/* Symptoms */}
                   {(activeEmergency.symptoms || activeEmergency.symptomDescription) && (
-                    <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #F1F5F9' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>
-                        Reported Emergency Signs
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--color-critical)', fontWeight: 700, marginTop: '2px' }}>
+                    <div className="pt-2 border-t border-slate-100">
+                      <p className="text-[10px] font-bold uppercase text-slate-500">Reported Emergency Signs</p>
+                      <p className="font-semibold text-red-700 mt-0.5">
                         {activeEmergency.symptoms || activeEmergency.symptomDescription}
-                      </div>
+                      </p>
                     </div>
                   )}
                 </div>
 
-                {/* 3. Destination Hospital Card */}
-                <div className="card" style={{ padding: 'var(--space-4)', borderTop: '4px solid var(--color-teal)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '18px' }}>🏥</span>
-                    <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
-                      Destination Hospital
-                    </h4>
-                  </div>
-
-                  <div style={{ fontSize: '14px', fontWeight: 900, color: 'var(--color-teal)' }}>
+                {/* Destination Hospital Card */}
+                <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] p-5 space-y-1.5 text-xs shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)]">
+                  <h4 className="font-display text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-emerald-700" />
+                    <span>Destination Hospital</span>
+                  </h4>
+                  <p className="text-sm font-bold text-emerald-700">
                     {activeEmergency.hospitalName || activeEmergency.destinationHospital || 'City General Hospital'}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '2px' }}>
-                    Emergency Trauma & Resuscitation Center
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--color-gray-500)', marginTop: '4px' }}>
-                    📍 {activeEmergency.hospitalAddress || 'City Emergency Trauma Center, Medical Ward'}
-                  </div>
+                  </p>
+                  <p className="text-slate-600">Emergency Trauma &amp; Resuscitation Center</p>
+                  <p className="text-slate-500">
+                    {activeEmergency.hospitalAddress || 'City Emergency Trauma Center, Medical Ward'}
+                  </p>
                   {activeEmergency.hospitalLat && (
-                    <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#64748B', marginTop: '2px' }}>
+                    <p className="text-[11px] font-mono text-slate-500">
                       Coordinates: {activeEmergency.hospitalLat?.toFixed(4)}, {activeEmergency.hospitalLng?.toFixed(4)}
-                    </div>
+                    </p>
                   )}
                 </div>
 
-                {/* 4. Ambulance & Driver Card */}
-                <div className="card" style={{ padding: 'var(--space-4)', borderTop: '4px solid #64748B' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '18px' }}>📋</span>
-                    <h4 style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
-                      Assigned Ambulance Unit
-                    </h4>
+                {/* Assigned Ambulance Unit Card */}
+                <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] p-5 space-y-1.5 text-xs shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)]">
+                  <h4 className="font-display text-xs font-bold text-slate-900 flex items-center gap-1.5 mb-2">
+                    <Truck className="w-4 h-4 text-slate-600" />
+                    <span>Assigned Ambulance Unit</span>
+                  </h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Unit Identifier:</span>
+                    <span className="font-mono font-bold text-slate-900">{unitIdentifier}</span>
                   </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Driver / Operator:</span>
+                    <span className="font-semibold text-slate-900">{user?.fullName || 'Active Operator'}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Vehicle Class:</span>
+                    <span className="text-slate-700">Type-D ACLS Life Support</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Duty Readiness:</span>
+                    <span className="font-bold text-emerald-700">ACTIVE ON DUTY</span>
+                  </div>
+                </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ color: '#64748B' }}>Unit Identifier:</span>
-                    <span style={{ fontWeight: 800, color: '#0B1F3A' }}>{unitIdentifier}</span>
+                {/* Prehospital Handoff Notes */}
+                <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] p-5 space-y-2.5 shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)]">
+                  <h4 className="font-display text-xs font-bold text-slate-900">
+                    Prehospital Handoff Notes
+                  </h4>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Prehospital Vitals
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., HR 118, SpO2 92%, BP 145/90"
+                      value={handoffForm.prehospitalVitals}
+                      onChange={(e) => setHandoffForm((p) => ({ ...p, prehospitalVitals: e.target.value }))}
+                      className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                    />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ color: '#64748B' }}>Driver / Operator:</span>
-                    <span style={{ fontWeight: 700, color: '#0B1F3A' }}>{user?.fullName || 'Active Operator'}</span>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Interventions Administered
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., O2 4L/min nasal cannula, IV line"
+                      value={handoffForm.interventions}
+                      onChange={(e) => setHandoffForm((p) => ({ ...p, interventions: e.target.value }))}
+                      className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                    />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
-                    <span style={{ color: '#64748B' }}>Vehicle Class:</span>
-                    <span style={{ fontWeight: 600, color: '#475569' }}>Type-D ACLS Life Support</span>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Receiving Bay Handover Notes
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="Clinical observations for ER receiving team..."
+                      value={handoffForm.handoverNotes}
+                      onChange={(e) => setHandoffForm((p) => ({ ...p, handoverNotes: e.target.value }))}
+                      className="w-full px-3.5 py-2 rounded-2xl border border-slate-200 bg-slate-50/70 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                    />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px' }}>
-                    <span style={{ color: '#64748B' }}>Duty Readiness:</span>
-                    <span style={{ fontWeight: 800, color: '#059669' }}>ACTIVE ON DUTY</span>
+                  {handoffMsg && (
+                    <p className="text-[11px] font-bold text-emerald-700">{handoffMsg}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={handoffSaving}
+                      onClick={() => saveHandoffNotes(activeEmergency.id, false)}
+                      className="px-4 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      Save Notes
+                    </button>
+                    <button
+                      type="button"
+                      disabled={handoffSaving}
+                      onClick={() => saveHandoffNotes(activeEmergency.id, true)}
+                      className="px-4 py-1.5 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      ✓ Log Hospital Handoff
+                    </button>
                   </div>
                 </div>
               </div>
@@ -2641,7 +2543,7 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
         ) : (
           pendingRequests.length === 0 && (
             <EmptyState
-              icon="🚑"
+              icon={<Ambulance className="w-5 h-5" />}
               title="No Active Emergency Dispatches"
               message="Your ambulance unit is in active service and listening for emergency dispatch broadcasts on the network."
             />
@@ -2651,151 +2553,140 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
     );
   };
 
-  // ==========================================================================
-  // 4. ADMIN / SYSTEM ADMIN VIEW
-  // ==========================================================================
   const renderAdminView = () => {
     return (
-      <div>
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-          <h2 style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+      <div className="space-y-6">
+        <div>
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
             System Administration Portal
           </h2>
-          <p style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-gray-500)', marginTop: '2px' }}>
+          <p className="text-sm text-slate-500 mt-0.5">
             Hospital infrastructure, medical registry, and SOS audit logs
           </p>
         </div>
 
         {activeTab === 'hospitals' && (
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">Hospital Registry</h3>
+          <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200">
+              <h3 className="font-display text-sm font-bold text-slate-900">Hospital Registry</h3>
             </div>
-            <div className="card-content">
-              <div className="table-wrapper">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Hospital Name</th>
-                      <th>Coordinates</th>
-                      <th>Beds Capacity</th>
-                      <th>Active Specialists</th>
-                      <th>Emergency Rating</th>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-semibold">
+                    <th className="py-3 px-4">Hospital Name</th>
+                    <th className="py-3 px-4">Coordinates</th>
+                    <th className="py-3 px-4">Beds Capacity</th>
+                    <th className="py-3 px-4">Active Specialists</th>
+                    <th className="py-3 px-4">Emergency Rating</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {hospitals.map(h => (
+                    <tr key={h.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-bold text-slate-900">{h.name}</td>
+                      <td className="py-3 px-4 font-mono text-slate-600">{h.lat?.toFixed(4)}, {h.lng?.toFixed(4)}</td>
+                      <td className="py-3 px-4 font-mono">{h.availableBeds} / {h.totalBeds} beds</td>
+                      <td className="py-3 px-4 font-mono">{h.availableDoctors} / {h.totalDoctors} available</td>
+                      <td className="py-3 px-4 font-bold text-amber-700">★ {h.rating}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {hospitals.map(h => (
-                      <tr key={h.id}>
-                        <td style={{ fontWeight: 800 }}>{h.name}</td>
-                        <td style={{ fontFamily: 'monospace' }}>{h.lat?.toFixed(4)}, {h.lng?.toFixed(4)}</td>
-                        <td>{h.availableBeds} / {h.totalBeds} beds</td>
-                        <td>{h.availableDoctors} / {h.totalDoctors} available</td>
-                        <td style={{ fontWeight: 700, color: 'var(--color-warning)' }}>★ {h.rating}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
 
         {activeTab === 'doctors' && (
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">Specialist Directory</h3>
+          <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200">
+              <h3 className="font-display text-sm font-bold text-slate-900">Specialist Directory</h3>
             </div>
-            <div className="card-content">
-              <div className="table-wrapper">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Doctor</th>
-                      <th>Specialty</th>
-                      <th>Associated Hospital</th>
-                      <th>Duty Status</th>
-                      <th>Emergency Availability</th>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-semibold">
+                    <th className="py-3 px-4">Doctor</th>
+                    <th className="py-3 px-4">Specialty</th>
+                    <th className="py-3 px-4">Associated Hospital</th>
+                    <th className="py-3 px-4">Duty Status</th>
+                    <th className="py-3 px-4">Emergency Availability</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {doctors.map(d => (
+                    <tr key={d.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-semibold text-slate-900">{d.name}</td>
+                      <td className="py-3 px-4 text-slate-600">{d.specialization}</td>
+                      <td className="py-3 px-4 text-slate-600">Hospital {d.hospitalId}</td>
+                      <td className="py-3 px-4"><StatusBadge status={d.onDuty ? 'ON' : 'OFF'} size="sm" /></td>
+                      <td className="py-3 px-4"><StatusBadge status={d.availableForEmergency ? 'FREE' : 'BUSY'} size="sm" /></td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {doctors.map(d => (
-                      <tr key={d.id}>
-                        <td style={{ fontWeight: 700 }}>{d.name}</td>
-                        <td>{d.specialization}</td>
-                        <td>Hospital {d.hospitalId}</td>
-                        <td><StatusBadge status={d.onDuty ? 'ON' : 'OFF'} size="sm" /></td>
-                        <td><StatusBadge status={d.availableForEmergency ? 'FREE' : 'BUSY'} size="sm" /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
 
         {activeTab === 'ambulances' && (
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">Fleet Units</h3>
+          <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200">
+              <h3 className="font-display text-sm font-bold text-slate-900">Fleet Units</h3>
             </div>
-            <div className="card-content">
-              <div className="table-wrapper">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Unit ID</th>
-                      <th>GPS Coordinates</th>
-                      <th>Status</th>
-                      <th>Station</th>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-semibold">
+                    <th className="py-3 px-4">Unit ID</th>
+                    <th className="py-3 px-4">GPS Coordinates</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Station</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {ambulances.map(a => (
+                    <tr key={a.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900">{a.unitId}</td>
+                      <td className="py-3 px-4 font-mono text-slate-600">{a.latitude?.toFixed(4)}, {a.longitude?.toFixed(4)}</td>
+                      <td className="py-3 px-4"><StatusBadge status={a.status || 'AVAILABLE'} size="sm" /></td>
+                      <td className="py-3 px-4 text-slate-700">{a.hospitalName || 'Base Depot'}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {ambulances.map(a => (
-                      <tr key={a.id}>
-                        <td style={{ fontWeight: 800 }}>{a.unitId}</td>
-                        <td style={{ fontFamily: 'monospace' }}>{a.latitude?.toFixed(4)}, {a.longitude?.toFixed(4)}</td>
-                        <td><StatusBadge status={a.status || 'AVAILABLE'} size="sm" /></td>
-                        <td>{a.hospitalName || 'Base Depot'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
 
         {activeTab === 'logs' && (
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">System SOS Logs</h3>
+          <div className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200">
+              <h3 className="font-display text-sm font-bold text-slate-900">System SOS Logs</h3>
             </div>
-            <div className="card-content">
-              <div className="table-wrapper">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>SOS ID</th>
-                      <th>Patient UID</th>
-                      <th>Severity</th>
-                      <th>Department</th>
-                      <th>Status</th>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-semibold">
+                    <th className="py-3 px-4">SOS ID</th>
+                    <th className="py-3 px-4">Patient UID</th>
+                    <th className="py-3 px-4">Severity</th>
+                    <th className="py-3 px-4">Department</th>
+                    <th className="py-3 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {emergencies.map(e => (
+                    <tr key={e.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900">SOS-{e.id}</td>
+                      <td className="py-3 px-4 font-mono text-slate-700">{e.patientUid}</td>
+                      <td className="py-3 px-4"><StatusBadge status={e.severity} size="sm" /></td>
+                      <td className="py-3 px-4 text-slate-700">{e.requiredDepartment || 'Trauma'}</td>
+                      <td className="py-3 px-4"><StatusBadge status={e.status} size="sm" /></td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {emergencies.map(e => (
-                      <tr key={e.id}>
-                        <td style={{ fontWeight: 800 }}>SOS-{e.id}</td>
-                        <td>{e.patientUid}</td>
-                        <td><StatusBadge status={e.severity} size="sm" /></td>
-                        <td>{e.requiredDepartment || 'Trauma'}</td>
-                        <td><StatusBadge status={e.status} size="sm" /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
@@ -2803,29 +2694,46 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
     );
   };
 
+  const roleTabs =
+    role === 'DOCTOR'
+      ? [{ key: 'cases', label: 'Doctor Cases', icon: Stethoscope, badge: pendingAssessments.length }]
+      : role === 'HOSPITAL_ADMIN'
+      ? [
+          { key: 'queue', label: 'Command Center', icon: ShieldAlert, badge: activeEmergencies.length },
+          { key: 'resources', label: 'Hospital Resources', icon: BedDouble },
+        ]
+      : role === 'AMBULANCE_DRIVER'
+      ? [{ key: 'requests', label: 'Ambulance Console', icon: Ambulance, badge: pendingRequests.length }]
+      : [
+          { key: 'hospitals', label: 'Hospitals', icon: Building2 },
+          { key: 'doctors', label: 'Doctors', icon: Stethoscope },
+          { key: 'ambulances', label: 'Ambulances', icon: Ambulance },
+          { key: 'logs', label: 'Logs', icon: Activity },
+        ];
+
+  const roleLabel =
+    role === 'DOCTOR'
+      ? 'Physician Portal'
+      : role === 'AMBULANCE_DRIVER'
+      ? 'EMS Dispatch Unit'
+      : role === 'HOSPITAL_ADMIN'
+      ? 'Hospital Command'
+      : 'Healthcare Command';
+
   return (
-    <DashboardLayout
-      title={
-        role === 'DOCTOR'
-          ? 'Physician Emergency Portal'
-          : role === 'AMBULANCE_DRIVER'
-            ? 'Ambulance Command Console'
-            : role === 'HOSPITAL_ADMIN'
-              ? (activeTab === 'resources' ? 'Hospital Command Center — Resources' : 'Hospital Command Center — SOS Queue')
-              : 'System Admin Portal'
-      }
-      user={user}
-      wsConnected={wsConnected}
-      activeSubtab={activeTab}
-      onSelectSubtab={switchTab}
+    <RoleShell
+      tabs={roleTabs}
+      activeTab={activeTab}
+      onSelectTab={switchTab}
       onLogout={handleDriverLogout}
+      wsConnected={wsConnected}
+      roleLabel={roleLabel}
     >
       {role === 'DOCTOR' && renderDoctorView()}
       {role === 'HOSPITAL_ADMIN' && renderHospitalAdminView()}
       {role === 'AMBULANCE_DRIVER' && renderDriverView()}
       {(role === 'ADMIN' || role === 'SYSTEM_ADMIN') && renderAdminView()}
 
-      {/* Doctor Assessment Modal */}
       <DoctorAssessmentModal
         isOpen={isAssessmentModalOpen}
         onClose={closeAssessmentModal}
@@ -2836,17 +2744,113 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
         doctorId={user?.doctorId || user?.id}
       />
 
+      {/* Patient Vital Thresholds Modal */}
+      {thresholdsModalPatient && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+          onClick={() => setThresholdsModalPatient(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] max-w-lg w-full shadow-2xl overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h3 className="font-display text-base font-bold text-slate-900">
+                Custom Vital Thresholds — {thresholdsModalPatient}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setThresholdsModalPatient(null)}
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={savePatientThresholds} className="p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Min HR (bpm)</label>
+                  <input type="number" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="48" value={thresholdForm.minHr} onChange={e => setThresholdForm(p => ({ ...p, minHr: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max HR (bpm)</label>
+                  <input type="number" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="120" value={thresholdForm.maxHr} onChange={e => setThresholdForm(p => ({ ...p, maxHr: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Min SpO2 (%)</label>
+                  <input type="number" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="91" value={thresholdForm.minSpo2} onChange={e => setThresholdForm(p => ({ ...p, minSpo2: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Temp (°C)</label>
+                  <input type="number" step="0.1" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="38.4" value={thresholdForm.maxTemp} onChange={e => setThresholdForm(p => ({ ...p, maxTemp: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Min Systolic BP</label>
+                  <input type="number" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="90" value={thresholdForm.minSystolicBp} onChange={e => setThresholdForm(p => ({ ...p, minSystolicBp: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Systolic BP</label>
+                  <input type="number" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="150" value={thresholdForm.maxSystolicBp} onChange={e => setThresholdForm(p => ({ ...p, maxSystolicBp: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Glucose (mg/dL)</label>
+                  <input type="number" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="220" value={thresholdForm.maxGlucose} onChange={e => setThresholdForm(p => ({ ...p, maxGlucose: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Max Resp. Rate</label>
+                  <input type="number" className="w-full px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/70 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-200" placeholder="24" value={thresholdForm.maxRespiratoryRate} onChange={e => setThresholdForm(p => ({ ...p, maxRespiratoryRate: e.target.value }))} />
+                </div>
+              </div>
+              {thresholdMsg && <p className="text-xs font-bold text-emerald-700">{thresholdMsg}</p>}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setThresholdsModalPatient(null)}
+                  className="px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={thresholdSaving}
+                  className="px-5 py-2 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {thresholdSaving ? 'Saving...' : 'Save Thresholds'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Patient Details Modal */}
       {isPatientDetailsModalOpen && patientDetailsEmergencyId && (
-        <div className="modal-backdrop modal-overlay" onClick={closePatientDetailsModal} style={{ zIndex: 10000 }}>
-          <div className="modal-card modal-content" style={{ maxWidth: '900px', width: '92%', maxHeight: '88vh', overflow: 'auto', zIndex: 10001 }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--color-gray-200)' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+          onClick={closePatientDetailsModal}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] max-w-4xl w-full max-h-[88vh] overflow-auto shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 sticky top-0 z-10">
+              <h3 className="font-display text-base font-bold text-slate-900">
                 Patient Clinical Profile - Emergency SOS-{patientDetailsEmergencyId}
               </h3>
-              <button onClick={closePatientDetailsModal} className="btn btn-ghost" style={{ padding: '4px 8px' }} data-testid="close-patient-details-btn">✕ Close</button>
+              <button
+                type="button"
+                onClick={closePatientDetailsModal}
+                data-testid="close-patient-details-btn"
+                className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                ✕ Close
+              </button>
             </div>
-            <div className="modal-body" style={{ padding: '20px' }}>
+            <div className="p-5">
               <EmergencyDetails emergencyId={patientDetailsEmergencyId} revision={revision} />
             </div>
           </div>
@@ -2855,53 +2859,61 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
 
       {/* Resolve Emergency Confirmation Modal */}
       {isResolveModalOpen && resolvingEmergencyId && (
-        <div className="modal-backdrop modal-overlay" onClick={() => !isResolving && setIsResolveModalOpen(false)} style={{ zIndex: 10000 }}>
-          <div className="modal-card modal-content" style={{ maxWidth: '520px', width: '92%', zIndex: 10001 }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header" style={{ background: 'var(--color-success-bg)', borderBottom: '1px solid rgba(16, 185, 129, 0.2)', padding: '16px 20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '24px' }}>🏁</span>
-                <h3 className="modal-title" style={{ color: 'var(--color-success)', margin: 0, fontSize: '18px', fontWeight: 800 }}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
+          onClick={() => !isResolving && setIsResolveModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] max-w-lg w-full shadow-2xl overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+                <h3 className="font-display text-base font-bold text-emerald-900">
                   Resolve Emergency SOS-{resolvingEmergencyId}
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => !isResolving && setIsResolveModalOpen(false)}
-                className="btn btn-ghost btn-sm"
                 disabled={isResolving}
-                style={{ padding: '4px 8px' }}
+                className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="modal-body" style={{ padding: '20px' }}>
-              <p style={{ fontSize: '14px', color: 'var(--color-gray-800)', lineHeight: 1.5, margin: 0, fontWeight: 600 }}>
+            <div className="p-5 space-y-3">
+              <p className="text-sm font-semibold text-slate-900">
                 Are you sure you want to mark this emergency as <strong>RESOLVED</strong>?
               </p>
-              <div style={{ marginTop: '12px', padding: '12px', background: 'var(--color-gray-50)', border: '1px solid var(--color-gray-200)', borderRadius: 'var(--radius-md)', fontSize: '12px', color: 'var(--color-gray-600)', lineHeight: 1.4 }}>
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
                 This clinical action will record the emergency as <strong>RESOLVED</strong> in MySQL, release assigned hospital beds and doctor duty capacity, finalize the workflow timeline, and notify the family and command center.
               </div>
               {resolveError && (
-                <div style={{ marginTop: '12px', padding: '10px 14px', background: 'var(--color-critical-bg)', border: '1px solid var(--color-critical-border)', color: 'var(--color-critical)', borderRadius: 'var(--radius-md)', fontSize: '12px', fontWeight: 700 }}>
-                  ⚠️ {resolveError}
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{resolveError}</span>
                 </div>
               )}
             </div>
-            <div className="modal-footer" style={{ padding: '14px 20px', borderTop: '1px solid var(--color-gray-200)', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsResolveModalOpen(false)}
-                className="btn btn-secondary"
                 disabled={isResolving}
+                className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmResolveCase}
-                className="btn btn-success"
-                style={{ fontWeight: 800 }}
                 disabled={isResolving}
                 data-testid="confirm-resolve-btn"
+                className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {isResolving ? 'Resolving...' : '✓ Confirm & Resolve Emergency'}
               </button>
@@ -2909,7 +2921,7 @@ const HealthcareDashboardInner = ({ searchParams, setSearchParams }) => {
           </div>
         </div>
       )}
-    </DashboardLayout>
+    </RoleShell>
   );
 };
 

@@ -51,6 +51,21 @@ public class EmergencyWorkflowService {
     private final AmbulanceRequestRepository ambulanceRequestRepository;
     private final HospitalAssignmentRepository hospitalAssignmentRepository;
 
+    @Autowired(required = false)
+    private BedAllocationRepository bedAllocationRepository;
+
+    @Autowired(required = false)
+    private com.vitaguard.backend_java.user.NotificationService notificationService;
+
+    @Autowired(required = false)
+    private com.vitaguard.backend_java.medical.MedicalHistoryRepository medicalHistoryRepository;
+
+    @org.springframework.beans.factory.annotation.Value("${vitaguard.demo.prefer-demo-accounts:false}")
+    private boolean preferDemoAccounts;
+
+    @org.springframework.beans.factory.annotation.Value("${vitaguard.workflow.auto-dispatch:true}")
+    private boolean autoDispatch;
+
     public EmergencyWorkflowService(
             EmergencyRequestRepository emergencyRepository,
             EmergencyEventRepository eventRepository,
@@ -153,7 +168,7 @@ public class EmergencyWorkflowService {
         // Step 3: Rank & Assign Nearest Suitable Hospital
         List<HospitalRecommendation> recommendations = recommendationService.getRecommendations(request.getLatitude(), request.getLongitude(), department);
         if (!recommendations.isEmpty()) {
-            HospitalRecommendation bestRec = recommendations.get(0);
+            HospitalRecommendation bestRec = selectPreferredHospital(recommendations);
             Hospital hospital = bestRec.getHospital();
             request.setHospitalId(hospital.getId());
             request.setStatus("PENDING_HOSPITAL_ACCEPTANCE");
@@ -179,10 +194,25 @@ public class EmergencyWorkflowService {
                 "Awaiting Hospital Acceptance",
                 request.getHospitalId() != null ? getHospitalName(request.getHospitalId()) : "TBD"
         );
+        if (notificationService != null) {
+            notificationService.notifyPatientAndFamily(
+                    request,
+                    "critical",
+                    "SOS Triggered: " + request.getSeverity(),
+                    "Emergency #" + request.getId() + " routed to " + (request.getHospitalId() != null ? getHospitalName(request.getHospitalId()) : "nearest hospital") + "."
+            );
+        }
         logEvent(request.getId(), "FAMILY_NOTIFIED", "Family members notified of emergency status.");
         broadcastWorkflowUpdate(request, "FAMILY_NOTIFIED");
 
-        // NOTE: Hospital MUST accept or reject before doctor is assigned or ambulance is dispatched.
+        if (autoDispatch) {
+            if (request.getHospitalId() != null) {
+                request = acceptHospitalEmergency(request.getId(), request.getHospitalId());
+            } else {
+                request.setAmbulanceDecision("REQUIRED");
+                dispatchAmbulance(request);
+            }
+        }
         return request;
     }
 
@@ -229,6 +259,11 @@ public class EmergencyWorkflowService {
             hospitalRepository.save(h);
         });
 
+        if (bedAllocationRepository != null) {
+            String bedType = "CRITICAL".equalsIgnoreCase(request.getSeverity()) ? "ICU" : "GENERAL";
+            bedAllocationRepository.save(new BedAllocation(hospitalId, null, emergencyId, bedType));
+        }
+
         logEvent(emergencyId, "HOSPITAL_ACCEPTED", "Hospital accepted the emergency request.");
         broadcastWorkflowUpdate(request, "HOSPITAL_ACCEPTED");
 
@@ -243,6 +278,22 @@ public class EmergencyWorkflowService {
                 "Hospital Accepted - Doctor Assigned",
                 getHospitalName(hospitalId)
         );
+        if (notificationService != null) {
+            notificationService.notifyPatientAndFamily(
+                    request,
+                    "info",
+                    "Hospital Confirmed Intake",
+                    getHospitalName(hospitalId) + " accepted Emergency #" + emergencyId + "."
+            );
+        }
+
+        if (autoDispatch
+                && request.getAmbulanceId() == null
+                && !"NOT_REQUIRED".equalsIgnoreCase(request.getAmbulanceDecision())
+                && !Boolean.FALSE.equals(request.getRequiresAmbulance())) {
+            request.setAmbulanceDecision("REQUIRED");
+            dispatchAmbulance(request);
+        }
 
         return request;
     }
@@ -382,9 +433,10 @@ public class EmergencyWorkflowService {
 
     public void dispatchAmbulance(EmergencyRequest request) {
         request.setRequiresAmbulance(true);
+        request.setAmbulanceDecision("REQUIRED");
         request.setStatus("AMBULANCE_REQUESTED");
         emergencyRepository.save(request);
-        logEvent(request.getId(), "AMBULANCE_REQUESTED", "Emergency ambulance dispatch requested by medical staff.");
+        logEvent(request.getId(), "AMBULANCE_REQUESTED", "Emergency ambulance dispatch initiated.");
         broadcastWorkflowUpdate(request, "AMBULANCE_REQUESTED");
 
         // Use Uber-style ambulance request system
@@ -458,6 +510,42 @@ public class EmergencyWorkflowService {
             });
         }
 
+        if (bedAllocationRepository != null) {
+            for (BedAllocation ba : bedAllocationRepository.findByEmergencyIdAndStatusIn(id, List.of("RESERVED", "OCCUPIED"))) {
+                ba.setStatus("RELEASED");
+                ba.setReleasedAt(LocalDateTime.now());
+                bedAllocationRepository.save(ba);
+            }
+        }
+
+        if (medicalHistoryRepository != null && req.getPatientUid() != null) {
+            com.vitaguard.backend_java.medical.MedicalHistory mh = new com.vitaguard.backend_java.medical.MedicalHistory(
+                    req.getPatientUid(),
+                    LocalDateTime.now().toString(),
+                    req.getSymptoms(),
+                    req.getSeverity() + " emergency resolved",
+                    req.getRequiredDepartment(),
+                    req.getHospitalId() != null ? getHospitalName(req.getHospitalId()) : null,
+                    req.getDoctorId() != null ? doctorRepository.findById(req.getDoctorId()).map(Doctor::getName).orElse(null) : null,
+                    "Emergency intake and stabilization completed",
+                    null,
+                    req.getSymptomDescription(),
+                    req.getDetectedVitals()
+            );
+            mh.setEmergencyId(req.getId());
+            userRepository.findByUid(req.getPatientUid()).ifPresent(u -> mh.setUserId(u.getId()));
+            medicalHistoryRepository.save(mh);
+        }
+
+        if (notificationService != null) {
+            notificationService.notifyPatientAndFamily(
+                    req,
+                    "success",
+                    "Emergency Case Resolved",
+                    "Emergency #" + id + " has been resolved and clinical resources released."
+            );
+        }
+
         logEvent(id, "RESOLVED", "Emergency resolved successfully. Resources released.");
         broadcastWorkflowUpdate(req, "RESOLVED");
         return req;
@@ -503,6 +591,14 @@ public class EmergencyWorkflowService {
                     h.setAvailableDoctors(Math.min(h.getTotalDoctors(), h.getAvailableDoctors() + 1));
                     hospitalRepository.save(h);
                 });
+            }
+
+            if (bedAllocationRepository != null) {
+                for (BedAllocation ba : bedAllocationRepository.findByEmergencyIdAndStatusIn(id, List.of("RESERVED", "OCCUPIED"))) {
+                    ba.setStatus("CANCELLED");
+                    ba.setReleasedAt(LocalDateTime.now());
+                    bedAllocationRepository.save(ba);
+                }
             }
 
             logEvent(id, "CANCELLED", "Emergency cancelled.");
@@ -571,22 +667,32 @@ public class EmergencyWorkflowService {
                 request.getHospitalId(), request.getRequiredDepartment(), true, true);
 
         Doctor assignedDoc = null;
-        if (!deptDoctors.isEmpty()) {
+        List<Doctor> allAvailable = doctorRepository.findByHospitalIdAndOnDuty(request.getHospitalId(), true)
+                .stream()
+                .filter(d -> Boolean.TRUE.equals(d.getAvailableForEmergency()))
+                .toList();
+
+        if (preferDemoAccounts) {
+            java.util.Set<Long> activeDoctorIds = getActiveDoctorAccountIds();
+            assignedDoc = deptDoctors.stream()
+                    .filter(d -> activeDoctorIds.contains(d.getId()))
+                    .min(Comparator.comparingLong(d -> countActiveEmergenciesForDoctor(d.getId())))
+                    .orElseGet(() -> allAvailable.stream()
+                            .filter(d -> activeDoctorIds.contains(d.getId()))
+                            .min(Comparator.comparingLong(d -> countActiveEmergenciesForDoctor(d.getId())))
+                            .orElse(null));
+        }
+
+        if (assignedDoc == null && !deptDoctors.isEmpty()) {
             // Sort by workload (active emergency count) ascending
             assignedDoc = deptDoctors.stream()
                     .min(Comparator.comparingLong(d -> countActiveEmergenciesForDoctor(d.getId())))
                     .orElse(deptDoctors.get(0));
-        } else {
+        } else if (assignedDoc == null && !allAvailable.isEmpty()) {
             // Fallback: any available doctor on duty at the hospital
-            List<Doctor> anyAvailable = doctorRepository.findByHospitalIdAndOnDuty(request.getHospitalId(), true)
-                    .stream()
-                    .filter(Doctor::getAvailableForEmergency)
-                    .toList();
-            if (!anyAvailable.isEmpty()) {
-                assignedDoc = anyAvailable.stream()
-                        .min(Comparator.comparingLong(d -> countActiveEmergenciesForDoctor(d.getId())))
-                        .orElse(anyAvailable.get(0));
-            }
+            assignedDoc = allAvailable.stream()
+                    .min(Comparator.comparingLong(d -> countActiveEmergenciesForDoctor(d.getId())))
+                    .orElse(allAvailable.get(0));
         }
 
         if (assignedDoc != null) {
@@ -763,6 +869,38 @@ public class EmergencyWorkflowService {
 
         // Broadcast to family/patient topic
         messagingTemplate.convertAndSend("/topic/family-notifications/" + request.getPatientUid(), wsPayload);
+    }
+
+    private HospitalRecommendation selectPreferredHospital(List<HospitalRecommendation> recommendations) {
+        if (preferDemoAccounts && recommendations.size() > 1) {
+            java.util.Set<Long> staffedHospitalIds = new java.util.HashSet<>();
+            for (User u : userRepository.findAll()) {
+                if ("HOSPITAL_ADMIN".equalsIgnoreCase(u.getRole())
+                        && u.getHospitalId() != null
+                        && (u.getStatus() == null || "ACTIVE".equalsIgnoreCase(u.getStatus()))) {
+                    staffedHospitalIds.add(u.getHospitalId());
+                }
+            }
+            if (!staffedHospitalIds.isEmpty()) {
+                Optional<HospitalRecommendation> staffedRec = recommendations.stream()
+                        .filter(r -> r.getHospital() != null && staffedHospitalIds.contains(r.getHospital().getId()))
+                        .findFirst();
+                if (staffedRec.isPresent()) return staffedRec.get();
+            }
+        }
+        return recommendations.get(0);
+    }
+
+    private java.util.Set<Long> getActiveDoctorAccountIds() {
+        java.util.Set<Long> activeDoctorIds = new java.util.HashSet<>();
+        for (User u : userRepository.findAll()) {
+            if ("DOCTOR".equalsIgnoreCase(u.getRole())
+                    && u.getDoctorId() != null
+                    && (u.getStatus() == null || "ACTIVE".equalsIgnoreCase(u.getStatus()))) {
+                activeDoctorIds.add(u.getDoctorId());
+            }
+        }
+        return activeDoctorIds;
     }
 
     private String getHospitalName(Long hospitalId) {

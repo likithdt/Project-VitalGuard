@@ -1,106 +1,81 @@
 import React from 'react';
-import StatusBadge from './StatusBadge';
 
 /**
- * VitalCard - Section 3
- * Modern clean card for vitals (Heart Rate, SpO2, Temperature, Blood Pressure, Glucose, AI Risk Score)
+ * VitalCard - Real-Time Biometric Parameter Display (Tailwind v4)
+ * Supports both (label, value, unit, baseline, status, icon) and (type, trend) APIs.
  */
-
-const VITAL_CONFIGS = {
-  hr: {
-    title: 'Heart Rate',
-    unit: 'BPM',
-    icon: '❤️',
-    normal: '60 - 100 BPM'
-  },
-  spo2: {
-    title: 'SpO2 Oxygen',
-    unit: '%',
-    icon: '🫁',
-    normal: '95 - 100%'
-  },
-  temp: {
-    title: 'Temperature',
-    unit: '°C',
-    icon: '🌡️',
-    normal: '36.1 - 37.2°C'
-  },
-  bp: {
-    title: 'Blood Pressure',
-    unit: 'mmHg',
-    icon: '🩺',
-    normal: '120/80 mmHg'
-  },
-  glucose: {
-    title: 'Blood Glucose',
-    unit: 'mg/dL',
-    icon: '🩸',
-    normal: '70 - 140 mg/dL'
-  },
-  risk: {
-    title: 'AI Risk Score',
-    unit: '/100',
-    icon: '🤖',
-    normal: '< 30 Low Risk'
-  }
-};
-
 const VitalCard = ({
-  type = 'hr',
+  type,
   label,
   value,
-  unit,
-  icon,
+  unit = '',
+  baseline = null,
   status = 'normal',
-  trend,
-  trendUp = false,
-  onClick
+  trend = null,
+  icon = null,
 }) => {
-  const config = VITAL_CONFIGS[type] || VITAL_CONFIGS.hr;
-  const displayTitle = label || config.title;
-  const displayUnit = unit || config.unit;
-  const displayIcon = icon || config.icon;
-  const displayValue = value != null ? value : '--';
+  const statusMap = {
+    normal: {
+      border: 'border-white',
+      badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+      valueColor: 'text-slate-900',
+      badgeLabel: 'Normal',
+    },
+    warning: {
+      border: 'border-amber-200/90 bg-amber-50/30',
+      badge: 'bg-amber-50 text-amber-800 border-amber-200',
+      valueColor: 'text-amber-700',
+      badgeLabel: 'Elevated',
+    },
+    critical: {
+      border: 'border-rose-200/90 bg-rose-50/40',
+      badge: 'bg-rose-50 text-rose-800 border-rose-200',
+      valueColor: 'text-rose-700',
+      badgeLabel: 'Critical',
+    },
+    nodata: {
+      border: 'border-white',
+      badge: 'bg-slate-100 text-slate-500 border-slate-200/70',
+      valueColor: 'text-slate-400',
+      badgeLabel: 'No Data',
+    },
+  };
 
-  const statusClass = status === 'critical' ? 'critical' : status === 'warning' ? 'warning' : 'success';
+  const effectiveStatus = value == null ? 'nodata' : status;
+  const s = statusMap[effectiveStatus] || statusMap.normal;
 
   return (
     <div
-      className={`vital-card ${statusClass}`}
-      onClick={onClick}
-      style={{ cursor: onClick ? 'pointer' : 'default' }}
+      className={`vital-card rounded-[24px] border bg-white/88 backdrop-blur-xl p-5 shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] transition-all ${s.border}`}
+      data-vital-type={type}
     >
-      <div className="vital-header">
-        <div className="vital-icon-title">
-          <span style={{ fontSize: '18px' }}>{displayIcon}</span>
-          <span className="vital-title">{displayTitle}</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {icon && (
+            <span className="w-9 h-9 rounded-full bg-slate-100/90 text-slate-700 flex items-center justify-center text-sm shrink-0">
+              {icon}
+            </span>
+          )}
+          <span className="text-xs font-semibold text-slate-600 truncate">{label}</span>
         </div>
-        <StatusBadge
-          status={status === 'critical' ? 'CRITICAL' : status === 'warning' ? 'HIGH' : 'NORMAL'}
-          size="sm"
-          showIcon={false}
-        />
+        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${s.badge}`}>
+          {s.badgeLabel}
+        </span>
       </div>
 
-      <div className="vital-body">
-        <span className="vital-value">{displayValue}</span>
-        <span className="vital-unit">{displayUnit}</span>
+      <div className="mt-4 flex items-baseline gap-1.5">
+        <span className={`font-display text-3xl sm:text-4xl font-light tabular-nums tracking-[-0.03em] ${s.valueColor}`}>
+          {value ?? '--'}
+        </span>
+        {unit && <span className="text-xs font-medium text-slate-400">{unit}</span>}
       </div>
 
-      <div className="vital-footer">
-        <span>Normal: {config.normal}</span>
-        {trend && (
-          <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '2px',
-            fontWeight: 700,
-            color: trendUp ? 'var(--color-critical)' : 'var(--color-success)'
-          }}>
-            {trendUp ? '↑' : '↓'} {trend}
-          </span>
-        )}
-      </div>
+      {(baseline || trend) && (
+        <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          {baseline && <span>Baseline: {baseline}</span>}
+          {trend && <span className="font-mono font-medium">{trend}</span>}
+        </div>
+      )}
     </div>
   );
 };

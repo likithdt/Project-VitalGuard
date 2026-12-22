@@ -182,7 +182,7 @@ describe('AdminDashboard Component', () => {
       </MemoryRouter>
     );
 
-    const docTabButton = screen.getByText(/👨‍⚕️ Doctors/i);
+    const docTabButton = screen.getByRole('button', { name: /Doctors/i });
     fireEvent.click(docTabButton);
 
     await waitFor(() => {
@@ -199,7 +199,7 @@ describe('AdminDashboard Component', () => {
       </MemoryRouter>
     );
 
-    const adminTabButton = screen.getByText(/🏥 Hospital Admins/i);
+    const adminTabButton = screen.getByRole('button', { name: /Hospital Admins/i });
     fireEvent.click(adminTabButton);
 
     await waitFor(() => {
@@ -216,7 +216,7 @@ describe('AdminDashboard Component', () => {
       </MemoryRouter>
     );
 
-    const driverTabButton = screen.getByText(/🚑 Ambulance Drivers/i);
+    const driverTabButton = screen.getByRole('button', { name: /Ambulance Drivers/i });
     fireEvent.click(driverTabButton);
 
     await waitFor(() => {

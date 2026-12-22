@@ -1,13 +1,133 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation, useInRouterContext } from 'react-router-dom';
+import {
+  Activity,
+  AlertTriangle,
+  Ambulance,
+  ArrowRight,
+  Bed,
+  Building2,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  FileText,
+  Flag,
+  Heart,
+  Info,
+  Lock,
+  MapPin,
+  Radio,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldCheck,
+  Star,
+  Stethoscope,
+  UserCheck,
+  UserPlus,
+  Users,
+  Wind,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import API from '../services/api';
-import Sidebar from '../components/Sidebar';
-import Topbar from '../components/Topbar';
+import RoleShell from '../components/RoleShell';
 import StatusBadge from '../components/StatusBadge';
 import { useRealtimeRefresh } from '../services/websocket';
 import LiveTrackingMap from '../components/LiveTrackingMap';
 import CancelEmergencyModal from '../components/CancelEmergencyModal';
+
+const CARD_CLS = 'bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)]';
+const TH_CLS = 'px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-50/70 border-b border-slate-100 whitespace-nowrap';
+const TD_CLS = 'px-4 py-3 text-sm text-slate-700 border-b border-slate-100/70 align-middle';
+const LABEL_CLS = 'block text-xs font-semibold text-slate-700 mb-1.5';
+const INPUT_CLS = 'w-full px-3.5 py-2.5 text-sm text-slate-900 bg-slate-50/75 border border-slate-200/80 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-colors';
+const BTN_PRIMARY = 'inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B0E14] hover:bg-slate-800 rounded-full shadow-xs transition-colors cursor-pointer disabled:opacity-50';
+const BTN_SECONDARY = 'inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-full transition-colors cursor-pointer disabled:opacity-50';
+
+function AccountActionButtons({ status, onUpdate, onView }) {
+  return (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      {onView && (
+        <button type="button" onClick={onView} className={BTN_SECONDARY}>
+          View
+        </button>
+      )}
+      {status !== 'ACTIVE' ? (
+        <button
+          type="button"
+          onClick={() => onUpdate('ACTIVE')}
+          className="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors cursor-pointer"
+        >
+          Activate
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => onUpdate('DEACTIVATED')}
+            className="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-md transition-colors cursor-pointer"
+            title="Temporarily deactivate account"
+          >
+            Deactivate
+          </button>
+          <button
+            type="button"
+            onClick={() => onUpdate('SUSPENDED')}
+            className="inline-flex items-center px-2.5 py-1 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-md transition-colors cursor-pointer"
+            title="Suspend account privileges"
+          >
+            Suspend
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AdminModal({ title, subtitle, onClose, maxWidth = 'max-w-lg', children }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className={`w-full ${maxWidth} bg-white/95 backdrop-blur-xl border border-white rounded-[28px] shadow-[0_32px_70px_-24px_rgba(15,23,42,0.45)] p-6 max-h-[90vh] overflow-y-auto`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <h3 className="font-display text-lg font-bold text-slate-900">{title}</h3>
+            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            aria-label="Close modal"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ZeroKnowledgeNotice({ message }) {
+  return (
+    <div className="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs">
+      <div className="flex items-center gap-2 font-semibold text-blue-900 mb-1">
+        <Lock className="w-3.5 h-3.5 text-blue-700" />
+        <span>Zero-Knowledge Password Setup</span>
+      </div>
+      <p className="text-blue-700 leading-relaxed">{message}</p>
+    </div>
+  );
+}
 
 function AdminDashboardInner({ defaultTab, navigate, location, searchParams, setSearchParams }) {
   const { user, logout } = useAuth();
@@ -101,7 +221,7 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
     name: '', email: '', phone: '', ambulanceId: '', password: 'DriverPass123!'
   });
   const [hospitalForm, setHospitalForm] = useState({
-    name: '', totalBeds: 100, availableBeds: 80, totalDoctors: 20, availableDoctors: 15, rating: 4.8, lat: 12.9716, lng: 77.5946
+    name: '', address: '', phone: '', totalBeds: 100, availableBeds: 80, totalIcuBeds: 20, availableIcuBeds: 15, totalDoctors: 20, availableDoctors: 15, rating: 4.8, lat: 12.9716, lng: 77.5946
   });
   const [ambulanceForm, setAmbulanceForm] = useState({
     unitId: '', hospitalName: 'Apollo Hospital', latitude: 12.9252, longitude: 77.6011
@@ -293,11 +413,39 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
     try {
       setEmergencyActionLoading('dispatch');
       await API.post(`/emergencies/${id}/dispatch`);
-      showNotification(`✓ Manual ambulance dispatch initiated for SOS-${id}. Nearest driver notified.`, 'success');
+      showNotification(`✓ Backup ambulance dispatch initiated for SOS-${id}. Nearest driver notified.`, 'success');
       wsRefresh();
       fetchAllData();
     } catch (err) {
       showNotification('Failed to dispatch ambulance: ' + (err.response?.data?.error || err.message), 'error');
+    } finally {
+      setEmergencyActionLoading(null);
+    }
+  };
+
+  const handleBackupAcceptIncident = async (id) => {
+    try {
+      setEmergencyActionLoading('accept');
+      await API.post(`/emergencies/${id}/accept`);
+      showNotification(`✓ Backup override: Incident SOS-${id} accepted and dispatch triggered.`, 'success');
+      wsRefresh();
+      fetchAllData();
+    } catch (err) {
+      showNotification('Failed to accept incident: ' + (err.response?.data?.error || err.message), 'error');
+    } finally {
+      setEmergencyActionLoading(null);
+    }
+  };
+
+  const handleBackupRejectIncident = async (id) => {
+    try {
+      setEmergencyActionLoading('reject');
+      await API.post(`/emergencies/${id}/reject`, { reason: 'Rejected by System Admin backup override' });
+      showNotification(`✓ Backup override: Incident SOS-${id} rejected and re-routed.`, 'success');
+      wsRefresh();
+      fetchAllData();
+    } catch (err) {
+      showNotification('Failed to reject incident: ' + (err.response?.data?.error || err.message), 'error');
     } finally {
       setEmergencyActionLoading(null);
     }
@@ -406,7 +554,7 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
       await API.post('/admin/hospitals', hospitalForm);
       showNotification('✓ Hospital registered successfully with standard triage departments.');
       setActiveModal(null);
-      setHospitalForm({ name: '', totalBeds: 100, availableBeds: 80, totalDoctors: 20, availableDoctors: 15, rating: 4.8, lat: 12.9716, lng: 77.5946 });
+      setHospitalForm({ name: '', address: '', phone: '', totalBeds: 100, availableBeds: 80, totalIcuBeds: 20, availableIcuBeds: 15, totalDoctors: 20, availableDoctors: 15, rating: 4.8, lat: 12.9716, lng: 77.5946 });
       fetchAllData();
     } catch (err) {
       showNotification(err.response?.data?.error || 'Failed to register hospital.', 'error');
@@ -459,268 +607,252 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
     }
   };
 
+  const pipelineSteps = [
+    { icon: Users, label: '1. Patient', sub: 'Biometric SOS / Vitals' },
+    { icon: AlertTriangle, label: '2. Emergency Request', sub: 'AI Risk Triage' },
+    { icon: Building2, label: '3. Hospital Hub', sub: 'Beds & Dept Allocated' },
+    { icon: Stethoscope, label: '4. Specialist Doctor', sub: 'Duty Team Assigned' },
+    { icon: Ambulance, label: '5. Ambulance Unit', sub: 'GPS Route Tracking' },
+    { icon: Flag, label: '6. Driver Pickup', sub: 'Transit to Hospital' },
+  ];
+
+  const kpiCards = [
+    { label: 'Total Users', value: stats?.totalUsers ?? '...', sub: 'Registered accounts', border: 'border-l-teal-700', text: 'text-emerald-700' },
+    { label: 'Active Doctors', value: stats?.activeDoctors ?? '...', sub: 'Verified physicians', border: 'border-l-sky-600', text: 'text-sky-600' },
+    { label: 'Hospitals', value: stats?.hospitals ?? '...', sub: 'Active hospital hubs', border: 'border-l-emerald-600', text: 'text-emerald-600' },
+    { label: 'Ambulances', value: stats?.ambulances ?? '...', sub: 'Active fleet units', border: 'border-l-amber-500', text: 'text-amber-600' },
+    { label: 'Ambulance Drivers', value: stats?.ambulanceDrivers ?? '...', sub: 'Assigned personnel', border: 'border-l-violet-600', text: 'text-violet-600' },
+    { label: 'Active Emergencies', value: uniqueEmergencies.length, sub: 'Live SOS dispatches', border: 'border-l-red-600', text: 'text-red-600' },
+  ];
+
+  const adminTabs = [
+    { key: 'overview', label: 'Overview', icon: Shield },
+    { key: 'emergencies', label: 'Emergencies', icon: AlertTriangle, badge: uniqueEmergencies.length },
+    { key: 'doctors', label: 'Doctors', icon: Stethoscope },
+    { key: 'hospital-admins', label: 'Admins', ariaLabel: 'Hospital Admins', icon: Building2 },
+    { key: 'drivers', label: 'Drivers', ariaLabel: 'Ambulance Drivers', icon: Ambulance },
+    { key: 'hospitals', label: 'Hospitals', icon: Bed },
+    { key: 'ambulances', label: 'Fleet', ariaLabel: 'Ambulances', icon: Radio },
+    { key: 'users', label: 'Users', icon: Users },
+    { key: 'audit-logs', label: 'Audit', ariaLabel: 'Audit Trail', icon: FileText },
+  ];
+
+  const sysReadiness = uniqueEmergencies.length === 0 ? 100 : Math.max(40, 100 - uniqueEmergencies.length * 12);
+
   return (
-    <div className="app-shell">
-      <div className="dashboard-layout">
-        {/* Mobile backdrop */}
-        <div
-          className={`sidebar-overlay ${isSidebarOpenMobile ? 'open' : ''}`}
-          onClick={() => setIsSidebarOpenMobile(false)}
-          aria-hidden="true"
-        />
-
-        <Sidebar
-          isOpenMobile={isSidebarOpenMobile}
-          onCloseMobile={() => setIsSidebarOpenMobile(false)}
-          activeSubtab={activeTab}
-          onSelectSubtab={handleTabChange}
-          onLogout={handleAdminLogout}
-        />
-        <div className="dashboard-main">
-          <Topbar
-            title={getAdminPortalTitle()}
-            user={user}
-            onMenuToggle={() => setIsSidebarOpenMobile(!isSidebarOpenMobile)}
-            onLogout={handleAdminLogout}
-          />
-
-          <main className="dashboard-content">
-          
+    <RoleShell
+      tabs={adminTabs}
+      activeTab={activeTab}
+      onSelectTab={handleTabChange}
+      onLogout={handleAdminLogout}
+      wsConnected={wsConnected}
+      roleLabel="System Admin"
+      maxWidthClass="max-w-[1440px]"
+    >
+      <div className="space-y-6">
           {/* Notification Alert Toast */}
           {feedback && (
-            <div 
-              className={`alert ${feedback.type === 'error' ? 'alert-critical' : 'alert-low'}`} 
-              style={{ marginBottom: 'var(--space-5)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+            <div
+              className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-sm font-semibold ${
+                feedback.type === 'error'
+                  ? 'bg-red-50 border-red-200 text-red-800'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '18px' }}>{feedback.type === 'error' ? '⚠️' : '✅'}</span>
-                <span style={{ fontWeight: 700 }}>{feedback.message}</span>
+              <div className="flex items-center gap-2.5">
+                {feedback.type === 'error' ? (
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                )}
+                <span>{feedback.message}</span>
               </div>
-              <button 
-                onClick={() => setFeedback(null)} 
-                className="btn btn-ghost btn-sm"
-                style={{ fontSize: '14px', padding: '2px 8px' }}
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                className="p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
           )}
 
           {/* Real-time Incoming Emergency Banner Alert */}
           {newEmergencyAlert && (
-            <div className="alert alert-critical" style={{
-              marginBottom: 'var(--space-5)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '14px 20px',
-              borderRadius: 'var(--radius-lg)',
-              boxShadow: '0 4px 18px rgba(220, 38, 38, 0.15)',
-              border: '2px solid var(--color-critical)',
-              animation: 'fadeIn 0.2s ease-out'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '24px' }}>🚨</span>
+            <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 rounded-xl bg-red-50 border-2 border-red-600 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <strong style={{ fontSize: '14px', color: '#991B1B' }}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-sm font-bold text-red-900">
                       NEW EMERGENCY SOS DETECTED: SOS-{newEmergencyAlert.id}
                     </strong>
                     <StatusBadge status={newEmergencyAlert.severity} size="sm" />
-                    <span style={{ fontSize: '12px', background: '#DC2626', color: 'white', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
+                    <span className="px-2 py-0.5 text-[11px] font-bold bg-red-600 text-white rounded">
                       Risk {newEmergencyAlert.riskScore}/100
                     </span>
                   </div>
-                  <div style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginTop: '2px' }}>
-                    Patient: <strong>{newEmergencyAlert.patientName}</strong> ({newEmergencyAlert.patientUid}) • Status: <strong>{newEmergencyAlert.status}</strong>
+                  <div className="text-xs text-slate-600 mt-0.5">
+                    Patient: <strong className="text-slate-900">{newEmergencyAlert.patientName}</strong> ({newEmergencyAlert.patientUid}) • Status:{' '}
+                    <strong className="text-slate-900">{newEmergencyAlert.status}</strong>
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => {
                     handleTabChange('emergencies');
-                    const target = uniqueEmergencies.find(e => e.id === newEmergencyAlert.id);
+                    const target = uniqueEmergencies.find((e) => e.id === newEmergencyAlert.id);
                     if (target) setSelectedEmergency(target);
                     setNewEmergencyAlert(null);
                   }}
-                  className="btn btn-critical btn-sm"
-                  style={{ fontWeight: 800 }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors cursor-pointer"
                 >
-                  Open Incident Command →
+                  Open Incident Command <ArrowRight className="w-3.5 h-3.5" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => setNewEmergencyAlert(null)}
-                  className="btn btn-ghost btn-sm"
-                  style={{ fontSize: '16px', color: 'var(--color-gray-500)' }}
+                  className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer"
                 >
-                  ✕
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 1: OVERVIEW & PIPELINE ARCHITECTURE */}
-          {/* ========================================================================= */}
           {activeTab === 'overview' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-              
-              {/* Portal Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)', flexWrap: 'wrap', gap: 'var(--space-3)', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span className="badge badge-low" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="space-y-5">
+              {/* Air-Traffic Control Mission Banner (distinct from Patient/Family/Doctor/Hospital/Driver) */}
+              <div
+                className="rounded-[30px] p-6 sm:p-7 text-white shadow-[0_22px_50px_-24px_rgba(11,14,20,0.65)] border border-white/10 space-y-5"
+                style={{ background: 'linear-gradient(135deg, #090C12 0%, #141E30 58%, #134E4A 100%)' }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-3 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/15 text-emerald-200 border border-white/20">
                       ROLE: SYSTEM_ADMIN
                     </span>
-                    <span style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                    <span className="text-xs font-mono text-white/60">
                       Platform ID: {user?.uid || 'SYS_01'}
                     </span>
-                    <div style={{
-                      background: wsConnected ? 'var(--color-success-bg, #ECFDF5)' : 'var(--color-warning-bg, #FFFBEB)',
-                      border: `1px solid ${wsConnected ? 'var(--color-success-border, #A7F3D0)' : 'var(--color-warning-border, #FDE68A)'}`,
-                      padding: '3px 10px',
-                      borderRadius: '16px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: wsConnected ? 'var(--color-success, #059669)' : 'var(--color-warning, #D97706)'
-                    }}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: wsConnected ? '#10B981' : '#F59E0B' }} />
-                      <span>{wsConnected ? 'LIVE COMMAND NETWORK SYNCHRONIZED' : 'RECONNECTING TELEMETRY...'}</span>
-                    </div>
                   </div>
-                  <h1 style={{ fontSize: '24px', fontWeight: 900, color: 'var(--color-gray-900)', marginTop: '4px' }}>
-                    System Administration & Security Control
-                  </h1>
-                  <p style={{ color: 'var(--color-gray-500)', fontSize: '13px', marginTop: '2px' }}>
-                    Privileged user provisioning, hospital federation, and multi-tenant resource authorization
-                  </p>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${
+                      wsConnected
+                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-300/30'
+                        : 'bg-amber-500/20 text-amber-200 border-amber-300/30'
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${wsConnected ? 'bg-emerald-300 animate-pulse' : 'bg-amber-300'}`} />
+                    <span>{wsConnected ? 'LIVE COMMAND NETWORK SYNCHRONIZED' : 'RECONNECTING TELEMETRY...'}</span>
+                  </span>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => { fetchAllData(); wsRefresh(); }} className="btn btn-secondary btn-sm" title="Refresh all registry data">
-                    🔄 Sync State
-                  </button>
-                  <button onClick={() => setActiveModal('register-doctor')} className="btn btn-primary btn-sm">
-                    + Register Doctor
-                  </button>
-                  <button onClick={() => setActiveModal('register-admin')} className="btn btn-primary btn-sm">
-                    + Register Hospital Admin
-                  </button>
-                  <button onClick={() => setActiveModal('register-driver')} className="btn btn-primary btn-sm">
-                    + Register Driver
-                  </button>
+                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                  <div>
+                    <h1 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-white">
+                      System Administration &amp; Security Control
+                    </h1>
+                    <p className="text-xs sm:text-sm text-white/75 mt-1.5 max-w-2xl">
+                      {uniqueEmergencies.length === 0
+                        ? 'All systems green. Auto-dispatch is doing the heavy lifting so you don’t have to.'
+                        : `${uniqueEmergencies.length} active incident${uniqueEmergencies.length === 1 ? '' : 's'} flowing automatically through triage, hospital & fleet dispatch.`}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => { fetchAllData(); wsRefresh(); }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 text-white text-xs font-semibold border border-white/20 cursor-pointer"
+                      title="Refresh all registry data"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> Sync State
+                    </button>
+                    <button type="button" onClick={() => setActiveModal('register-doctor')} className="px-4 py-2 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold cursor-pointer">
+                      + Register Doctor
+                    </button>
+                    <button type="button" onClick={() => setActiveModal('register-admin')} className="px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 text-white text-xs font-semibold border border-white/20 cursor-pointer">
+                      + Register Hospital Admin
+                    </button>
+                    <button type="button" onClick={() => setActiveModal('register-driver')} className="px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 text-white text-xs font-semibold border border-white/20 cursor-pointer">
+                      + Register Driver
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Top Metric Cards */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                gap: 'var(--space-4)',
-                marginBottom: 'var(--space-2)',
-                width: '100%',
-                maxWidth: '100%',
-                minWidth: 0,
-                boxSizing: 'border-box'
-              }}>
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid var(--color-primary)' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Total Users</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: 'var(--color-primary)', marginTop: '4px' }}>
-                    {stats?.totalUsers ?? '...'}
+              {/* Single Clean Horizontal 6-KPI Infrastructure Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {kpiCards.map((k) => (
+                  <div key={k.label} className={`${CARD_CLS} p-4`}>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{k.label}</div>
+                    <div className={`font-display text-3xl font-light tabular-nums mt-1 ${k.text}`}>{k.value}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">{k.sub}</div>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Registered accounts</div>
-                </div>
-
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #0284c7' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Active Doctors</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#0284c7', marginTop: '4px' }}>
-                    {stats?.activeDoctors ?? '...'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Verified physicians</div>
-                </div>
-
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #10b981' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Hospitals</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#10b981', marginTop: '4px' }}>
-                    {stats?.hospitals ?? '...'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Active hospital hubs</div>
-                </div>
-
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #f59e0b' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Ambulances</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#f59e0b', marginTop: '4px' }}>
-                    {stats?.ambulances ?? '...'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Active fleet units</div>
-                </div>
-
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #8b5cf6' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Ambulance Drivers</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#8b5cf6', marginTop: '4px' }}>
-                    {stats?.ambulanceDrivers ?? '...'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Assigned personnel</div>
-                </div>
-
-                <div className="card" style={{ padding: 'var(--space-4)', borderLeft: '4px solid #ef4444' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Active Emergencies</div>
-                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#ef4444', marginTop: '4px' }}>
-                    {uniqueEmergencies.length}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', marginTop: '2px' }}>Live SOS dispatches</div>
-                </div>
+                ))}
               </div>
 
               {/* Pending Approval / Registration Requests Banner */}
               {pendingApprovals && pendingApprovals.length > 0 && (
-                <div className="card" style={{ marginBottom: 'var(--space-4)', border: '1px solid #f59e0b', backgroundColor: '#fffbeb', padding: 'var(--space-4)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '20px' }}>⏳</span>
-                      <div>
-                        <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#92400e' }}>
-                          Pending Registration & Activation Requests ({pendingApprovals.length})
-                        </h3>
-                        <p style={{ fontSize: '12px', color: '#b45309' }}>
-                          These privileged accounts require System Admin approval before they can authenticate into their dashboards.
-                        </p>
-                      </div>
+                <div className="bg-amber-50/85 backdrop-blur-xl border border-amber-300 rounded-[24px] p-5 space-y-3">
+                  <div className="flex items-center gap-2.5">
+                    <Clock className="w-5 h-5 text-amber-700 shrink-0" />
+                    <div>
+                      <h3 className="text-sm font-bold text-amber-900">
+                        Pending Registration &amp; Activation Requests ({pendingApprovals.length})
+                      </h3>
+                      <p className="text-xs text-amber-800">
+                        These privileged accounts require System Admin approval before they can authenticate into their dashboards.
+                      </p>
                     </div>
                   </div>
 
-                  <div className="table-wrapper">
-                    <table className="data-table" style={{ background: 'white' }}>
+                  <div className="overflow-x-auto bg-white border border-amber-200 rounded-[18px]">
+                    <table className="w-full border-collapse">
                       <thead>
                         <tr>
-                          <th>Name</th>
-                          <th>Email</th>
-                          <th>Requested Role</th>
-                          <th>Association</th>
-                          <th>Status</th>
-                          <th>Action</th>
+                          <th className={TH_CLS}>Name</th>
+                          <th className={TH_CLS}>Email</th>
+                          <th className={TH_CLS}>Requested Role</th>
+                          <th className={TH_CLS}>Association</th>
+                          <th className={TH_CLS}>Status</th>
+                          <th className={TH_CLS}>Action</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {pendingApprovals.map(p => (
-                          <tr key={p.id}>
-                            <td style={{ fontWeight: 800 }}>{p.fullName || 'Unnamed User'}</td>
-                            <td>{p.email}</td>
-                            <td><StatusBadge status={p.role} size="sm" /></td>
-                            <td>{p.hospitalId ? `Hospital #${p.hospitalId}` : p.ambulanceId ? `Ambulance #${p.ambulanceId}` : 'Platform'}</td>
-                            <td><StatusBadge status="PENDING" size="sm" /></td>
-                            <td style={{ display: 'flex', gap: '6px' }}>
-                              <button onClick={() => handleApproveUser(p.id)} className="btn btn-primary btn-sm" style={{ backgroundColor: '#10b981', borderColor: '#10b981' }}>
-                                ✓ APPROVE
-                              </button>
-                              <button onClick={() => handleRejectUser(p.id)} className="btn btn-secondary btn-sm" style={{ color: '#ef4444' }}>
-                                ✕ REJECT
-                              </button>
+                        {pendingApprovals.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-50">
+                            <td className={`${TD_CLS} font-semibold text-slate-900`}>{p.fullName || 'Unnamed User'}</td>
+                            <td className={TD_CLS}>{p.email}</td>
+                            <td className={TD_CLS}><StatusBadge status={p.role} size="sm" /></td>
+                            <td className={TD_CLS}>
+                              {p.hospitalId ? `Hospital #${p.hospitalId}` : p.ambulanceId ? `Ambulance #${p.ambulanceId}` : 'Platform'}
+                            </td>
+                            <td className={TD_CLS}><StatusBadge status="PENDING" size="sm" /></td>
+                            <td className={TD_CLS}>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveUser(p.id)}
+                                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-full cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" /> APPROVE
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRejectUser(p.id)}
+                                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-full cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" /> REJECT
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -729,146 +861,113 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                   </div>
                 </div>
               )}
-              
-              {/* Security and Approval Architecture Banner */}
-              <div className="card" style={{ padding: 'var(--space-5)', background: 'linear-gradient(135deg, #0a2540 0%, #1e3a8a 100%)', color: 'white', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-                  <div style={{ maxWidth: '800px', minWidth: 0, flex: '1 1 300px' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.1)', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, marginBottom: '8px' }}>
-                      🔒 MANDATORY BACKEND AUTHORIZATION
+
+              {/* Compact Frosted Auto-Dispatch Pipeline & Zero-Escalation Gate */}
+              <div className={`${CARD_CLS} p-5 sm:p-6 space-y-4`}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-1">
+                      <Lock className="w-3.5 h-3.5" /> Live Emergency System Pipeline · Zero Public Privilege Escalation
                     </div>
-                    <h2 style={{ fontSize: '20px', fontWeight: 900, color: 'white', marginBottom: '8px' }}>
-                      Strict Privileged Registration & Zero Public Privilege Escalation
+                    <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+                      Automated End-to-End Dispatch Architecture
                     </h2>
-                    <p style={{ fontSize: '13px', color: '#cbd5e1', lineHeight: 1.6 }}>
-                      In VitalGuard, privileged clinical and dispatch roles (<strong>DOCTOR</strong>, <strong>HOSPITAL_ADMIN</strong>, <strong>AMBULANCE_DRIVER</strong>, <strong>SYSTEM_ADMIN</strong>) are strictly forbidden from self-registering via the public portal. The backend verifies account activation before issuing sessions; unauthorized attempts to login receive: <em>"Your account has not been registered by the system administrator."</em>
-                    </p>
                   </div>
-                  <div style={{ background: 'rgba(255,255,255,0.08)', padding: '12px 18px', borderRadius: 'var(--radius-lg)', textAlign: 'center', border: '1px solid rgba(255,255,255,0.15)', flexShrink: 0 }}>
-                    <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#93c5fd', fontWeight: 800 }}>Account Status Gate</div>
-                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#34d399', marginTop: '4px' }}>ACTIVE REQUIRED</div>
-                    <div style={{ fontSize: '10px', color: '#cbd5e1', marginTop: '4px' }}>PENDING / SUSPENDED = 403</div>
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-emerald-800">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span>ACCOUNT STATUS GATE: ACTIVE REQUIRED</span>
                   </div>
                 </div>
 
-                {/* Emergency Flow Diagram */}
-                <div style={{ marginTop: 'var(--space-5)', paddingTop: 'var(--space-4)', borderTop: '1px solid rgba(255,255,255,0.15)', width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#93c5fd', marginBottom: '10px' }}>
-                    Live Emergency System Pipeline
-                  </div>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '12px',
-                    background: 'rgba(0,0,0,0.2)',
-                    padding: '12px 16px',
-                    borderRadius: 'var(--radius-md)',
-                    width: '100%',
-                    maxWidth: '100%',
-                    minWidth: 0,
-                    boxSizing: 'border-box'
-                  }}>
-                    <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>👤</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>1. Patient</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Biometric SOS / Vitals</div>
-                    </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
-                    <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🚨</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>2. Emergency Request</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>AI Risk Triage</div>
-                    </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
-                    <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🏢</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>3. Hospital Hub</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Beds & Dept Allocated</div>
-                    </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
-                    <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>👨‍⚕️</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>4. Specialist Doctor</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Duty Team Assigned</div>
-                    </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
-                    <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🚑</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>5. Ambulance Unit</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>GPS Route Tracking</div>
-                    </div>
-                    <span style={{ color: '#38bdf8' }}>➔</span>
-                    <div style={{ textAlign: 'center', flex: '1 1 110px', minWidth: '95px' }}>
-                      <div style={{ fontSize: '18px' }}>🏁</div>
-                      <div style={{ fontSize: '12px', fontWeight: 800 }}>6. Driver Pickup</div>
-                      <div style={{ fontSize: '10px', color: '#94a3b8' }}>Transit to Hospital</div>
-                    </div>
-                  </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  {pipelineSteps.map((step, i) => {
+                    const StepIcon = step.icon;
+                    return (
+                      <div key={step.label} className="rounded-[20px] p-3.5 bg-slate-50/90 border border-slate-100 text-center space-y-1">
+                        <div className="w-8 h-8 rounded-full bg-[#0B0E14] text-emerald-300 flex items-center justify-center mx-auto text-[11px] font-bold font-mono">
+                          <StepIcon className="w-4 h-4" />
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-400">STEP {i + 1}</div>
+                        <div className="text-xs font-bold text-slate-900">{step.label}</div>
+                        <div className="text-[10px] text-slate-500">{step.sub}</div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Quick Actions Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-                <div className="card" style={{ padding: 'var(--space-4)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '24px' }}>👨‍⚕️</span>
-                    <div>
-                      <h3 style={{ fontSize: '15px', fontWeight: 800 }}>Doctor Management</h3>
-                      <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>Register and assign specialist doctors</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className={`${CARD_CLS} p-5 flex flex-col justify-between`}>
+                  <div>
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                        <Stethoscope className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">Doctor Management</h3>
+                        <p className="text-xs text-slate-500">Register and assign specialist doctors</p>
+                      </div>
                     </div>
+                    <p className="text-xs text-slate-600 mb-4 leading-relaxed">
+                      Register verified physicians, assign them to affiliated hospitals, and activate/deactivate emergency response privileges.
+                    </p>
                   </div>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginBottom: '14px', lineHeight: 1.5 }}>
-                    Register verified physicians, assign them to affiliated hospitals, and activate/deactivate emergency response privileges.
-                  </p>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => setActiveModal('register-doctor')} className="btn btn-primary btn-sm">
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setActiveModal('register-doctor')} className={BTN_PRIMARY}>
                       + Register Doctor
                     </button>
-                    <button onClick={() => handleTabChange('doctors')} className="btn btn-secondary btn-sm">
+                    <button type="button" onClick={() => handleTabChange('doctors')} className={BTN_SECONDARY}>
                       View All ({doctors.length})
                     </button>
                   </div>
                 </div>
 
-                <div className="card" style={{ padding: 'var(--space-4)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '24px' }}>🏥</span>
-                    <div>
-                      <h3 style={{ fontSize: '15px', fontWeight: 800 }}>Hospital Admins</h3>
-                      <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>Federated Hospital Command</p>
+                <div className={`${CARD_CLS} p-5 flex flex-col justify-between`}>
+                  <div>
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">Hospital Admins</h3>
+                        <p className="text-xs text-slate-500">Federated Hospital Command</p>
+                      </div>
                     </div>
+                    <p className="text-xs text-slate-600 mb-4 leading-relaxed">
+                      Provision hospital staff administrators with strict data isolation to ensure they only view their hospital's emergencies.
+                    </p>
                   </div>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginBottom: '14px', lineHeight: 1.5 }}>
-                    Provision hospital staff administrators with strict data isolation to ensure they only view their hospital's emergencies.
-                  </p>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => setActiveModal('register-admin')} className="btn btn-primary btn-sm">
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setActiveModal('register-admin')} className={BTN_PRIMARY}>
                       + Register Admin
                     </button>
-                    <button onClick={() => handleTabChange('hospital-admins')} className="btn btn-secondary btn-sm">
+                    <button type="button" onClick={() => handleTabChange('hospital-admins')} className={BTN_SECONDARY}>
                       View All ({hospitalAdmins.length})
                     </button>
                   </div>
                 </div>
 
-                <div className="card" style={{ padding: 'var(--space-4)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '24px' }}>🚑</span>
-                    <div>
-                      <h3 style={{ fontSize: '15px', fontWeight: 800 }}>Ambulance Drivers</h3>
-                      <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>Emergency Fleet Dispatch</p>
+                <div className={`${CARD_CLS} p-5 flex flex-col justify-between`}>
+                  <div>
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                        <Ambulance className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">Ambulance Drivers</h3>
+                        <p className="text-xs text-slate-500">Emergency Fleet Dispatch</p>
+                      </div>
                     </div>
+                    <p className="text-xs text-slate-600 mb-4 leading-relaxed">
+                      Assign authorized drivers to ambulance units with live telemetry and GPS dispatch permissions.
+                    </p>
                   </div>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-600)', marginBottom: '14px', lineHeight: 1.5 }}>
-                    Assign authorized drivers to ambulance units with live telemetry and GPS dispatch permissions.
-                  </p>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => setActiveModal('register-driver')} className="btn btn-primary btn-sm">
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setActiveModal('register-driver')} className={BTN_PRIMARY}>
                       + Register Driver
                     </button>
-                    <button onClick={() => handleTabChange('drivers')} className="btn btn-secondary btn-sm">
+                    <button type="button" onClick={() => handleTabChange('drivers')} className={BTN_SECONDARY}>
                       View All ({drivers.length})
                     </button>
                   </div>
@@ -876,590 +975,493 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
               </div>
 
               {/* Active Emergency Highlights */}
-              <div className="card">
-                <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <h3 className="card-title">Live System Emergencies ({uniqueEmergencies.length})</h3>
+              <div className={CARD_CLS}>
+                <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <h3 className="font-display text-base font-bold text-slate-900">
+                      Live System Emergencies ({uniqueEmergencies.length})
+                    </h3>
                     {uniqueEmergencies.length > 0 && (
-                      <span className="badge badge-critical" style={{ fontSize: '11px', animation: 'pulse 2s infinite' }}>
-                        ● {uniqueEmergencies.filter(e => e.severity === 'CRITICAL').length} CRITICAL
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">
+                        ● {uniqueEmergencies.filter((e) => e.severity === 'CRITICAL').length} CRITICAL
                       </span>
                     )}
                   </div>
-                  <button onClick={() => handleTabChange('emergencies')} className="btn btn-secondary btn-sm">
-                    Open Incident Command Center →
+                  <button type="button" onClick={() => handleTabChange('emergencies')} className={BTN_SECONDARY}>
+                    Open Incident Command Center <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <div className="card-content">
-                  {uniqueEmergencies.length === 0 ? (
-                    <div style={{ padding: '30px', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                      <div style={{ fontSize: '32px', marginBottom: '8px' }}>🛡️</div>
-                      <div style={{ fontWeight: 700 }}>No Active Emergencies in the Network</div>
-                      <div style={{ fontSize: '12px', marginTop: '4px' }}>All emergency queues and ambulance dispatches are clear. Telemetry synchronized.</div>
-                    </div>
-                  ) : (
-                    <div className="table-wrapper">
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>SOS ID</th>
-                            <th>Patient</th>
-                            <th>Hospital</th>
-                            <th>Specialist Doctor</th>
-                            <th>Ambulance</th>
-                            <th>Severity</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {uniqueEmergencies.slice(0, 5).map(e => (
-                            <tr
-                              key={e.id}
-                              style={{ cursor: 'pointer' }}
-                              onClick={() => {
-                                setSelectedEmergency(e);
-                                handleTabChange('emergencies');
-                              }}
-                            >
-                              <td style={{ fontWeight: 800 }}>
-                                <span style={{ color: e.severity === 'CRITICAL' ? '#DC2626' : 'inherit' }}>
-                                  SOS-{e.id}
-                                </span>
-                              </td>
-                              <td>
-                                <strong>{e.patientName || e.patientUid}</strong>
-                                <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{e.symptoms || 'Cardiac alert'}</div>
-                              </td>
-                              <td>{e.hospital?.name || (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigning...')}</td>
-                              <td>{e.doctor?.name || 'Emergency Team'}</td>
-                              <td>{e.ambulance?.unitId || (e.ambulanceId ? `Unit #${e.ambulanceId}` : 'Not required')}</td>
-                              <td><StatusBadge status={e.severity} size="sm" /></td>
-                              <td><StatusBadge status={e.status} size="sm" /></td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  style={{ fontSize: '11px', padding: '3px 8px' }}
-                                  onClick={(evt) => {
-                                    evt.stopPropagation();
-                                    setSelectedEmergency(e);
-                                    handleTabChange('emergencies');
-                                  }}
-                                >
-                                  Command ➔
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </div>
 
+                {uniqueEmergencies.length === 0 ? (
+                  <div className="p-8 text-center text-slate-500">
+                    <ShieldCheck className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
+                    <div className="font-bold text-slate-800">No Active Emergencies in the Network</div>
+                    <div className="text-xs mt-1">All emergency queues and ambulance dispatches are clear. Telemetry synchronized.</div>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr>
+                          <th className={TH_CLS}>SOS ID</th>
+                          <th className={TH_CLS}>Patient</th>
+                          <th className={TH_CLS}>Hospital</th>
+                          <th className={TH_CLS}>Specialist Doctor</th>
+                          <th className={TH_CLS}>Ambulance</th>
+                          <th className={TH_CLS}>Severity</th>
+                          <th className={TH_CLS}>Status</th>
+                          <th className={TH_CLS}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {uniqueEmergencies.slice(0, 5).map((e) => (
+                          <tr
+                            key={e.id}
+                            className="hover:bg-slate-50 cursor-pointer transition-colors"
+                            onClick={() => {
+                              setSelectedEmergency(e);
+                              handleTabChange('emergencies');
+                            }}
+                          >
+                            <td className={`${TD_CLS} font-bold font-mono`}>
+                              <span className={e.severity === 'CRITICAL' ? 'text-red-600' : 'text-slate-900'}>
+                                SOS-{e.id}
+                              </span>
+                            </td>
+                            <td className={TD_CLS}>
+                              <div className="font-semibold text-slate-900">{e.patientName || e.patientUid}</div>
+                              <div className="text-xs text-slate-500">{e.symptoms || 'Cardiac alert'}</div>
+                            </td>
+                            <td className={TD_CLS}>{e.hospital?.name || (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigning...')}</td>
+                            <td className={TD_CLS}>{e.doctor?.name || 'Emergency Team'}</td>
+                            <td className={TD_CLS}>{e.ambulance?.unitId || (e.ambulanceId ? `Unit #${e.ambulanceId}` : 'Not required')}</td>
+                            <td className={TD_CLS}><StatusBadge status={e.severity} size="sm" /></td>
+                            <td className={TD_CLS}><StatusBadge status={e.status} size="sm" /></td>
+                            <td className={TD_CLS}>
+                              <button
+                                type="button"
+                                className={BTN_SECONDARY}
+                                onClick={(evt) => {
+                                  evt.stopPropagation();
+                                  setSelectedEmergency(e);
+                                  handleTabChange('emergencies');
+                                }}
+                              >
+                                Command <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 2: DOCTOR MANAGEMENT */}
-          {/* ========================================================================= */}
           {activeTab === 'doctors' && (
-            <div className="card">
-              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div className={CARD_CLS}>
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="card-title">Doctor Management & Authorization</h3>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                  <h3 className="font-display text-base font-bold text-slate-900">Doctor Management & Authorization</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Only verified physicians approved by System Admin are permitted to authenticate
                   </p>
                 </div>
-                <button onClick={() => setActiveModal('register-doctor')} className="btn btn-primary btn-sm">
+                <button type="button" onClick={() => setActiveModal('register-doctor')} className={BTN_PRIMARY}>
                   + Register Doctor
                 </button>
               </div>
 
-              <div className="card-content">
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Doctor Name</th>
-                        <th>Email / Account</th>
-                        <th>Phone</th>
-                        <th>Specialization</th>
-                        <th>Hospital</th>
-                        <th>Duty / Available</th>
-                        <th>Account Status</th>
-                        <th>Actions</th>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className={TH_CLS}>Doctor Name</th>
+                      <th className={TH_CLS}>Email / Account</th>
+                      <th className={TH_CLS}>Phone</th>
+                      <th className={TH_CLS}>Specialization</th>
+                      <th className={TH_CLS}>Hospital</th>
+                      <th className={TH_CLS}>Duty / Available</th>
+                      <th className={TH_CLS}>Account Status</th>
+                      <th className={TH_CLS}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {doctors.map((d) => (
+                      <tr key={d.id} className="hover:bg-slate-50">
+                        <td className={`${TD_CLS} font-semibold text-slate-900`}>{d.name}</td>
+                        <td className={TD_CLS}>
+                          <div>{d.email || 'doctor@vitaguard.com'}</div>
+                          <div className="text-xs text-slate-500 font-mono">UID: {d.userUid || 'Linked'}</div>
+                        </td>
+                        <td className={TD_CLS}>{d.phone || '9880123456'}</td>
+                        <td className={TD_CLS}>
+                          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-800 border border-teal-200">
+                            {d.specialization}
+                          </span>
+                        </td>
+                        <td className={TD_CLS}>{d.hospitalName || `Hospital #${d.hospitalId}`}</td>
+                        <td className={TD_CLS}>
+                          <div className="flex items-center gap-1">
+                            <StatusBadge status={d.onDuty ? 'ON' : 'OFF'} size="sm" />
+                            <StatusBadge status={d.availableForEmergency ? 'FREE' : 'BUSY'} size="sm" />
+                          </div>
+                        </td>
+                        <td className={TD_CLS}><StatusBadge status={d.status || 'ACTIVE'} size="sm" /></td>
+                        <td className={TD_CLS}>
+                          <AccountActionButtons
+                            status={d.status}
+                            onUpdate={(s) => handleUpdateDoctorStatus(d.id, s)}
+                            onView={() => { setModalItem(d); setActiveModal('view-doctor'); }}
+                          />
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {doctors.map(d => (
-                        <tr key={d.id}>
-                          <td style={{ fontWeight: 800 }}>{d.name}</td>
-                          <td>
-                            <div>{d.email || 'doctor@vitaguard.com'}</div>
-                            <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>UID: {d.userUid || 'Linked'}</div>
-                          </td>
-                          <td>{d.phone || '9880123456'}</td>
-                          <td>
-                            <span className="badge badge-low" style={{ fontSize: '11px' }}>{d.specialization}</span>
-                          </td>
-                          <td>{d.hospitalName || `Hospital #${d.hospitalId}`}</td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '4px' }}>
-                              <StatusBadge status={d.onDuty ? 'ON' : 'OFF'} size="sm" />
-                              <StatusBadge status={d.availableForEmergency ? 'FREE' : 'BUSY'} size="sm" />
-                            </div>
-                          </td>
-                          <td>
-                            <StatusBadge status={d.status || 'ACTIVE'} size="sm" />
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                              <button 
-                                onClick={() => { setModalItem(d); setActiveModal('view-doctor'); }}
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '11px', padding: '3px 8px' }}
-                              >
-                                View
-                              </button>
-                              {d.status !== 'ACTIVE' ? (
-                                <button 
-                                  onClick={() => handleUpdateDoctorStatus(d.id, 'ACTIVE')}
-                                  className="btn btn-primary btn-sm"
-                                  style={{ fontSize: '11px', padding: '3px 8px', backgroundColor: '#10b981', borderColor: '#10b981' }}
-                                >
-                                  Activate
-                                </button>
-                              ) : (
-                                <>
-                                  <button 
-                                    onClick={() => handleUpdateDoctorStatus(d.id, 'DEACTIVATED')}
-                                    className="btn btn-secondary btn-sm"
-                                    style={{ fontSize: '11px', padding: '3px 8px', color: '#f59e0b' }}
-                                    title="Temporarily deactivate account"
-                                  >
-                                    Deactivate
-                                  </button>
-                                  <button 
-                                    onClick={() => handleUpdateDoctorStatus(d.id, 'SUSPENDED')}
-                                    className="btn btn-secondary btn-sm"
-                                    style={{ fontSize: '11px', padding: '3px 8px', color: '#ef4444' }}
-                                    title="Suspend account privileges"
-                                  >
-                                    Suspend
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 3: HOSPITAL ADMIN MANAGEMENT */}
-          {/* ========================================================================= */}
           {activeTab === 'hospital-admins' && (
-            <div className="card">
-              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div className={CARD_CLS}>
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="card-title">Hospital Admin Management</h3>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                  <h3 className="font-display text-base font-bold text-slate-900">Hospital Admin Management</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Administrators have strictly isolated data visibility bounded to their assigned hospital
                   </p>
                 </div>
-                <button onClick={() => setActiveModal('register-admin')} className="btn btn-primary btn-sm">
+                <button type="button" onClick={() => setActiveModal('register-admin')} className={BTN_PRIMARY}>
                   + Register Hospital Admin
                 </button>
               </div>
 
-              <div className="card-content">
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Admin Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Assigned Hospital</th>
-                        <th>Role</th>
-                        <th>Account Status</th>
-                        <th>Actions</th>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className={TH_CLS}>Admin Name</th>
+                      <th className={TH_CLS}>Email</th>
+                      <th className={TH_CLS}>Phone</th>
+                      <th className={TH_CLS}>Assigned Hospital</th>
+                      <th className={TH_CLS}>Role</th>
+                      <th className={TH_CLS}>Account Status</th>
+                      <th className={TH_CLS}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hospitalAdmins.map((admin) => (
+                      <tr key={admin.id} className="hover:bg-slate-50">
+                        <td className={`${TD_CLS} font-semibold text-slate-900`}>{admin.fullName}</td>
+                        <td className={TD_CLS}>{admin.email}</td>
+                        <td className={TD_CLS}>{admin.phone || 'Not recorded'}</td>
+                        <td className={TD_CLS}>
+                          <div className="font-semibold text-slate-900">{admin.hospitalName || `Hospital #${admin.hospitalId}`}</div>
+                          {admin.hospitalBeds && <div className="text-xs text-slate-500">Capacity: {admin.hospitalBeds} beds</div>}
+                        </td>
+                        <td className={TD_CLS}><StatusBadge status="HOSPITAL_ADMIN" size="sm" /></td>
+                        <td className={TD_CLS}><StatusBadge status={admin.status || 'ACTIVE'} size="sm" /></td>
+                        <td className={TD_CLS}>
+                          <AccountActionButtons
+                            status={admin.status}
+                            onUpdate={(s) => handleUpdateAdminStatus(admin.id, s)}
+                          />
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {hospitalAdmins.map(admin => (
-                        <tr key={admin.id}>
-                          <td style={{ fontWeight: 800 }}>{admin.fullName}</td>
-                          <td>{admin.email}</td>
-                          <td>{admin.phone || 'Not recorded'}</td>
-                          <td>
-                            <strong>{admin.hospitalName || `Hospital #${admin.hospitalId}`}</strong>
-                            {admin.hospitalBeds && <span style={{ fontSize: '11px', color: 'var(--color-gray-500)', display: 'block' }}>Capacity: {admin.hospitalBeds} beds</span>}
-                          </td>
-                          <td><StatusBadge status="HOSPITAL_ADMIN" size="sm" /></td>
-                          <td><StatusBadge status={admin.status || 'ACTIVE'} size="sm" /></td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '4px' }}>
-                              {admin.status !== 'ACTIVE' ? (
-                                <button 
-                                  onClick={() => handleUpdateAdminStatus(admin.id, 'ACTIVE')}
-                                  className="btn btn-primary btn-sm"
-                                  style={{ fontSize: '11px', padding: '3px 8px', backgroundColor: '#10b981', borderColor: '#10b981' }}
-                                >
-                                  Activate
-                                </button>
-                              ) : (
-                                <>
-                                  <button 
-                                    onClick={() => handleUpdateAdminStatus(admin.id, 'DEACTIVATED')}
-                                    className="btn btn-secondary btn-sm"
-                                    style={{ fontSize: '11px', padding: '3px 8px', color: '#f59e0b' }}
-                                  >
-                                    Deactivate
-                                  </button>
-                                  <button 
-                                    onClick={() => handleUpdateAdminStatus(admin.id, 'SUSPENDED')}
-                                    className="btn btn-secondary btn-sm"
-                                    style={{ fontSize: '11px', padding: '3px 8px', color: '#ef4444' }}
-                                  >
-                                    Suspend
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 4: AMBULANCE DRIVER MANAGEMENT */}
-          {/* ========================================================================= */}
           {activeTab === 'drivers' && (
-            <div className="card">
-              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div className={CARD_CLS}>
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="card-title">Ambulance Driver Management</h3>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                  <h3 className="font-display text-base font-bold text-slate-900">Ambulance Driver Management</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Assigned drivers can only operate their linked ambulance unit
                   </p>
                 </div>
-                <button onClick={() => setActiveModal('register-driver')} className="btn btn-primary btn-sm">
+                <button type="button" onClick={() => setActiveModal('register-driver')} className={BTN_PRIMARY}>
                   + Register Driver
                 </button>
               </div>
 
-              <div className="card-content">
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Driver Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Assigned Ambulance</th>
-                        <th>Station Affinity</th>
-                        <th>Account Status</th>
-                        <th>Actions</th>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className={TH_CLS}>Driver Name</th>
+                      <th className={TH_CLS}>Email</th>
+                      <th className={TH_CLS}>Phone</th>
+                      <th className={TH_CLS}>Assigned Ambulance</th>
+                      <th className={TH_CLS}>Station Affinity</th>
+                      <th className={TH_CLS}>Account Status</th>
+                      <th className={TH_CLS}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {drivers.map((d) => (
+                      <tr key={d.id} className="hover:bg-slate-50">
+                        <td className={`${TD_CLS} font-semibold text-slate-900`}>{d.fullName}</td>
+                        <td className={TD_CLS}>{d.email}</td>
+                        <td className={TD_CLS}>{d.phone || 'Not recorded'}</td>
+                        <td className={TD_CLS}>
+                          <div className="font-semibold text-slate-900">{d.ambulanceUnitId || `Ambulance #${d.ambulanceId}`}</div>
+                          {d.ambulanceStatus && (
+                            <div className="mt-1"><StatusBadge status={d.ambulanceStatus} size="sm" /></div>
+                          )}
+                        </td>
+                        <td className={TD_CLS}>{d.ambulanceHospital || 'City Base Depot'}</td>
+                        <td className={TD_CLS}><StatusBadge status={d.status || 'ACTIVE'} size="sm" /></td>
+                        <td className={TD_CLS}>
+                          <AccountActionButtons
+                            status={d.status}
+                            onUpdate={(s) => handleUpdateDriverStatus(d.id, s)}
+                          />
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {drivers.map(d => (
-                        <tr key={d.id}>
-                          <td style={{ fontWeight: 800 }}>{d.fullName}</td>
-                          <td>{d.email}</td>
-                          <td>{d.phone || 'Not recorded'}</td>
-                          <td>
-                            <strong>{d.ambulanceUnitId || `Ambulance #${d.ambulanceId}`}</strong>
-                            {d.ambulanceStatus && (
-                              <span style={{ display: 'block', marginTop: '2px' }}>
-                                <StatusBadge status={d.ambulanceStatus} size="sm" />
-                              </span>
-                            )}
-                          </td>
-                          <td>{d.ambulanceHospital || 'City Base Depot'}</td>
-                          <td><StatusBadge status={d.status || 'ACTIVE'} size="sm" /></td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '4px' }}>
-                              {d.status !== 'ACTIVE' ? (
-                                <button 
-                                  onClick={() => handleUpdateDriverStatus(d.id, 'ACTIVE')}
-                                  className="btn btn-primary btn-sm"
-                                  style={{ fontSize: '11px', padding: '3px 8px', backgroundColor: '#10b981', borderColor: '#10b981' }}
-                                >
-                                  Activate
-                                </button>
-                              ) : (
-                                <>
-                                  <button 
-                                    onClick={() => handleUpdateDriverStatus(d.id, 'DEACTIVATED')}
-                                    className="btn btn-secondary btn-sm"
-                                    style={{ fontSize: '11px', padding: '3px 8px', color: '#f59e0b' }}
-                                  >
-                                    Deactivate
-                                  </button>
-                                  <button 
-                                    onClick={() => handleUpdateDriverStatus(d.id, 'SUSPENDED')}
-                                    className="btn btn-secondary btn-sm"
-                                    style={{ fontSize: '11px', padding: '3px 8px', color: '#ef4444' }}
-                                  >
-                                    Suspend
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 5: HOSPITALS */}
-          {/* ========================================================================= */}
           {activeTab === 'hospitals' && (
-            <div className="card">
-              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div className={CARD_CLS}>
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="card-title">Hospital Infrastructure Federation</h3>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                  <h3 className="font-display text-base font-bold text-slate-900">Hospital Infrastructure Federation</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Manage certified hospital nodes, bed allocations, and affiliated teams
                   </p>
                 </div>
-                <button onClick={() => setActiveModal('add-hospital')} className="btn btn-primary btn-sm">
+                <button type="button" onClick={() => setActiveModal('add-hospital')} className={BTN_PRIMARY}>
                   + Add Hospital
                 </button>
               </div>
 
-              <div className="card-content">
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-4)' }}>
-                  {hospitals.map(h => (
-                    <div key={h.id} className="card" style={{ padding: 'var(--space-4)', border: '1px solid var(--color-gray-200)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+              <div className="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {hospitals.map((h) => (
+                  <div key={h.id} className="bg-white/88 backdrop-blur-xl border border-white rounded-[24px] shadow-[0_12px_30px_-20px_rgba(15,23,42,0.16)] p-4 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-3">
                         <div>
-                          <h4 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-gray-900)' }}>{h.name}</h4>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', fontFamily: 'monospace' }}>
-                            📍 Lat: {h.lat?.toFixed(4)}, Lng: {h.lng?.toFixed(4)}
+                          <h4 className="font-display text-base font-bold text-slate-900">{h.name}</h4>
+                          <div className="flex items-center gap-1 text-xs text-slate-500 font-mono mt-0.5">
+                            <MapPin className="w-3 h-3" /> Lat: {h.lat?.toFixed(4)}, Lng: {h.lng?.toFixed(4)}
                           </div>
                         </div>
                         <StatusBadge status="ACTIVE" size="sm" />
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', margin: '12px 0', padding: '10px', background: 'var(--color-gray-50)', borderRadius: 'var(--radius-md)' }}>
+                      <div className="grid grid-cols-2 gap-2.5 p-3 rounded-lg bg-slate-50 border border-slate-100 mb-3">
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Available Beds</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: '#10b981' }}>{h.availableBeds} / {h.totalBeds}</div>
+                          <div className="text-[11px] text-slate-500">Available Beds</div>
+                          <div className="text-sm font-bold font-mono text-emerald-600">{h.availableBeds} / {h.totalBeds}</div>
+                          {h.totalIcuBeds > 0 && (
+                            <div className="text-[10px] text-slate-500">ICU: {h.availableIcuBeds ?? 0} / {h.totalIcuBeds}</div>
+                          )}
                         </div>
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Specialists</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-primary)' }}>{h.doctorsCount || h.totalDoctors}</div>
+                          <div className="text-[11px] text-slate-500">Specialists</div>
+                          <div className="text-sm font-bold font-mono text-emerald-700">{h.doctorsCount || h.totalDoctors}</div>
                         </div>
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Ambulance Fleet</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: '#f59e0b' }}>{h.ambulancesCount || 1} units</div>
+                          <div className="text-[11px] text-slate-500">Ambulance Fleet</div>
+                          <div className="text-sm font-bold font-mono text-amber-600">{h.ambulancesCount || 1} units</div>
                         </div>
                         <div>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Hospital Rating</div>
-                          <div style={{ fontSize: '16px', fontWeight: 800, color: '#eab308' }}>★ {h.rating || 4.8}</div>
+                          <div className="text-[11px] text-slate-500">Hospital Rating</div>
+                          <div className="text-sm font-bold font-mono text-amber-500 flex items-center gap-1">
+                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" /> {h.rating || 4.8}
+                          </div>
                         </div>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '12px', color: h.activeEmergencies > 0 ? '#ef4444' : 'var(--color-gray-500)', fontWeight: 700 }}>
-                          {h.activeEmergencies > 0 ? `🚨 ${h.activeEmergencies} Active Emergencies` : '✓ Normal Triage Load'}
-                        </span>
-                        <button 
-                          onClick={() => { setModalItem(h); setActiveModal('view-hospital'); }}
-                          className="btn btn-secondary btn-sm"
-                        >
-                          View Details
-                        </button>
                       </div>
                     </div>
-                  ))}
-                </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                      <span className={`text-xs font-semibold ${h.activeEmergencies > 0 ? 'text-red-600' : 'text-slate-500'}`}>
+                        {h.activeEmergencies > 0 ? `${h.activeEmergencies} Active Emergencies` : 'Normal Triage Load'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => { setModalItem(h); setActiveModal('view-hospital'); }}
+                        className={BTN_SECONDARY}
+                      >
+                        View Details
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 6: AMBULANCES */}
-          {/* ========================================================================= */}
           {activeTab === 'ambulances' && (
-            <div className="card">
-              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div className={CARD_CLS}>
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="card-title">Ambulance Fleet & Driver Linkage</h3>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                  <h3 className="font-display text-base font-bold text-slate-900">Ambulance Fleet & Driver Linkage</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Live status, current emergency assignment, and telemetry tracking
                   </p>
                 </div>
-                <button onClick={() => setActiveModal('add-ambulance')} className="btn btn-primary btn-sm">
+                <button type="button" onClick={() => setActiveModal('add-ambulance')} className={BTN_PRIMARY}>
                   + Register Ambulance
                 </button>
               </div>
 
-              <div className="card-content">
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Unit ID</th>
-                        <th>Station Affinity</th>
-                        <th>Assigned Driver</th>
-                        <th>Fleet Status</th>
-                        <th>Coordinates</th>
-                        <th>Current Emergency</th>
-                        <th>Actions</th>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className={TH_CLS}>Unit ID</th>
+                      <th className={TH_CLS}>Station Affinity</th>
+                      <th className={TH_CLS}>Assigned Driver</th>
+                      <th className={TH_CLS}>Fleet Status</th>
+                      <th className={TH_CLS}>Coordinates</th>
+                      <th className={TH_CLS}>Current Emergency</th>
+                      <th className={TH_CLS}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ambulances.map((a) => (
+                      <tr key={a.id} className="hover:bg-slate-50">
+                        <td className={`${TD_CLS} font-bold font-mono text-slate-900`}>{a.unitId}</td>
+                        <td className={TD_CLS}>{a.hospitalName || 'City Central'}</td>
+                        <td className={TD_CLS}>
+                          {a.driverName ? (
+                            <div>
+                              <div className="font-semibold text-slate-900">{a.driverName}</div>
+                              <div className="text-xs text-slate-500">{a.driverEmail}</div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 italic">Unassigned</span>
+                          )}
+                        </td>
+                        <td className={TD_CLS}><StatusBadge status={a.status || 'AVAILABLE'} size="sm" /></td>
+                        <td className={`${TD_CLS} font-mono text-xs`}>
+                          {a.latitude?.toFixed(4)}, {a.longitude?.toFixed(4)}
+                        </td>
+                        <td className={TD_CLS}>
+                          {a.currentEmergencyId ? (
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
+                              SOS-{a.currentEmergencyId} ({a.currentEmergencySeverity || 'ACTIVE'})
+                            </span>
+                          ) : (
+                            <span className="text-emerald-600 text-xs font-semibold">Available</span>
+                          )}
+                        </td>
+                        <td className={TD_CLS}>
+                          <button
+                            type="button"
+                            onClick={() => { setModalItem(a); setActiveModal('view-ambulance'); }}
+                            className={BTN_SECONDARY}
+                          >
+                            View / Edit
+                          </button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {ambulances.map(a => (
-                        <tr key={a.id}>
-                          <td style={{ fontWeight: 800, fontSize: '14px' }}>{a.unitId}</td>
-                          <td>{a.hospitalName || 'City Central'}</td>
-                          <td>
-                            {a.driverName ? (
-                              <div>
-                                <strong>{a.driverName}</strong>
-                                <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{a.driverEmail}</div>
-                              </div>
-                            ) : (
-                              <span style={{ color: 'var(--color-gray-400)', fontStyle: 'italic' }}>Unassigned</span>
-                            )}
-                          </td>
-                          <td><StatusBadge status={a.status || 'AVAILABLE'} size="sm" /></td>
-                          <td style={{ fontFamily: 'monospace', fontSize: '11px' }}>
-                            {a.latitude?.toFixed(4)}, {a.longitude?.toFixed(4)}
-                          </td>
-                          <td>
-                            {a.currentEmergencyId ? (
-                              <span className="badge badge-critical" style={{ fontSize: '11px' }}>
-                                🚨 SOS-{a.currentEmergencyId} ({a.currentEmergencySeverity || 'ACTIVE'})
-                              </span>
-                            ) : (
-                              <span style={{ color: '#10b981', fontSize: '12px', fontWeight: 600 }}>✓ Available</span>
-                            )}
-                          </td>
-                          <td>
-                            <button 
-                              onClick={() => { setModalItem(a); setActiveModal('view-ambulance'); }}
-                              className="btn btn-secondary btn-sm"
-                              style={{ fontSize: '11px', padding: '3px 8px' }}
-                            >
-                              View / Edit
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 7: EMERGENCIES SYSTEM OVERVIEW & INCIDENT COMMAND CENTER */}
-          {/* ========================================================================= */}
           {activeTab === 'emergencies' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-              
+            <div className="space-y-5">
               {/* Incident Command Header & Telemetry Health */}
-              <div className="card" style={{ padding: 'var(--space-4) var(--space-5)', background: 'linear-gradient(135deg, #0B1F3A 0%, #1e3a8a 100%)', color: 'white' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+              <div className="rounded-[28px] bg-gradient-to-br from-[#090C12] via-[#141E30] to-[#134E4A] text-white p-6 shadow-[0_20px_44px_-24px_rgba(11,14,20,0.65)]">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.12)', padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800, marginBottom: '6px' }}>
-                      <span style={{ color: wsConnected ? '#34d399' : '#f87171' }}>●</span>
+                    <div className="inline-flex items-center gap-1.5 bg-white/10 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1.5">
+                      <span className={wsConnected ? 'text-emerald-400' : 'text-red-400'}>●</span>
                       <span>{wsConnected ? 'LIVE STOMP COMMAND NETWORK: SYNCHRONIZED' : 'RECONNECTING TELEMETRY STREAM...'}</span>
                     </div>
-                    <h2 style={{ fontSize: '20px', fontWeight: 900, color: 'white', margin: 0 }}>
+                    <h2 className="font-display text-xl font-bold text-white">
                       Global Incident Command Center & Real-Time Dispatch
                     </h2>
-                    <p style={{ fontSize: '12px', color: '#cbd5e1', margin: '4px 0 0 0' }}>
+                    <p className="text-xs text-slate-300 mt-1">
                       Continuous bi-directional emergency telemetry synchronized across Patient, Admin, Hospital, and Ambulance units.
                     </p>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <div style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 'var(--radius-md)', padding: '8px 14px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '10px', textTransform: 'uppercase', color: '#93c5fd', fontWeight: 800 }}>Active Queue</div>
-                      <div style={{ fontSize: '18px', fontWeight: 900, color: '#ffffff' }}>{uniqueEmergencies.length}</div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="bg-white/10 border border-white/15 rounded-2xl px-4 py-2 text-center">
+                      <div className="text-[10px] uppercase text-sky-300 font-bold">Active Queue</div>
+                      <div className="text-lg font-bold font-mono text-white">{uniqueEmergencies.length}</div>
                     </div>
-                    <div style={{ background: 'rgba(220, 38, 38, 0.2)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: 'var(--radius-md)', padding: '8px 14px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '10px', textTransform: 'uppercase', color: '#fca5a5', fontWeight: 800 }}>Critical Alerts</div>
-                      <div style={{ fontSize: '18px', fontWeight: 900, color: '#f87171' }}>{uniqueEmergencies.filter(e => e.severity === 'CRITICAL').length}</div>
+                    <div className="bg-rose-500/20 border border-rose-400/40 rounded-2xl px-4 py-2 text-center">
+                      <div className="text-[10px] uppercase text-rose-200 font-bold">Critical Alerts</div>
+                      <div className="text-lg font-bold font-mono text-rose-300">
+                        {uniqueEmergencies.filter((e) => e.severity === 'CRITICAL').length}
+                      </div>
                     </div>
-                    <div style={{ background: 'rgba(13, 148, 136, 0.2)', border: '1px solid rgba(20, 184, 166, 0.4)', borderRadius: 'var(--radius-md)', padding: '8px 14px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '10px', textTransform: 'uppercase', color: '#5eead4', fontWeight: 800 }}>Ambulances Active</div>
-                      <div style={{ fontSize: '18px', fontWeight: 900, color: '#2dd4bf' }}>{uniqueEmergencies.filter(e => e.ambulanceId || e.ambulance?.unitId).length}</div>
+                    <div className="bg-emerald-500/20 border border-emerald-400/40 rounded-2xl px-4 py-2 text-center">
+                      <div className="text-[10px] uppercase text-emerald-200 font-bold">Ambulances Active</div>
+                      <div className="text-lg font-bold font-mono text-emerald-300">
+                        {uniqueEmergencies.filter((e) => e.ambulanceId || e.ambulance?.unitId).length}
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => { wsRefresh(); fetchAllData(); }}
-                      className="btn btn-secondary btn-sm"
-                      style={{ background: 'rgba(255,255,255,0.15)', color: 'white', borderColor: 'rgba(255,255,255,0.3)', fontWeight: 700 }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 rounded-full transition-colors cursor-pointer"
                       title="Force manual sync with backend"
                     >
-                      🔄 Force Sync
+                      <RefreshCw className="w-3.5 h-3.5" /> Force Sync
                     </button>
                   </div>
                 </div>
               </div>
 
               {/* Filters & Incident Search Bar */}
-              <div className="card" style={{ padding: 'var(--space-3) var(--space-4)' }}>
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ flex: '1 1 260px' }}>
+              <div className={`${CARD_CLS} p-3.5`}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative flex-1 min-w-[240px]">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
-                      className="form-input"
-                      placeholder="🔍 Search by SOS ID, Patient name/UID, Symptoms, or Hospital..."
+                      className={`${INPUT_CLS} pl-9`}
+                      placeholder="Search by SOS ID, Patient name/UID, Symptoms, or Hospital..."
                       value={emergencySearchQuery}
-                      onChange={e => setEmergencySearchQuery(e.target.value)}
-                      style={{ fontSize: '13px' }}
+                      onChange={(e) => setEmergencySearchQuery(e.target.value)}
                     />
                   </div>
 
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-600)' }}>Severity:</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-xs font-semibold text-slate-600">Severity:</label>
                     <select
-                      className="form-select"
+                      className="px-3.5 py-1.5 text-xs bg-white border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-200"
                       value={emergencySeverityFilter}
-                      onChange={e => setEmergencySeverityFilter(e.target.value)}
-                      style={{ fontSize: '12px', padding: '6px 10px', minWidth: '120px' }}
+                      onChange={(e) => setEmergencySeverityFilter(e.target.value)}
                     >
                       <option value="ALL">All Severities</option>
-                      <option value="CRITICAL">🚨 CRITICAL Only</option>
-                      <option value="HIGH">⚠️ HIGH Only</option>
-                      <option value="MODERATE">🟡 MODERATE Only</option>
-                      <option value="LOW">🟢 LOW Only</option>
+                      <option value="CRITICAL">CRITICAL Only</option>
+                      <option value="HIGH">HIGH Only</option>
+                      <option value="MODERATE">MODERATE Only</option>
+                      <option value="LOW">LOW Only</option>
                     </select>
 
-                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-600)', marginLeft: '6px' }}>Status:</label>
+                    <label className="text-xs font-semibold text-slate-600 ml-1">Status:</label>
                     <select
-                      className="form-select"
+                      className="px-3.5 py-1.5 text-xs bg-white border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-200"
                       value={emergencyStatusFilter}
-                      onChange={e => setEmergencyStatusFilter(e.target.value)}
-                      style={{ fontSize: '12px', padding: '6px 10px', minWidth: '140px' }}
+                      onChange={(e) => setEmergencyStatusFilter(e.target.value)}
                     >
                       <option value="ALL">All Active Statuses</option>
                       <option value="DETECTED">DETECTED</option>
@@ -1481,8 +1483,7 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           setEmergencySeverityFilter('ALL');
                           setEmergencyStatusFilter('ALL');
                         }}
-                        className="btn btn-ghost btn-sm"
-                        style={{ fontSize: '12px', color: 'var(--color-primary-600)' }}
+                        className="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-teal-50 rounded-lg cursor-pointer"
                       >
                         Reset Filters
                       </button>
@@ -1492,131 +1493,113 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
               </div>
 
               {/* Main Dual-Pane Command Center */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(320px, 1.1fr) minmax(460px, 1.9fr)',
-                gap: 'var(--space-5)',
-                alignItems: 'start'
-              }}>
-                
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 {/* LEFT PANE: Active Incident Queue List */}
-                <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
-                  <div className="card-header" style={{ padding: 'var(--space-3) var(--space-4)', background: 'var(--color-gray-50)', borderBottom: '1px solid var(--color-gray-200)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className={`${CARD_CLS} lg:col-span-4 overflow-hidden`}>
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                     <div>
-                      <h3 style={{ fontSize: '14px', fontWeight: 800, margin: 0, color: 'var(--color-gray-900)' }}>
-                        🚨 Active Incidents Queue ({filteredEmergencies.length})
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Active Incidents Queue ({filteredEmergencies.length})
                       </h3>
-                      <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>
-                        Ranked by clinical severity & recency
-                      </span>
+                      <span className="text-[11px] text-slate-500">Ranked by clinical severity & recency</span>
                     </div>
                     {filteredEmergencies.length > 0 && (
-                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary-600)' }}>
+                      <span className="text-[11px] font-bold text-emerald-700">
                         {selectedEmergency ? `Selected: SOS-${selectedEmergency.id}` : 'Select to inspect'}
                       </span>
                     )}
                   </div>
 
-                  <div style={{ maxHeight: '680px', overflowY: 'auto', padding: 'var(--space-3)' }}>
+                  <div className="max-h-[680px] overflow-y-auto p-3 space-y-2.5">
                     {filteredEmergencies.length === 0 ? (
-                      <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                        <div style={{ fontSize: '36px', marginBottom: '8px' }}>🛡️</div>
-                        <strong style={{ fontSize: '14px', color: 'var(--color-gray-700)' }}>No Incidents Found</strong>
-                        <p style={{ fontSize: '12px', margin: '4px 0 0 0' }}>
-                          {uniqueEmergencies.length === 0 
-                            ? 'All network queues clear. No active emergencies reported.' 
+                      <div className="py-10 px-4 text-center text-slate-500">
+                        <ShieldCheck className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
+                        <div className="text-sm font-bold text-slate-700">No Incidents Found</div>
+                        <p className="text-xs mt-1">
+                          {uniqueEmergencies.length === 0
+                            ? 'All network queues clear. No active emergencies reported.'
                             : 'No active incidents match the selected filter criteria.'}
                         </p>
                       </div>
                     ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        {filteredEmergencies.map(e => {
-                          const isSelected = selectedEmergency?.id === e.id;
-                          const isCritical = e.severity === 'CRITICAL';
-                          return (
-                            <div
-                              key={e.id}
-                              onClick={() => setSelectedEmergency(e)}
-                              style={{
-                                padding: '12px 14px',
-                                borderRadius: 'var(--radius-md)',
-                                border: isSelected 
-                                  ? '2px solid var(--color-primary-600)' 
-                                  : isCritical 
-                                    ? '1px solid #FECACA' 
-                                    : '1px solid var(--color-gray-200)',
-                                background: isSelected 
-                                  ? '#eff6ff' 
-                                  : isCritical 
-                                    ? '#FEF2F2' 
-                                    : 'white',
-                                cursor: 'pointer',
-                                transition: 'all 0.15s ease',
-                                boxShadow: isSelected ? '0 2px 8px rgba(37, 99, 235, 0.15)' : 'none',
-                                position: 'relative'
-                              }}
-                            >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                  {isCritical && <span style={{ color: '#DC2626', animation: 'pulse 1.5s infinite' }}>🚨</span>}
-                                  <strong style={{ fontSize: '13px', color: isCritical ? '#991B1B' : 'var(--color-gray-900)' }}>
-                                    SOS-{e.id}
-                                  </strong>
-                                  <StatusBadge status={e.severity} size="sm" />
-                                </div>
-                                <span style={{ fontSize: '11px', fontWeight: 800, color: isCritical ? '#DC2626' : 'var(--color-gray-600)', background: isCritical ? '#FEE2E2' : 'var(--color-gray-100)', padding: '1px 6px', borderRadius: '4px' }}>
-                                  Risk {e.riskScore ?? 85}/100
-                                </span>
+                      filteredEmergencies.map((e) => {
+                        const isSelected = selectedEmergency?.id === e.id;
+                        const isCritical = e.severity === 'CRITICAL';
+                        return (
+                          <div
+                            key={e.id}
+                            onClick={() => setSelectedEmergency(e)}
+                            className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                              isSelected
+                                ? 'border-2 border-teal-600 bg-teal-50/40 shadow-xs'
+                                : isCritical
+                                ? 'border-red-200 bg-red-50/60 hover:bg-red-50'
+                                : 'border-slate-200 bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <div className="flex items-center gap-1.5">
+                                {isCritical && <AlertTriangle className="w-3.5 h-3.5 text-red-600" />}
+                                <strong className={`text-xs font-mono ${isCritical ? 'text-red-900' : 'text-slate-900'}`}>
+                                  SOS-{e.id}
+                                </strong>
+                                <StatusBadge status={e.severity} size="sm" />
                               </div>
-
-                              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-800)', marginBottom: '3px' }}>
-                                {e.patientName || e.patientUid || 'Emergency Patient'}
-                              </div>
-
-                              <div style={{ fontSize: '11px', color: 'var(--color-gray-600)', marginBottom: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                <strong>Symptoms:</strong> {e.symptoms || 'Acute distress / Cardiac risk detected'}
-                              </div>
-
-                              {/* Telemetry Chips */}
-                              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                                {e.heartRate && (
-                                  <span style={{ fontSize: '10px', background: '#FEE2E2', color: '#991B1B', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    ❤️ {e.heartRate} bpm
-                                  </span>
-                                )}
-                                {e.oxygenLevel && (
-                                  <span style={{ fontSize: '10px', background: '#E0F2FE', color: '#0369A1', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    🫁 {e.oxygenLevel}% SpO2
-                                  </span>
-                                )}
-                                {e.bloodPressure && (
-                                  <span style={{ fontSize: '10px', background: '#FEF3C7', color: '#92400E', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    🩺 {e.bloodPressure}
-                                  </span>
-                                )}
-                              </div>
-
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--color-gray-500)', borderTop: '1px dashed var(--color-gray-200)', paddingTop: '6px' }}>
-                                <span title={e.hospital?.name || 'Assigned Hospital'}>
-                                  🏥 {e.hospital?.name ? (e.hospital.name.length > 18 ? e.hospital.name.slice(0, 18) + '...' : e.hospital.name) : (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigning...')}
-                                </span>
-                                <StatusBadge status={e.status} size="sm" />
-                              </div>
+                              <span
+                                className={`text-[11px] font-bold px-1.5 py-0.5 rounded font-mono ${
+                                  isCritical ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                Risk {e.riskScore ?? 85}/100
+                              </span>
                             </div>
-                          );
-                        })}
-                      </div>
+
+                            <div className="text-xs font-bold text-slate-800 mb-0.5">
+                              {e.patientName || e.patientUid || 'Emergency Patient'}
+                            </div>
+
+                            <div className="text-[11px] text-slate-600 truncate mb-2">
+                              <strong>Symptoms:</strong> {e.symptoms || 'Acute distress / Cardiac risk detected'}
+                            </div>
+
+                            <div className="flex flex-wrap gap-1.5 mb-2">
+                              {e.heartRate && (
+                                <span className="text-[10px] font-semibold bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-mono">
+                                  HR {e.heartRate} bpm
+                                </span>
+                              )}
+                              {e.oxygenLevel && (
+                                <span className="text-[10px] font-semibold bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-mono">
+                                  {e.oxygenLevel}% SpO2
+                                </span>
+                              )}
+                              {e.bloodPressure && (
+                                <span className="text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-mono">
+                                  BP {e.bloodPressure}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-dashed border-slate-200">
+                              <span className="truncate max-w-[140px]" title={e.hospital?.name || 'Assigned Hospital'}>
+                                {e.hospital?.name || (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigning...')}
+                              </span>
+                              <StatusBadge status={e.status} size="sm" />
+                            </div>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>
 
                 {/* RIGHT PANE: Selected Incident Command & Live Telemetry Console */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                <div className="lg:col-span-8 space-y-4">
                   {!selectedEmergency ? (
-                    <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                      <div style={{ fontSize: '42px', marginBottom: '12px' }}>📡</div>
-                      <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-gray-800)' }}>No Incident Selected</h3>
-                      <p style={{ fontSize: '13px', maxWidth: '380px', margin: '6px auto 0 auto', color: 'var(--color-gray-600)' }}>
+                    <div className={`${CARD_CLS} py-16 px-6 text-center text-slate-500`}>
+                      <Radio className="w-10 h-10 text-teal-600 mx-auto mb-3" />
+                      <h3 className="text-base font-bold text-slate-800">No Incident Selected</h3>
+                      <p className="text-xs max-w-sm mx-auto mt-1.5 text-slate-600">
                         Select any emergency incident from the active queue to view live GPS dispatch telemetry, patient vitals, hospital triage status, and execute administrative actions.
                       </p>
                     </div>
@@ -1625,42 +1608,41 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     const liveAmb = ambulanceLocationsMap[e.id] || (e.ambulanceId ? ambulanceLocationsMap[e.ambulanceId] : null);
                     const ambCoords = liveAmb?.latitude && liveAmb?.longitude
                       ? [liveAmb.latitude, liveAmb.longitude]
-                      : (ambulanceLocation?.latitude && ambulanceLocation?.longitude
-                          ? [ambulanceLocation.latitude, ambulanceLocation.longitude]
-                          : (e.ambulance?.latitude && e.ambulance?.longitude
-                              ? [e.ambulance.latitude, e.ambulance.longitude]
-                              : null));
+                      : ambulanceLocation?.latitude && ambulanceLocation?.longitude
+                      ? [ambulanceLocation.latitude, ambulanceLocation.longitude]
+                      : e.ambulance?.latitude && e.ambulance?.longitude
+                      ? [e.ambulance.latitude, e.ambulance.longitude]
+                      : null;
                     const ambStatus = liveAmb?.status || ambulanceLocation?.status || e.ambulance?.status || e.ambulanceStatus || e.status;
-                    const ambUnitId = liveAmb?.unitId || e.ambulance?.unitId || (e.ambulanceId ? `AMB-${e.ambulanceId}` : 'AMB-102');
+                    const ambUnitId = liveAmb?.unitId || e.ambulance?.unitId || (e.ambulanceId ? `AMB-${e.ambulanceId}` : 'Awaiting Dispatch');
                     const driverName = e.ambulance?.driver?.fullName || e.ambulance?.driverName || 'Emergency Driver';
 
                     return (
                       <>
                         {/* Incident Header & Executive Action Controls */}
-                        <div className="card" style={{ padding: 'var(--space-4)' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid var(--color-gray-200)', paddingBottom: '12px', marginBottom: '12px' }}>
+                        <div className={`${CARD_CLS} p-4 space-y-3`}>
+                          <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200">
                             <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                                <span style={{ fontSize: '20px' }}>🚨</span>
-                                <h2 style={{ fontSize: '18px', fontWeight: 900, margin: 0, color: 'var(--color-gray-900)' }}>
+                              <div className="flex flex-wrap items-center gap-2 mb-1">
+                                <AlertTriangle className="w-5 h-5 text-red-600" />
+                                <h2 className="font-display text-lg font-bold text-slate-900">
                                   Incident Command: SOS-{e.id}
                                 </h2>
                                 <StatusBadge status={e.severity} size="sm" />
                                 <StatusBadge status={e.status} size="sm" />
                               </div>
-                              <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
-                                Patient: <strong>{e.patientName || e.patientUid}</strong> ({e.patientUid}) • Reported: <strong>{e.createdAt ? new Date(e.createdAt).toLocaleString() : 'Just now'}</strong>
+                              <div className="text-xs text-slate-600">
+                                Patient: <strong className="text-slate-900">{e.patientName || e.patientUid}</strong> ({e.patientUid}) • Reported:{' '}
+                                <strong>{e.createdAt ? new Date(e.createdAt).toLocaleString() : 'Just now'}</strong>
                               </div>
                             </div>
 
-                            {/* Administrative Action Command Buttons */}
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 disabled={emergencyActionLoading !== null}
                                 onClick={() => handleResolveEmergency(e.id)}
-                                className="btn btn-primary btn-sm"
-                                style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontWeight: 700 }}
+                                className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-full transition-colors cursor-pointer disabled:opacity-50"
                               >
                                 {emergencyActionLoading === 'resolve' ? 'Resolving...' : '✓ Resolve Incident'}
                               </button>
@@ -1672,70 +1654,95 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                                   setEmergencyToCancel(e);
                                   setIsCancelEmergencyConfirmOpen(true);
                                 }}
-                                className="btn btn-secondary btn-sm"
-                                style={{ color: '#DC2626', borderColor: '#FCA5A5', fontWeight: 700, backgroundColor: '#FEF2F2' }}
+                                className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-full transition-colors cursor-pointer disabled:opacity-50"
                               >
                                 {emergencyActionLoading === 'cancel' ? 'Cancelling...' : '✕ Cancel Incident'}
                               </button>
+
+                              {['PENDING_HOSPITAL_ACCEPTANCE', 'HOSPITAL_ASSIGNED', 'NEXT_HOSPITAL_REQUESTED', 'DETECTED'].includes(String(e.status || '').toUpperCase()) && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={emergencyActionLoading !== null}
+                                    onClick={() => handleBackupAcceptIncident(e.id)}
+                                    title="Backup override if automatic acceptance did not complete"
+                                    className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    {emergencyActionLoading === 'accept' ? 'Accepting...' : 'Accept Incident (Backup)'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={emergencyActionLoading !== null}
+                                    onClick={() => handleBackupRejectIncident(e.id)}
+                                    title="Backup override to reject and re-route to next hospital"
+                                    className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    {emergencyActionLoading === 'reject' ? 'Rejecting...' : 'Reject Incident (Backup)'}
+                                  </button>
+                                </>
+                              )}
 
                               {(!e.ambulanceId && !e.ambulance?.unitId) && (
                                 <button
                                   type="button"
                                   disabled={emergencyActionLoading !== null}
                                   onClick={() => handleDispatchAmbulance(e.id)}
-                                  className="btn btn-secondary btn-sm"
-                                  style={{ color: '#0369A1', borderColor: '#7DD3FC', fontWeight: 700, backgroundColor: '#F0F9FF' }}
+                                  title="Backup option if no ambulance was automatically dispatched"
+                                  className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-full transition-colors cursor-pointer disabled:opacity-50"
                                 >
-                                  {emergencyActionLoading === 'dispatch' ? 'Dispatching...' : '🚑 Dispatch Ambulance'}
+                                  {emergencyActionLoading === 'dispatch' ? 'Dispatching...' : 'Dispatch Ambulance (Backup)'}
                                 </button>
                               )}
 
                               <button
                                 type="button"
                                 onClick={() => setIsHospitalOverrideModalOpen(true)}
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontWeight: 600 }}
+                                className={BTN_SECONDARY}
                               >
                                 🏥 Hospital Details / Override
                               </button>
                             </div>
                           </div>
 
-                          {/* Quick Risk Score & Priority Alert Banner */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FEF2F2', padding: '10px 14px', borderRadius: 'var(--radius-md)', border: '1px solid #FECACA' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>⚠️</span>
+                          <div className="flex flex-wrap items-center justify-between gap-3 bg-rose-50/85 border border-rose-200 rounded-[18px] px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
                               <div>
-                                <strong style={{ fontSize: '12px', color: '#991B1B' }}>
+                                <div className="text-xs font-bold text-red-900">
                                   AI Risk Severity Assessment: {e.severity} ({e.riskScore ?? 88}/100)
-                                </strong>
-                                <div style={{ fontSize: '11px', color: '#7F1D1D' }}>
+                                </div>
+                                <div className="text-[11px] text-red-800">
                                   Chief Complaint: {e.symptoms || 'Acute symptoms requiring emergency triage'}
                                 </div>
                               </div>
                             </div>
-                            <span style={{ fontSize: '11px', background: '#DC2626', color: 'white', padding: '3px 8px', borderRadius: '4px', fontWeight: 800 }}>
+                            <span className="px-2 py-0.5 text-[11px] font-bold bg-red-600 text-white rounded">
                               PRIORITY 1
                             </span>
                           </div>
                         </div>
 
                         {/* Live Route & GPS Telemetry Panel */}
-                        <div className="card" style={{ padding: 'var(--space-4)' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                            <h3 style={{ fontSize: '14px', fontWeight: 800, margin: 0 }}>
-                              🗺️ Live Incident GPS Tracking & Dispatch Routing
+                        <div className={`${CARD_CLS} p-4`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                              <MapPin className="w-4 h-4 text-emerald-700" />
+                              Live Incident GPS Tracking & Dispatch Routing
                             </h3>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '11px' }}>
-                              <span style={{ color: ambCoords ? '#10b981' : '#f59e0b', fontWeight: 700 }}>
-                                {ambCoords ? '● Real-Time GPS Active' : '● Vehicle Coordinates Simulated / Standby'}
-                              </span>
-                            </div>
+                            <span className={`text-xs font-semibold ${ambCoords ? 'text-emerald-600' : 'text-amber-600'}`}>
+                              {ambCoords ? '● Real-Time GPS Active' : '● Vehicle Coordinates Simulated / Standby'}
+                            </span>
                           </div>
 
                           <LiveTrackingMap
                             patientLocation={[e.patientLatitude || e.latitude || 12.9716, e.patientLongitude || e.longitude || 77.5946]}
-                            hospitalLocation={e.hospital?.latitude && e.hospital?.longitude ? [e.hospital.latitude, e.hospital.longitude] : (e.hospitalLat && e.hospitalLng ? [e.hospitalLat, e.hospitalLng] : [12.9760, 77.6000])}
+                            hospitalLocation={
+                              e.hospital?.latitude && e.hospital?.longitude
+                                ? [e.hospital.latitude, e.hospital.longitude]
+                                : e.hospitalLat && e.hospitalLng
+                                ? [e.hospitalLat, e.hospitalLng]
+                                : [12.976, 77.6]
+                            }
                             ambulanceLocation={ambCoords}
                             ambulanceStatus={ambStatus}
                             ambulanceUnitId={ambUnitId}
@@ -1747,103 +1754,103 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                         </div>
 
                         {/* Diagnostic & Telemetry Detail Grids */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-4)' }}>
-                          
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {/* Card 1: Patient Telemetry & Vitals */}
-                          <div className="card" style={{ padding: 'var(--space-4)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>👤</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Patient Telemetry & Vitals</h4>
+                          <div className={`${CARD_CLS} p-4`}>
+                            <div className="flex items-center gap-2 mb-3">
+                              <Heart className="w-4 h-4 text-red-600" />
+                              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">Patient Telemetry & Vitals</h4>
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12px' }}>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Heart Rate</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: '#DC2626' }}>
-                                  {e.heartRate || 108} <span style={{ fontSize: '10px', fontWeight: 400 }}>bpm</span>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div className="bg-slate-50 p-2.5 rounded-lg">
+                                <div className="text-[10px] uppercase text-slate-500">Heart Rate</div>
+                                <div className="text-sm font-bold font-mono text-red-600">
+                                  {e.heartRate || 108} <span className="text-[10px] font-normal">bpm</span>
                                 </div>
                               </div>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Blood Oxygen</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: '#0284C7' }}>
-                                  {e.oxygenLevel || 91} <span style={{ fontSize: '10px', fontWeight: 400 }}>% SpO2</span>
+                              <div className="bg-slate-50 p-2.5 rounded-lg">
+                                <div className="text-[10px] uppercase text-slate-500">Blood Oxygen</div>
+                                <div className="text-sm font-bold font-mono text-sky-600">
+                                  {e.oxygenLevel || 91} <span className="text-[10px] font-normal">% SpO2</span>
                                 </div>
                               </div>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Blood Pressure</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-gray-800)' }}>
-                                  {e.bloodPressure || '142/92'}
-                                </div>
+                              <div className="bg-slate-50 p-2.5 rounded-lg">
+                                <div className="text-[10px] uppercase text-slate-500">Blood Pressure</div>
+                                <div className="text-sm font-bold font-mono text-slate-800">{e.bloodPressure || '142/92'}</div>
                               </div>
-                              <div style={{ background: 'var(--color-gray-50)', padding: '8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Respiratory Rate</div>
-                                <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-gray-800)' }}>
-                                  {e.respiratoryRate || 24} <span style={{ fontSize: '10px', fontWeight: 400 }}>rpm</span>
+                              <div className="bg-slate-50 p-2.5 rounded-lg">
+                                <div className="text-[10px] uppercase text-slate-500">Respiratory Rate</div>
+                                <div className="text-sm font-bold font-mono text-slate-800">
+                                  {e.respiratoryRate || 24} <span className="text-[10px] font-normal">rpm</span>
                                 </div>
                               </div>
                             </div>
-                            <div style={{ marginTop: '10px', fontSize: '11px', color: 'var(--color-gray-600)', borderTop: '1px solid var(--color-gray-200)', paddingTop: '8px' }}>
-                              <div><strong>Patient UID:</strong> {e.patientUid || 'LKT01'}</div>
-                              <div><strong>GPS Coords:</strong> {(e.patientLatitude || 12.9716)?.toFixed(4)}, {(e.patientLongitude || 77.5946)?.toFixed(4)}</div>
+                            <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-600 space-y-0.5">
+                              <div><strong>Patient UID:</strong> <span className="font-mono">{e.patientUid || 'LKT01'}</span></div>
+                              <div>
+                                <strong>GPS Coords:</strong>{' '}
+                                <span className="font-mono">
+                                  {(e.patientLatitude || 12.9716)?.toFixed(4)}, {(e.patientLongitude || 77.5946)?.toFixed(4)}
+                                </span>
+                              </div>
                             </div>
                           </div>
 
                           {/* Card 2: Assigned Hospital & Doctor */}
-                          <div className="card" style={{ padding: 'var(--space-4)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>🏥</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Assigned Hospital & Clinical Unit</h4>
+                          <div className={`${CARD_CLS} p-4`}>
+                            <div className="flex items-center gap-2 mb-3">
+                              <Building2 className="w-4 h-4 text-emerald-700" />
+                              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">Assigned Hospital & Clinical Unit</h4>
                             </div>
-                            <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <div className="space-y-2.5 text-xs">
                               <div>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Hospital Name</div>
-                                <div style={{ fontWeight: 800, fontSize: '13px' }}>
+                                <div className="text-[10px] uppercase text-slate-500">Hospital Name</div>
+                                <div className="font-bold text-slate-900">
                                   {e.hospital?.name || (e.hospitalId ? `Hospital #${e.hospitalId}` : 'Assigned Nearest ER')}
                                 </div>
                               </div>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Available Beds</div>
-                                  <div style={{ fontWeight: 800 }}>{e.hospital?.availableBeds ?? 14} / {e.hospital?.totalBeds ?? 100}</div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="bg-slate-50 p-2 rounded-lg">
+                                  <div className="text-[10px] text-slate-500">Available Beds</div>
+                                  <div className="font-bold font-mono">{e.hospital?.availableBeds ?? 14} / {e.hospital?.totalBeds ?? 100}</div>
                                 </div>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Triage Status</div>
-                                  <div style={{ fontWeight: 800, color: '#10b981' }}>ACCEPTED</div>
+                                <div className="bg-slate-50 p-2 rounded-lg">
+                                  <div className="text-[10px] text-slate-500">Triage Status</div>
+                                  <div className="font-bold text-emerald-600">ACCEPTED</div>
                                 </div>
                               </div>
-                              <div style={{ marginTop: '4px', borderTop: '1px solid var(--color-gray-200)', paddingTop: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Assigned Specialist Doctor</div>
-                                <div style={{ fontWeight: 700 }}>{e.doctor?.name || (e.doctorId ? `Doctor #${e.doctorId}` : 'Emergency On-Call Physician')}</div>
-                                <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{e.doctor?.specialization || 'Cardiology / Acute Care'}</div>
+                              <div className="pt-2 border-t border-slate-100">
+                                <div className="text-[10px] text-slate-500">Assigned Specialist Doctor</div>
+                                <div className="font-semibold text-slate-900">{e.doctor?.name || (e.doctorId ? `Doctor #${e.doctorId}` : 'Emergency On-Call Physician')}</div>
+                                <div className="text-[11px] text-slate-500">{e.doctor?.specialization || 'Cardiology / Acute Care'}</div>
                               </div>
                             </div>
                           </div>
 
                           {/* Card 3: Dispatched Ambulance & Driver */}
-                          <div className="card" style={{ padding: 'var(--space-4)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>🚑</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Ambulance Fleet Telemetry</h4>
+                          <div className={`${CARD_CLS} p-4`}>
+                            <div className="flex items-center gap-2 mb-3">
+                              <Ambulance className="w-4 h-4 text-amber-600" />
+                              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">Ambulance Fleet Telemetry</h4>
                             </div>
-                            <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <div className="space-y-2.5 text-xs">
                               <div>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)', textTransform: 'uppercase' }}>Dispatched Unit</div>
-                                <div style={{ fontWeight: 800, fontSize: '13px' }}>
-                                  {ambUnitId}
+                                <div className="text-[10px] uppercase text-slate-500">Dispatched Unit</div>
+                                <div className="font-bold font-mono text-slate-900">{ambUnitId}</div>
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="bg-slate-50 p-2 rounded-lg">
+                                  <div className="text-[10px] text-slate-500">Driver</div>
+                                  <div className="font-semibold text-slate-900">{driverName}</div>
+                                </div>
+                                <div className="bg-slate-50 p-2 rounded-lg">
+                                  <div className="text-[10px] text-slate-500">Status</div>
+                                  <div className="mt-0.5"><StatusBadge status={ambStatus} size="sm" /></div>
                                 </div>
                               </div>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Driver</div>
-                                  <div style={{ fontWeight: 700 }}>{driverName}</div>
-                                </div>
-                                <div style={{ background: 'var(--color-gray-50)', padding: '6px 8px', borderRadius: '4px' }}>
-                                  <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>Status</div>
-                                  <div><StatusBadge status={ambStatus} size="sm" /></div>
-                                </div>
-                              </div>
-                              <div style={{ marginTop: '4px', borderTop: '1px solid var(--color-gray-200)', paddingTop: '6px' }}>
-                                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>GPS Live Stream Coordinates</div>
-                                <div style={{ fontFamily: 'monospace', fontSize: '11px', color: 'var(--color-gray-700)' }}>
+                              <div className="pt-2 border-t border-slate-100">
+                                <div className="text-[10px] text-slate-500">GPS Live Stream Coordinates</div>
+                                <div className="font-mono text-[11px] text-slate-700">
                                   {ambCoords ? `${ambCoords[0]?.toFixed(4)}, ${ambCoords[1]?.toFixed(4)}` : 'Awaiting mobile device ping'}
                                 </div>
                               </div>
@@ -1851,80 +1858,74 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                           </div>
 
                           {/* Card 4: Event Audit Trail Timeline */}
-                          <div className="card" style={{ padding: 'var(--space-4)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                              <span style={{ fontSize: '18px' }}>📜</span>
-                              <h4 style={{ fontSize: '13px', fontWeight: 800, margin: 0 }}>Incident Timeline & Audit Trail</h4>
+                          <div className={`${CARD_CLS} p-4`}>
+                            <div className="flex items-center gap-2 mb-3">
+                              <Activity className="w-4 h-4 text-emerald-700" />
+                              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">Incident Timeline & Audit Trail</h4>
                             </div>
-                            <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11px' }}>
+                            <div className="max-h-44 overflow-y-auto space-y-2 text-[11px]">
                               {selectedEmergencyTimeline.length > 0 ? (
                                 selectedEmergencyTimeline.map((item, idx) => (
-                                  <div key={idx} style={{ display: 'flex', gap: '8px', borderLeft: '2px solid var(--color-primary-500)', paddingLeft: '8px' }}>
-                                    <div style={{ color: 'var(--color-gray-500)', minWidth: '60px' }}>
+                                  <div key={idx} className="flex gap-2 border-l-2 border-teal-600 pl-2.5">
+                                    <div className="text-slate-500 font-mono min-w-[52px]">
                                       {item.timestamp ? new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
                                     </div>
                                     <div>
-                                      <strong>{item.event || item.status || 'STATUS_UPDATE'}</strong>
-                                      {item.description && <div style={{ color: 'var(--color-gray-600)' }}>{item.description}</div>}
-                                      {item.actor && <div style={{ fontSize: '10px', color: 'var(--color-gray-400)' }}>By: {item.actor}</div>}
+                                      <strong className="text-slate-900">{item.event || item.status || 'STATUS_UPDATE'}</strong>
+                                      {item.description && <div className="text-slate-600">{item.description}</div>}
+                                      {item.actor && <div className="text-[10px] text-slate-400">By: {item.actor}</div>}
                                     </div>
                                   </div>
                                 ))
                               ) : (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                  <div style={{ display: 'flex', gap: '8px', borderLeft: '2px solid #10b981', paddingLeft: '8px' }}>
-                                    <div style={{ color: 'var(--color-gray-500)', minWidth: '60px' }}>
+                                <>
+                                  <div className="flex gap-2 border-l-2 border-emerald-500 pl-2.5">
+                                    <div className="text-slate-500 font-mono min-w-[52px]">
                                       {e.createdAt ? new Date(e.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '00:00'}
                                     </div>
                                     <div>
-                                      <strong>EMERGENCY_DETECTED</strong>
-                                      <div style={{ color: 'var(--color-gray-600)' }}>Patient triggered SOS alert. AI triage score: {e.riskScore ?? 88}/100.</div>
+                                      <strong className="text-slate-900">EMERGENCY_DETECTED</strong>
+                                      <div className="text-slate-600">Patient triggered SOS alert. AI triage score: {e.riskScore ?? 88}/100.</div>
                                     </div>
                                   </div>
-                                  <div style={{ display: 'flex', gap: '8px', borderLeft: '2px solid var(--color-primary-500)', paddingLeft: '8px' }}>
-                                    <div style={{ color: 'var(--color-gray-500)', minWidth: '60px' }}>
+                                  <div className="flex gap-2 border-l-2 border-teal-600 pl-2.5">
+                                    <div className="text-slate-500 font-mono min-w-[52px]">
                                       {e.updatedAt ? new Date(e.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '00:01'}
                                     </div>
                                     <div>
-                                      <strong>{e.status}</strong>
-                                      <div style={{ color: 'var(--color-gray-600)' }}>Current active status across synchronized dashboards.</div>
+                                      <strong className="text-slate-900">{e.status}</strong>
+                                      <div className="text-slate-600">Current active status across synchronized dashboards.</div>
                                     </div>
                                   </div>
-                                </div>
+                                </>
                               )}
                             </div>
                           </div>
-
                         </div>
                       </>
                     );
                   })()}
                 </div>
-
               </div>
-
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 8: ALL USERS DIRECTORY */}
-          {/* ========================================================================= */}
           {activeTab === 'users' && (
-            <div className="card">
-              <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div className={CARD_CLS}>
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="card-title">All User Accounts & Status Management</h3>
-                  <p style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+                  <h3 className="font-display text-base font-bold text-slate-900">All User Accounts & Status Management</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Global user directory with instant status toggling (ACTIVE, SUSPENDED, DEACTIVATED)
                   </p>
                 </div>
-                
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <select 
-                    value={userRoleFilter} 
-                    onChange={e => setUserRoleFilter(e.target.value)}
-                    className="form-select"
-                    style={{ width: '160px', padding: '6px 10px', fontSize: '12px' }}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => setUserRoleFilter(e.target.value)}
+                    className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                   >
                     <option value="ALL">All Roles</option>
                     <option value="PATIENT">Patients</option>
@@ -1935,177 +1936,144 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
                     <option value="SYSTEM_ADMIN">System Admins</option>
                   </select>
 
-                  <input 
-                    type="text" 
-                    placeholder="Search name or email..." 
-                    value={searchTerm} 
-                    onChange={e => setSearchTerm(e.target.value)}
-                    className="form-input"
-                    style={{ width: '200px', padding: '6px 10px', fontSize: '12px' }}
+                  <input
+                    type="text"
+                    placeholder="Search name or email..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                   />
                 </div>
               </div>
 
-              <div className="card-content">
-                <div className="table-wrapper">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>UID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Phone</th>
-                        <th>Association</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {users
-                        .filter(u => userRoleFilter === 'ALL' || u.role === userRoleFilter)
-                        .filter(u => !searchTerm || u.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) || u.email?.toLowerCase().includes(searchTerm.toLowerCase()))
-                        .map(u => (
-                          <tr key={u.id}>
-                            <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{u.uid}</td>
-                            <td style={{ fontWeight: 800 }}>{u.fullName || 'User'}</td>
-                            <td>{u.email}</td>
-                            <td><StatusBadge status={u.role} size="sm" /></td>
-                            <td>{u.phone || '—'}</td>
-                            <td>
-                              {u.hospitalId ? `Hospital #${u.hospitalId}` : u.ambulanceId ? `Ambulance #${u.ambulanceId}` : 'Public User'}
-                            </td>
-                            <td><StatusBadge status={u.status || 'ACTIVE'} size="sm" /></td>
-                            <td>
-                              <div style={{ display: 'flex', gap: '4px' }}>
-                                {u.status !== 'ACTIVE' ? (
-                                  <button 
-                                    onClick={() => handleUpdateUserStatus(u.id, 'ACTIVE')}
-                                    className="btn btn-primary btn-sm"
-                                    style={{ fontSize: '11px', padding: '3px 8px', backgroundColor: '#10b981', borderColor: '#10b981' }}
-                                  >
-                                    Activate
-                                  </button>
-                                ) : (
-                                  <>
-                                    <button 
-                                      onClick={() => handleUpdateUserStatus(u.id, 'DEACTIVATED')}
-                                      className="btn btn-secondary btn-sm"
-                                      style={{ fontSize: '11px', padding: '3px 8px', color: '#f59e0b' }}
-                                    >
-                                      Deactivate
-                                    </button>
-                                    <button 
-                                      onClick={() => handleUpdateUserStatus(u.id, 'SUSPENDED')}
-                                      className="btn btn-secondary btn-sm"
-                                      style={{ fontSize: '11px', padding: '3px 8px', color: '#ef4444' }}
-                                    >
-                                      Suspend
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className={TH_CLS}>UID</th>
+                      <th className={TH_CLS}>Name</th>
+                      <th className={TH_CLS}>Email</th>
+                      <th className={TH_CLS}>Role</th>
+                      <th className={TH_CLS}>Phone</th>
+                      <th className={TH_CLS}>Association</th>
+                      <th className={TH_CLS}>Status</th>
+                      <th className={TH_CLS}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users
+                      .filter((u) => userRoleFilter === 'ALL' || u.role === userRoleFilter)
+                      .filter(
+                        (u) =>
+                          !searchTerm ||
+                          u.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          u.email?.toLowerCase().includes(searchTerm.toLowerCase())
+                      )
+                      .map((u) => (
+                        <tr key={u.id} className="hover:bg-slate-50">
+                          <td className={`${TD_CLS} font-mono font-semibold`}>{u.uid}</td>
+                          <td className={`${TD_CLS} font-semibold text-slate-900`}>{u.fullName || 'User'}</td>
+                          <td className={TD_CLS}>{u.email}</td>
+                          <td className={TD_CLS}><StatusBadge status={u.role} size="sm" /></td>
+                          <td className={TD_CLS}>{u.phone || '—'}</td>
+                          <td className={TD_CLS}>
+                            {u.hospitalId ? `Hospital #${u.hospitalId}` : u.ambulanceId ? `Ambulance #${u.ambulanceId}` : 'Public User'}
+                          </td>
+                          <td className={TD_CLS}><StatusBadge status={u.status || 'ACTIVE'} size="sm" /></td>
+                          <td className={TD_CLS}>
+                            <AccountActionButtons
+                              status={u.status}
+                              onUpdate={(s) => handleUpdateUserStatus(u.id, s)}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* TAB 9: AUDIT LOGS / AUDIT TRAIL */}
-          {/* ========================================================================= */}
           {activeTab === 'audit-logs' && (
-            <div className="card" style={{ padding: 'var(--space-5)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)', flexWrap: 'wrap', gap: '10px' }}>
+            <div className={`${CARD_CLS} p-5`}>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                    System Administration Audit Logs
-                  </h3>
-                  <p style={{ fontSize: '13px', color: 'var(--color-gray-500)', marginTop: '2px' }}>
+                  <h3 className="font-display text-lg font-bold text-slate-900">System Administration Audit Logs</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Immutable persistent trail of privileged registrations, status transitions, and security events.
                   </p>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => fetchAllData()} className="btn btn-secondary btn-sm">
-                    🔄 Refresh Logs
-                  </button>
-                </div>
+                <button type="button" onClick={() => fetchAllData()} className={BTN_SECONDARY}>
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh Logs
+                </button>
               </div>
 
               {auditLogs.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: 'var(--space-8)', color: 'var(--color-gray-500)' }}>
-                  <div style={{ fontSize: '36px', marginBottom: '8px' }}>📜</div>
-                  <div style={{ fontWeight: 700 }}>No audit logs recorded yet</div>
-                  <p style={{ fontSize: '13px', marginTop: '4px' }}>Administrative actions will be automatically tracked and shown here.</p>
+                <div className="py-12 text-center text-slate-500">
+                  <FileText className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                  <div className="font-bold text-slate-700">No audit logs recorded yet</div>
+                  <p className="text-xs mt-1">Administrative actions will be automatically tracked and shown here.</p>
                 </div>
               ) : (
-                <div className="table-container">
-                  <table className="table">
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table className="w-full border-collapse">
                     <thead>
                       <tr>
-                        <th>Timestamp</th>
-                        <th>Admin</th>
-                        <th>Action</th>
-                        <th>Target</th>
-                        <th>Role</th>
-                        <th>Status Transition</th>
-                        <th>Description</th>
+                        <th className={TH_CLS}>Timestamp</th>
+                        <th className={TH_CLS}>Admin</th>
+                        <th className={TH_CLS}>Action</th>
+                        <th className={TH_CLS}>Target</th>
+                        <th className={TH_CLS}>Role</th>
+                        <th className={TH_CLS}>Status Transition</th>
+                        <th className={TH_CLS}>Description</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {auditLogs.map(log => (
-                        <tr key={log.id}>
-                          <td style={{ fontSize: '12px', whiteSpace: 'nowrap', color: 'var(--color-gray-600)', fontFamily: 'monospace' }}>
-                            {log.timestamp ? new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-'}
-                            <div style={{ fontSize: '10px', color: 'var(--color-gray-400)' }}>
-                              {log.timestamp ? new Date(log.timestamp).toLocaleDateString() : ''}
-                            </div>
+                      {auditLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-50">
+                          <td className={`${TD_CLS} font-mono text-xs whitespace-nowrap`}>
+                            <div>{log.timestamp ? new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-'}</div>
+                            <div className="text-[10px] text-slate-400">{log.timestamp ? new Date(log.timestamp).toLocaleDateString() : ''}</div>
                           </td>
-                          <td style={{ fontWeight: 700 }}>
-                            {log.adminName || log.adminUserId}
-                            <div style={{ fontSize: '11px', color: 'var(--color-gray-500)', fontFamily: 'monospace' }}>
-                              {log.adminUserId}
-                            </div>
+                          <td className={TD_CLS}>
+                            <div className="font-semibold text-slate-900">{log.adminName || log.adminUserId}</div>
+                            <div className="text-[11px] text-slate-500 font-mono">{log.adminUserId}</div>
                           </td>
-                          <td>
-                            <span className={`badge ${
-                              log.action?.includes('ACTIVATE') ? 'badge-low' :
-                              log.action?.includes('DEACTIVATE') ? 'badge-critical' :
-                              log.action?.includes('SUSPEND') ? 'badge-high' :
-                              log.action?.includes('REGISTER') ? 'badge-medium' : 'badge-low'
-                            }`} style={{ fontWeight: 800, fontSize: '11px' }}>
+                          <td className={TD_CLS}>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                log.action?.includes('DEACTIVATE')
+                                  ? 'bg-red-100 text-red-700'
+                                  : log.action?.includes('SUSPEND')
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : log.action?.includes('REGISTER')
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
                               {log.action}
                             </span>
                           </td>
-                          <td style={{ fontWeight: 600 }}>
-                            {log.targetName || `User #${log.targetUserId || '-'}`}
-                            {log.targetUserId && (
-                              <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>
-                                ID: {log.targetUserId}
-                              </div>
-                            )}
+                          <td className={TD_CLS}>
+                            <div className="font-semibold text-slate-800">{log.targetName || `User #${log.targetUserId || '-'}`}</div>
+                            {log.targetUserId && <div className="text-[11px] text-slate-500">ID: {log.targetUserId}</div>}
                           </td>
-                          <td>
-                            <StatusBadge status={log.targetRole || 'USER'} />
-                          </td>
-                          <td style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>
+                          <td className={TD_CLS}><StatusBadge status={log.targetRole || 'USER'} size="sm" /></td>
+                          <td className={`${TD_CLS} whitespace-nowrap`}>
                             {log.oldStatus && log.newStatus ? (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                <StatusBadge status={log.oldStatus} />
-                                <span>→</span>
-                                <StatusBadge status={log.newStatus} />
+                              <span className="inline-flex items-center gap-1">
+                                <StatusBadge status={log.oldStatus} size="sm" />
+                                <ArrowRight className="w-3 h-3 text-slate-400" />
+                                <StatusBadge status={log.newStatus} size="sm" />
                               </span>
+                            ) : log.newStatus ? (
+                              <StatusBadge status={log.newStatus} size="sm" />
                             ) : (
-                              log.newStatus ? <StatusBadge status={log.newStatus} /> : '-'
+                              '-'
                             )}
                           </td>
-                          <td style={{ fontSize: '13px', color: 'var(--color-gray-600)', maxWidth: '300px' }}>
-                            {log.description}
-                          </td>
+                          <td className={`${TD_CLS} text-xs text-slate-600 max-w-xs`}>{log.description}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2115,578 +2083,478 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
             </div>
           )}
 
-          {/* ========================================================================= */}
           {/* MODALS */}
-          {/* ========================================================================= */}
-
-          {/* Modal: Register Doctor */}
           {activeModal === 'register-doctor' && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10000,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '520px', padding: 'var(--space-6)', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Register Verified Doctor</h3>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-ghost btn-sm">✕</button>
+            <AdminModal title="Register Verified Doctor" onClose={() => setActiveModal(null)}>
+              <form onSubmit={handleRegisterDoctor} className="space-y-4">
+                <div>
+                  <label className={LABEL_CLS}>Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="e.g. Dr. Ramesh Babu"
+                    value={doctorForm.name}
+                    onChange={(e) => setDoctorForm({ ...doctorForm, name: e.target.value })}
+                  />
                 </div>
-                
-                <form onSubmit={handleRegisterDoctor}>
-                  <div className="form-group">
-                    <label className="form-label">Full Name</label>
-                    <input 
-                      type="text" 
-                      required 
-                      className="form-input" 
-                      placeholder="e.g. Dr. Ramesh Babu" 
-                      value={doctorForm.name} 
-                      onChange={e => setDoctorForm({ ...doctorForm, name: e.target.value })} 
-                    />
-                  </div>
+                <div>
+                  <label className={LABEL_CLS}>Email Address (Login Username)</label>
+                  <input
+                    type="email"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="dr.ramesh@apollo.com"
+                    value={doctorForm.email}
+                    onChange={(e) => setDoctorForm({ ...doctorForm, email: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Contact Phone</label>
+                  <input
+                    type="tel"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="+91 9880123456"
+                    value={doctorForm.phone}
+                    onChange={(e) => setDoctorForm({ ...doctorForm, phone: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Specialization</label>
+                  <select
+                    className={INPUT_CLS}
+                    value={doctorForm.specialization}
+                    onChange={(e) => setDoctorForm({ ...doctorForm, specialization: e.target.value })}
+                  >
+                    <option value="Cardiology">Cardiology</option>
+                    <option value="Trauma Care">Trauma Care</option>
+                    <option value="Neurology">Neurology</option>
+                    <option value="Orthopedics">Orthopedics</option>
+                    <option value="General Medicine">General Medicine</option>
+                    <option value="Pediatrics">Pediatrics</option>
+                    <option value="Emergency Medicine">Emergency Medicine</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Assigned Hospital</label>
+                  <select
+                    className={INPUT_CLS}
+                    required
+                    value={doctorForm.hospitalId}
+                    onChange={(e) => setDoctorForm({ ...doctorForm, hospitalId: e.target.value })}
+                  >
+                    {hospitals.map((h) => (
+                      <option key={h.id} value={h.id}>{h.name}</option>
+                    ))}
+                  </select>
+                </div>
 
-                  <div className="form-group">
-                    <label className="form-label">Email Address (Login Username)</label>
-                    <input 
-                      type="email" 
-                      required 
-                      className="form-input" 
-                      placeholder="dr.ramesh@apollo.com" 
-                      value={doctorForm.email} 
-                      onChange={e => setDoctorForm({ ...doctorForm, email: e.target.value })} 
-                    />
-                  </div>
+                <ZeroKnowledgeNotice message="As System Administrator, you do not need to set or know the physician's password. A cryptographically secure, single-use activation link will be generated automatically." />
 
-                  <div className="form-group">
-                    <label className="form-label">Contact Phone</label>
-                    <input 
-                      type="tel" 
-                      required 
-                      className="form-input" 
-                      placeholder="+91 9880123456" 
-                      value={doctorForm.phone} 
-                      onChange={e => setDoctorForm({ ...doctorForm, phone: e.target.value })} 
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Specialization</label>
-                    <select 
-                      className="form-select"
-                      value={doctorForm.specialization}
-                      onChange={e => setDoctorForm({ ...doctorForm, specialization: e.target.value })}
-                    >
-                      <option value="Cardiology">Cardiology</option>
-                      <option value="Trauma Care">Trauma Care</option>
-                      <option value="Neurology">Neurology</option>
-                      <option value="Orthopedics">Orthopedics</option>
-                      <option value="General Medicine">General Medicine</option>
-                      <option value="Pediatrics">Pediatrics</option>
-                      <option value="Emergency Medicine">Emergency Medicine</option>
-                    </select>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Assigned Hospital</label>
-                    <select 
-                      className="form-select"
-                      required
-                      value={doctorForm.hospitalId}
-                      onChange={e => setDoctorForm({ ...doctorForm, hospitalId: e.target.value })}
-                    >
-                      {hospitals.map(h => (
-                        <option key={h.id} value={h.id}>{h.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-group" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '15px' }}>🔐</span>
-                      <strong style={{ fontSize: '12px', color: '#1e40af' }}>Zero-Knowledge Password Setup</strong>
-                    </div>
-                    <p style={{ fontSize: '11px', color: '#3b82f6', margin: 0, lineHeight: 1.4 }}>
-                      As System Administrator, you do not need to set or know the physician's password. A cryptographically secure, single-use activation link will be generated automatically.
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: 'var(--space-5)' }}>
-                    <button type="button" onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      ✓ Register & Activate Doctor
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>Cancel</button>
+                  <button type="submit" className={BTN_PRIMARY}>✓ Register & Activate Doctor</button>
+                </div>
+              </form>
+            </AdminModal>
           )}
 
-          {/* Modal: Register Hospital Admin */}
           {activeModal === 'register-admin' && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10000,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '520px', padding: 'var(--space-6)', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Register Hospital Admin</h3>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-ghost btn-sm">✕</button>
+            <AdminModal title="Register Hospital Admin" onClose={() => setActiveModal(null)}>
+              <form onSubmit={handleRegisterHospitalAdmin} className="space-y-4">
+                <div>
+                  <label className={LABEL_CLS}>Admin Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="e.g. Suresh Kumar"
+                    value={adminForm.name}
+                    onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
+                  />
                 </div>
-                
-                <form onSubmit={handleRegisterHospitalAdmin}>
-                  <div className="form-group">
-                    <label className="form-label">Admin Full Name</label>
-                    <input 
-                      type="text" 
-                      required 
-                      className="form-input" 
-                      placeholder="e.g. Suresh Kumar" 
-                      value={adminForm.name} 
-                      onChange={e => setAdminForm({ ...adminForm, name: e.target.value })} 
-                    />
-                  </div>
+                <div>
+                  <label className={LABEL_CLS}>Email Address (Login Username)</label>
+                  <input
+                    type="email"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="admin@manipal.com"
+                    value={adminForm.email}
+                    onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Phone</label>
+                  <input
+                    type="tel"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="+91 9880112233"
+                    value={adminForm.phone}
+                    onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Assigned Hospital</label>
+                  <select
+                    className={INPUT_CLS}
+                    required
+                    value={adminForm.hospitalId}
+                    onChange={(e) => setAdminForm({ ...adminForm, hospitalId: e.target.value })}
+                  >
+                    {hospitals.map((h) => (
+                      <option key={h.id} value={h.id}>{h.name}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Security isolation: Hospital Admin will ONLY see emergencies belonging to this hospital.
+                  </p>
+                </div>
 
-                  <div className="form-group">
-                    <label className="form-label">Email Address (Login Username)</label>
-                    <input 
-                      type="email" 
-                      required 
-                      className="form-input" 
-                      placeholder="admin@manipal.com" 
-                      value={adminForm.email} 
-                      onChange={e => setAdminForm({ ...adminForm, email: e.target.value })} 
-                    />
-                  </div>
+                <ZeroKnowledgeNotice message="Administrator credentials are zero-knowledge. A secure, expiring one-time link will be created for the admin to initialize their password." />
 
-                  <div className="form-group">
-                    <label className="form-label">Phone</label>
-                    <input 
-                      type="tel" 
-                      required 
-                      className="form-input" 
-                      placeholder="+91 9880112233" 
-                      value={adminForm.phone} 
-                      onChange={e => setAdminForm({ ...adminForm, phone: e.target.value })} 
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Assigned Hospital</label>
-                    <select 
-                      className="form-select"
-                      required
-                      value={adminForm.hospitalId}
-                      onChange={e => setAdminForm({ ...adminForm, hospitalId: e.target.value })}
-                    >
-                      {hospitals.map(h => (
-                        <option key={h.id} value={h.id}>{h.name}</option>
-                      ))}
-                    </select>
-                    <small style={{ color: 'var(--color-gray-500)', fontSize: '11px' }}>
-                      Security isolation: Hospital Admin will ONLY see emergencies belonging to this hospital.
-                    </small>
-                  </div>
-
-                  <div className="form-group" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '15px' }}>🔐</span>
-                      <strong style={{ fontSize: '12px', color: '#1e40af' }}>Zero-Knowledge Password Setup</strong>
-                    </div>
-                    <p style={{ fontSize: '11px', color: '#3b82f6', margin: 0, lineHeight: 1.4 }}>
-                      Administrator credentials are zero-knowledge. A secure, expiring one-time link will be created for the admin to initialize their password.
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: 'var(--space-5)' }}>
-                    <button type="button" onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      ✓ Register Hospital Admin
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>Cancel</button>
+                  <button type="submit" className={BTN_PRIMARY}>✓ Register Hospital Admin</button>
+                </div>
+              </form>
+            </AdminModal>
           )}
 
-          {/* Modal: Register Driver */}
           {activeModal === 'register-driver' && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10000,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '520px', padding: 'var(--space-6)', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Register Ambulance Driver</h3>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-ghost btn-sm">✕</button>
+            <AdminModal title="Register Ambulance Driver" onClose={() => setActiveModal(null)}>
+              <form onSubmit={handleRegisterDriver} className="space-y-4">
+                <div>
+                  <label className={LABEL_CLS}>Driver Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="e.g. Ramesh Singh"
+                    value={driverForm.name}
+                    onChange={(e) => setDriverForm({ ...driverForm, name: e.target.value })}
+                  />
                 </div>
-                
-                <form onSubmit={handleRegisterDriver}>
-                  <div className="form-group">
-                    <label className="form-label">Driver Full Name</label>
-                    <input 
-                      type="text" 
-                      required 
-                      className="form-input" 
-                      placeholder="e.g. Ramesh Singh" 
-                      value={driverForm.name} 
-                      onChange={e => setDriverForm({ ...driverForm, name: e.target.value })} 
-                    />
-                  </div>
+                <div>
+                  <label className={LABEL_CLS}>Email Address (Login Username)</label>
+                  <input
+                    type="email"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="driver@vitalguard.com"
+                    value={driverForm.email}
+                    onChange={(e) => setDriverForm({ ...driverForm, email: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Phone</label>
+                  <input
+                    type="tel"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="+91 9880998877"
+                    value={driverForm.phone}
+                    onChange={(e) => setDriverForm({ ...driverForm, phone: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Assigned Ambulance Unit</label>
+                  <select
+                    className={INPUT_CLS}
+                    required
+                    value={driverForm.ambulanceId}
+                    onChange={(e) => setDriverForm({ ...driverForm, ambulanceId: e.target.value })}
+                  >
+                    {ambulances.map((a) => (
+                      <option key={a.id} value={a.id}>{a.unitId} — {a.hospitalName || 'Base Depot'}</option>
+                    ))}
+                  </select>
+                </div>
 
-                  <div className="form-group">
-                    <label className="form-label">Email Address (Login Username)</label>
-                    <input 
-                      type="email" 
-                      required 
-                      className="form-input" 
-                      placeholder="driver@vitalguard.com" 
-                      value={driverForm.email} 
-                      onChange={e => setDriverForm({ ...driverForm, email: e.target.value })} 
-                    />
-                  </div>
+                <ZeroKnowledgeNotice message="Driver credentials are zero-knowledge. A secure, single-use activation link will be generated for the driver to establish their password." />
 
-                  <div className="form-group">
-                    <label className="form-label">Phone</label>
-                    <input 
-                      type="tel" 
-                      required 
-                      className="form-input" 
-                      placeholder="+91 9880998877" 
-                      value={driverForm.phone} 
-                      onChange={e => setDriverForm({ ...driverForm, phone: e.target.value })} 
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Assigned Ambulance Unit</label>
-                    <select 
-                      className="form-select"
-                      required
-                      value={driverForm.ambulanceId}
-                      onChange={e => setDriverForm({ ...driverForm, ambulanceId: e.target.value })}
-                    >
-                      {ambulances.map(a => (
-                        <option key={a.id} value={a.id}>{a.unitId} — {a.hospitalName || 'Base Depot'}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="form-group" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '15px' }}>🔐</span>
-                      <strong style={{ fontSize: '12px', color: '#1e40af' }}>Zero-Knowledge Password Setup</strong>
-                    </div>
-                    <p style={{ fontSize: '11px', color: '#3b82f6', margin: 0, lineHeight: 1.4 }}>
-                      Driver credentials are zero-knowledge. A secure, single-use activation link will be generated for the driver to establish their password.
-                    </p>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: 'var(--space-5)' }}>
-                    <button type="button" onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      ✓ Register Ambulance Driver
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>Cancel</button>
+                  <button type="submit" className={BTN_PRIMARY}>✓ Register Ambulance Driver</button>
+                </div>
+              </form>
+            </AdminModal>
           )}
 
-          {/* Modal: Add Hospital */}
           {activeModal === 'add-hospital' && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10000,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '520px', padding: 'var(--space-6)', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Add Certified Hospital</h3>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-ghost btn-sm">✕</button>
+            <AdminModal title="Add Certified Hospital" onClose={() => setActiveModal(null)}>
+              <form onSubmit={handleAddHospital} className="space-y-3.5">
+                <div>
+                  <label className={LABEL_CLS}>Hospital Name</label>
+                  <input
+                    type="text"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="e.g. Columbia Asia Hospital"
+                    value={hospitalForm.name}
+                    onChange={(e) => setHospitalForm({ ...hospitalForm, name: e.target.value })}
+                  />
                 </div>
-                
-                <form onSubmit={handleAddHospital}>
-                  <div className="form-group">
-                    <label className="form-label">Hospital Name</label>
-                    <input 
-                      type="text" 
-                      required 
-                      className="form-input" 
-                      placeholder="e.g. Columbia Asia Hospital" 
-                      value={hospitalForm.name} 
-                      onChange={e => setHospitalForm({ ...hospitalForm, name: e.target.value })} 
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={LABEL_CLS}>Address</label>
+                    <input
+                      type="text"
+                      className={INPUT_CLS}
+                      placeholder="Hospital street address"
+                      value={hospitalForm.address}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, address: e.target.value })}
                     />
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div className="form-group">
-                      <label className="form-label">Latitude</label>
-                      <input 
-                        type="number" 
-                        step="any" 
-                        required 
-                        className="form-input" 
-                        value={hospitalForm.lat} 
-                        onChange={e => setHospitalForm({ ...hospitalForm, lat: parseFloat(e.target.value) })} 
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Longitude</label>
-                      <input 
-                        type="number" 
-                        step="any" 
-                        required 
-                        className="form-input" 
-                        value={hospitalForm.lng} 
-                        onChange={e => setHospitalForm({ ...hospitalForm, lng: parseFloat(e.target.value) })} 
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div className="form-group">
-                      <label className="form-label">Total Beds</label>
-                      <input 
-                        type="number" 
-                        required 
-                        className="form-input" 
-                        value={hospitalForm.totalBeds} 
-                        onChange={e => setHospitalForm({ ...hospitalForm, totalBeds: parseInt(e.target.value) })} 
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Available Beds</label>
-                      <input 
-                        type="number" 
-                        required 
-                        className="form-input" 
-                        value={hospitalForm.availableBeds} 
-                        onChange={e => setHospitalForm({ ...hospitalForm, availableBeds: parseInt(e.target.value) })} 
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div className="form-group">
-                      <label className="form-label">Total Doctors</label>
-                      <input 
-                        type="number" 
-                        required 
-                        className="form-input" 
-                        value={hospitalForm.totalDoctors} 
-                        onChange={e => setHospitalForm({ ...hospitalForm, totalDoctors: parseInt(e.target.value) })} 
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Rating</label>
-                      <input 
-                        type="number" 
-                        step="0.1" 
-                        max="5" 
-                        min="1" 
-                        required 
-                        className="form-input" 
-                        value={hospitalForm.rating} 
-                        onChange={e => setHospitalForm({ ...hospitalForm, rating: parseFloat(e.target.value) })} 
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: 'var(--space-5)' }}>
-                    <button type="button" onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      ✓ Save Hospital
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* Modal: Add Ambulance */}
-          {activeModal === 'add-ambulance' && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10000,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '520px', padding: 'var(--space-6)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Register Ambulance Unit</h3>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-ghost btn-sm">✕</button>
-                </div>
-                
-                <form onSubmit={handleAddAmbulance}>
-                  <div className="form-group">
-                    <label className="form-label">Ambulance Unit ID</label>
-                    <input 
-                      type="text" 
-                      required 
-                      className="form-input" 
-                      placeholder="e.g. AMB-10" 
-                      value={ambulanceForm.unitId} 
-                      onChange={e => setAmbulanceForm({ ...ambulanceForm, unitId: e.target.value })} 
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Base Station / Hospital Affinity</label>
-                    <select 
-                      className="form-select"
-                      value={ambulanceForm.hospitalName}
-                      onChange={e => setAmbulanceForm({ ...ambulanceForm, hospitalName: e.target.value })}
-                    >
-                      {hospitals.map(h => (
-                        <option key={h.id} value={h.name}>{h.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    <div className="form-group">
-                      <label className="form-label">Station Latitude</label>
-                      <input 
-                        type="number" 
-                        step="any" 
-                        required 
-                        className="form-input" 
-                        value={ambulanceForm.latitude} 
-                        onChange={e => setAmbulanceForm({ ...ambulanceForm, latitude: parseFloat(e.target.value) })} 
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Station Longitude</label>
-                      <input 
-                        type="number" 
-                        step="any" 
-                        required 
-                        className="form-input" 
-                        value={ambulanceForm.longitude} 
-                        onChange={e => setAmbulanceForm({ ...ambulanceForm, longitude: parseFloat(e.target.value) })} 
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: 'var(--space-5)' }}>
-                    <button type="button" onClick={() => setActiveModal(null)} className="btn btn-secondary">
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      ✓ Add Ambulance Unit
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* Modal: View Details */}
-          {activeModal === 'view-doctor' && modalItem && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10000,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '500px', padding: 'var(--space-6)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Physician Profile Details</h3>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-ghost btn-sm">✕</button>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div><strong>Name:</strong> {modalItem.name}</div>
-                  <div><strong>Email:</strong> {modalItem.email || 'doctor@vitaguard.com'}</div>
-                  <div><strong>Phone:</strong> {modalItem.phone || '9880123456'}</div>
-                  <div><strong>Specialization:</strong> {modalItem.specialization}</div>
-                  <div><strong>Hospital:</strong> {modalItem.hospitalName || `Hospital #${modalItem.hospitalId}`}</div>
-                  <div><strong>On Duty:</strong> {modalItem.onDuty ? 'Yes' : 'No'}</div>
-                  <div><strong>Available for SOS:</strong> {modalItem.availableForEmergency ? 'Yes' : 'No'}</div>
-                  <div><strong>Status:</strong> <StatusBadge status={modalItem.status || 'ACTIVE'} size="sm" /></div>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-5)' }}>
-                  <button onClick={() => setActiveModal(null)} className="btn btn-primary btn-sm">Close</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Modal: Password Setup Success Link */}
-          {setupSuccessModal && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 10050,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '560px', padding: 'var(--space-6)', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: 'var(--space-4)' }}>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '50%', backgroundColor: '#ecfdf5', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>
-                    ✓
                   </div>
                   <div>
-                    <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Privileged User Registered</h3>
-                    <p style={{ fontSize: '12px', color: 'var(--color-gray-500)', margin: 0 }}>Account created with status PENDING password setup</p>
+                    <label className={LABEL_CLS}>Contact Phone</label>
+                    <input
+                      type="tel"
+                      className={INPUT_CLS}
+                      placeholder="+91 80 1234 5678"
+                      value={hospitalForm.phone}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, phone: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={LABEL_CLS}>Latitude</label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      className={INPUT_CLS}
+                      value={hospitalForm.lat}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, lat: parseFloat(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Longitude</label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      className={INPUT_CLS}
+                      value={hospitalForm.lng}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, lng: parseFloat(e.target.value) })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={LABEL_CLS}>Total Beds</label>
+                    <input
+                      type="number"
+                      required
+                      className={INPUT_CLS}
+                      value={hospitalForm.totalBeds}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, totalBeds: parseInt(e.target.value, 10) })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Available Beds</label>
+                    <input
+                      type="number"
+                      required
+                      className={INPUT_CLS}
+                      value={hospitalForm.availableBeds}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, availableBeds: parseInt(e.target.value, 10) })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={LABEL_CLS}>Total ICU Beds</label>
+                    <input
+                      type="number"
+                      className={INPUT_CLS}
+                      value={hospitalForm.totalIcuBeds}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, totalIcuBeds: parseInt(e.target.value, 10) || 0 })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Available ICU Beds</label>
+                    <input
+                      type="number"
+                      className={INPUT_CLS}
+                      value={hospitalForm.availableIcuBeds}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, availableIcuBeds: parseInt(e.target.value, 10) || 0 })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={LABEL_CLS}>Total Doctors</label>
+                    <input
+                      type="number"
+                      required
+                      className={INPUT_CLS}
+                      value={hospitalForm.totalDoctors}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, totalDoctors: parseInt(e.target.value, 10) })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Rating</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      max="5"
+                      min="1"
+                      required
+                      className={INPUT_CLS}
+                      value={hospitalForm.rating}
+                      onChange={(e) => setHospitalForm({ ...hospitalForm, rating: parseFloat(e.target.value) })}
+                    />
                   </div>
                 </div>
 
-                <div style={{ background: 'var(--color-gray-50)', padding: '12px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px' }}>
-                  <div style={{ marginBottom: '4px' }}><strong>User:</strong> {setupSuccessModal.name} ({setupSuccessModal.email})</div>
-                  <div><strong>Role:</strong> <StatusBadge status={setupSuccessModal.role} size="sm" /></div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>Cancel</button>
+                  <button type="submit" className={BTN_PRIMARY}>✓ Save Hospital</button>
+                </div>
+              </form>
+            </AdminModal>
+          )}
+
+          {activeModal === 'add-ambulance' && (
+            <AdminModal title="Register Ambulance Unit" onClose={() => setActiveModal(null)}>
+              <form onSubmit={handleAddAmbulance} className="space-y-4">
+                <div>
+                  <label className={LABEL_CLS}>Ambulance Unit ID</label>
+                  <input
+                    type="text"
+                    required
+                    className={INPUT_CLS}
+                    placeholder="e.g. AMB-10"
+                    value={ambulanceForm.unitId}
+                    onChange={(e) => setAmbulanceForm({ ...ambulanceForm, unitId: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLS}>Base Station / Hospital Affinity</label>
+                  <select
+                    className={INPUT_CLS}
+                    value={ambulanceForm.hospitalName}
+                    onChange={(e) => setAmbulanceForm({ ...ambulanceForm, hospitalName: e.target.value })}
+                  >
+                    {hospitals.map((h) => (
+                      <option key={h.id} value={h.name}>{h.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={LABEL_CLS}>Station Latitude</label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      className={INPUT_CLS}
+                      value={ambulanceForm.latitude}
+                      onChange={(e) => setAmbulanceForm({ ...ambulanceForm, latitude: parseFloat(e.target.value) })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Station Longitude</label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      className={INPUT_CLS}
+                      value={ambulanceForm.longitude}
+                      onChange={(e) => setAmbulanceForm({ ...ambulanceForm, longitude: parseFloat(e.target.value) })}
+                    />
+                  </div>
                 </div>
 
-                <div style={{ marginBottom: '16px' }}>
-                  <label className="form-label" style={{ fontWeight: 700, fontSize: '12px' }}>
-                    One-Time Password Setup Link (Expires in 24 Hours):
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                    <input 
-                      type="text" 
-                      readOnly 
-                      value={setupSuccessModal.setupUrl} 
-                      className="form-input" 
-                      style={{ fontSize: '12px', fontFamily: 'monospace', backgroundColor: '#fff' }} 
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setActiveModal(null)} className={BTN_SECONDARY}>Cancel</button>
+                  <button type="submit" className={BTN_PRIMARY}>✓ Add Ambulance Unit</button>
+                </div>
+              </form>
+            </AdminModal>
+          )}
+
+          {activeModal === 'view-doctor' && modalItem && (
+            <AdminModal title="Physician Profile Details" onClose={() => setActiveModal(null)}>
+              <div className="space-y-2.5 text-sm text-slate-700">
+                <div><strong>Name:</strong> {modalItem.name}</div>
+                <div><strong>Email:</strong> {modalItem.email || 'doctor@vitaguard.com'}</div>
+                <div><strong>Phone:</strong> {modalItem.phone || '9880123456'}</div>
+                <div><strong>Specialization:</strong> {modalItem.specialization}</div>
+                <div><strong>Hospital:</strong> {modalItem.hospitalName || `Hospital #${modalItem.hospitalId}`}</div>
+                <div><strong>On Duty:</strong> {modalItem.onDuty ? 'Yes' : 'No'}</div>
+                <div><strong>Available for SOS:</strong> {modalItem.availableForEmergency ? 'Yes' : 'No'}</div>
+                <div className="flex items-center gap-2">
+                  <strong>Status:</strong> <StatusBadge status={modalItem.status || 'ACTIVE'} size="sm" />
+                </div>
+              </div>
+              <div className="flex justify-end mt-5">
+                <button type="button" onClick={() => setActiveModal(null)} className={BTN_PRIMARY}>Close</button>
+              </div>
+            </AdminModal>
+          )}
+
+          {setupSuccessModal && (
+            <AdminModal
+              title="Privileged User Registered"
+              subtitle="Account created with status PENDING password setup"
+              onClose={() => setSetupSuccessModal(null)}
+              maxWidth="max-w-xl"
+            >
+              <div className="space-y-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-sm space-y-1">
+                  <div><strong>User:</strong> {setupSuccessModal.name} ({setupSuccessModal.email})</div>
+                  <div className="flex items-center gap-2">
+                    <strong>Role:</strong> <StatusBadge status={setupSuccessModal.role} size="sm" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={LABEL_CLS}>One-Time Password Setup Link (Expires in 24 Hours):</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={setupSuccessModal.setupUrl}
+                      className={`${INPUT_CLS} font-mono text-xs bg-slate-50`}
                     />
-                    <button 
-                      type="button" 
-                      className="btn btn-secondary btn-sm"
+                    <button
+                      type="button"
+                      className={BTN_SECONDARY}
                       onClick={() => {
                         navigator.clipboard?.writeText(setupSuccessModal.setupUrl);
                         showNotification('Setup link copied to clipboard!');
                       }}
                     >
-                      📋 Copy
+                      <Copy className="w-3.5 h-3.5" /> Copy
                     </button>
                   </div>
-                  <small style={{ color: 'var(--color-gray-500)', fontSize: '11px', display: 'block', marginTop: '6px' }}>
+                  <p className="text-[11px] text-slate-500 mt-1.5">
                     Share this single-use link with the user. Once they set their password, their account will be activated.
-                  </small>
+                  </p>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                  <button 
-                    type="button" 
-                    className="btn btn-secondary"
-                    onClick={() => setSetupSuccessModal(null)}
-                  >
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" className={BTN_SECONDARY} onClick={() => setSetupSuccessModal(null)}>
                     Close
                   </button>
-                  <a 
-                    href={setupSuccessModal.setupUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    className="btn btn-primary"
+                  <a
+                    href={setupSuccessModal.setupUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={BTN_PRIMARY}
                   >
-                    Open Setup Page ↗
+                    Open Setup Page <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
               </div>
-            </div>
+            </AdminModal>
           )}
 
-          {/* Modal: Administrative Emergency Cancellation */}
           <CancelEmergencyModal
             isOpen={isCancelEmergencyConfirmOpen}
             emergency={emergencyToCancel}
@@ -2702,93 +2570,76 @@ function AdminDashboardInner({ defaultTab, navigate, location, searchParams, set
             error={cancelEmergencyError}
           />
 
-          {/* Modal: Hospital Assignment & Triage Details / Override */}
           {isHospitalOverrideModalOpen && selectedEmergency && (
-            <div className="modal-backdrop" style={{
-              position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10000,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-            }}>
-              <div className="card" style={{ width: '100%', maxWidth: '580px', padding: 'var(--space-6)', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <div>
-                    <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>
-                      Hospital Triage & Facility Assignment
-                    </h3>
-                    <p style={{ fontSize: '12px', color: 'var(--color-gray-500)', margin: '4px 0 0 0' }}>
-                      Incident: <strong>SOS-{selectedEmergency.id}</strong> • Patient: <strong>{selectedEmergency.patientName || selectedEmergency.patientUid}</strong>
-                    </p>
-                  </div>
-                  <button onClick={() => setIsHospitalOverrideModalOpen(false)} className="btn btn-ghost btn-sm">✕</button>
-                </div>
-
-                {/* Currently Assigned Hospital Card */}
-                <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '14px', marginBottom: '16px' }}>
-                  <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#166534', fontWeight: 800, marginBottom: '4px' }}>
+            <AdminModal
+              title="Hospital Triage & Facility Assignment"
+              subtitle={`Incident: SOS-${selectedEmergency.id} • Patient: ${selectedEmergency.patientName || selectedEmergency.patientUid}`}
+              onClose={() => setIsHospitalOverrideModalOpen(false)}
+              maxWidth="max-w-xl"
+            >
+              <div className="space-y-4">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+                  <div className="text-[11px] uppercase font-bold text-emerald-800 mb-1">
                     CURRENTLY ASSIGNED RECEIVING HOSPITAL
                   </div>
-                  <div style={{ fontSize: '16px', fontWeight: 900, color: '#14532D' }}>
+                  <div className="text-base font-bold text-emerald-950">
                     {selectedEmergency.hospital?.name || (selectedEmergency.hospitalId ? `Hospital #${selectedEmergency.hospitalId}` : 'Assigned Emergency Facility')}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#166534', marginTop: '6px', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                    <span>🛏️ Available Beds: <strong>{selectedEmergency.hospital?.availableBeds ?? 14} / {selectedEmergency.hospital?.totalBeds ?? 100}</strong></span>
-                    <span>👨‍⚕️ Receiving Doctor: <strong>{selectedEmergency.doctor?.name || 'Emergency Team'}</strong></span>
+                  <div className="text-xs text-emerald-800 mt-1.5 flex flex-wrap gap-4">
+                    <span>Available Beds: <strong>{selectedEmergency.hospital?.availableBeds ?? 14} / {selectedEmergency.hospital?.totalBeds ?? 100}</strong></span>
+                    <span>Receiving Doctor: <strong>{selectedEmergency.doctor?.name || 'Emergency Team'}</strong></span>
                   </div>
                 </div>
 
-                {/* System Architecture Explanation Alert */}
-                <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '14px', marginBottom: '16px', fontSize: '12px', color: '#1E40AF', lineHeight: 1.5 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '16px' }}>ℹ️</span>
-                    <strong style={{ fontSize: '13px', color: '#1E3A8A' }}>Automated Clinical Triage & Architectural Contract</strong>
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900 leading-relaxed space-y-2">
+                  <div className="flex items-center gap-1.5 font-bold text-blue-950">
+                    <Info className="w-4 h-4 text-blue-700" />
+                    <span>Automated Clinical Triage & Architectural Contract</span>
                   </div>
-                  <p style={{ margin: '0 0 8px 0' }}>
+                  <p>
                     VitalGuard's triage engine (<code>EmergencyWorkflowService</code>) allocates receiving facilities using AI risk severity, specialized ICU bed availability, and Haversine geospatial proximity.
                   </p>
-                  <p style={{ margin: 0 }}>
+                  <p>
                     <strong>Backend Contract Status:</strong> The existing REST API enforces triage immutability to prevent conflicting hospital transfers while response units are en route. Direct manual hospital reassignment would require endpoint <code>PATCH /api/admin/emergencies/{'{id}'}/hospital</code>, which is documented in the technical sync report.
                   </p>
                 </div>
 
-                {/* Network Hospitals Overview */}
-                <div style={{ marginBottom: '16px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--color-gray-700)', marginBottom: '8px' }}>
+                <div>
+                  <div className="text-xs font-bold text-slate-700 mb-2">
                     Registered Network Hospitals & Real-Time Capacity:
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '180px', overflowY: 'auto' }}>
-                    {hospitals.map(h => (
-                      <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--color-gray-200)', background: 'var(--color-gray-50)', fontSize: '12px' }}>
+                  <div className="space-y-2 max-h-44 overflow-y-auto">
+                    {hospitals.map((h) => (
+                      <div key={h.id} className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs">
                         <div>
-                          <strong>{h.name}</strong>
-                          <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{h.address || 'Central City Healthcare Facility'}</div>
+                          <strong className="text-slate-900">{h.name}</strong>
+                          <div className="text-[11px] text-slate-500">{h.address || 'Central City Healthcare Facility'}</div>
                         </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <span style={{ fontWeight: 800, color: h.availableBeds > 10 ? '#10b981' : '#f59e0b' }}>
+                        <div className="text-right">
+                          <span className={`font-bold font-mono ${h.availableBeds > 10 ? 'text-emerald-600' : 'text-amber-600'}`}>
                             {h.availableBeds ?? 20} Beds Free
                           </span>
-                          <div style={{ fontSize: '10px', color: 'var(--color-gray-400)' }}>⭐ {h.rating || 4.8} / 5.0</div>
+                          <div className="text-[10px] text-slate-400">★ {h.rating || 4.8} / 5.0</div>
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-4)' }}>
+                <div className="flex justify-end pt-2">
                   <button
                     type="button"
                     onClick={() => setIsHospitalOverrideModalOpen(false)}
-                    className="btn btn-primary btn-sm"
+                    className={BTN_PRIMARY}
                   >
                     Done / Close
                   </button>
                 </div>
               </div>
-            </div>
+            </AdminModal>
           )}
-
-          </main>
-        </div>
       </div>
-    </div>
+    </RoleShell>
   );
 }
 

@@ -1,6 +1,7 @@
 package com.vitaguard.backend_java.security;
 
 import com.vitaguard.backend_java.user.UserRepository;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -43,8 +44,17 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                        // Allow async/error dispatches (required for SseEmitter streaming completion)
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         // Public endpoints
-                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/setup-password").permitAll()
+                        .requestMatchers(
+                                "/api/auth/register",
+                                "/api/auth/login",
+                                "/api/auth/setup-password",
+                                "/api/auth/bootstrap-status",
+                                "/api/auth/bootstrap-admin",
+                                "/api/public/**"
+                        ).permitAll()
                         .requestMatchers("/ws/**", "/ws-triage/**").permitAll() // WebSocket brokers
                         .requestMatchers("/", "/error").permitAll() // API root status & error dispatcher
                         // System Administration Portal endpoints - STRICT BACKEND SECURITY

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { AlertTriangle, Ambulance, Building2, MapPin, X } from 'lucide-react';
 
 /**
- * ConfirmModal - Emergency Request & Ambulance Dispatch Form
+ * ConfirmModal - Emergency Request & Ambulance Dispatch Form (Tailwind v4)
  */
-
 const ConfirmModal = ({
   isOpen,
   onClose,
@@ -11,7 +11,6 @@ const ConfirmModal = ({
   title = 'Request Ambulance',
   patientName = 'Patient',
   patientLocation = { lat: 12.9716, lng: 77.5946 },
-  onLocationChange,
   pickupAddress = '',
   onAddressChange,
   emergencyType = 'Cardiac',
@@ -24,7 +23,7 @@ const ConfirmModal = ({
   hospitalList = [],
   selectedHospitalId = '',
   onHospitalChange,
-  isSubmitting = false
+  isSubmitting = false,
 }) => {
   const [validationError, setValidationError] = useState('');
 
@@ -36,15 +35,15 @@ const ConfirmModal = ({
     'Loss of Consciousness',
     'Severe Bleeding / Trauma',
     'High Fever / Seizure',
-    'Stroke / Paralysis Symptoms'
+    'Stroke / Paralysis Symptoms',
   ];
 
   const emergencyTypes = [
-    { label: 'Cardiac Emergency', value: 'Cardiac', icon: '❤️' },
-    { label: 'Respiratory Distress', value: 'Respiratory', icon: '🫁' },
-    { label: 'Trauma / Accident', value: 'Trauma', icon: '🩹' },
-    { label: 'Stroke / Neurological', value: 'Neurology', icon: '🧠' },
-    { label: 'General Critical', value: 'Critical Medical', icon: '🚨' }
+    { label: 'Cardiac Emergency', value: 'Cardiac' },
+    { label: 'Respiratory Distress', value: 'Respiratory' },
+    { label: 'Trauma / Accident', value: 'Trauma' },
+    { label: 'Stroke / Neurological', value: 'Neurology' },
+    { label: 'General Critical', value: 'Critical Medical' },
   ];
 
   const handleSubmit = (e) => {
@@ -58,86 +57,84 @@ const ConfirmModal = ({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" style={{ pointerEvents: 'auto' }}>
-      <div className="modal-card" style={{ maxWidth: '580px', width: '92%', pointerEvents: 'auto' }} onClick={e => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-sm"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="bg-white/95 backdrop-blur-xl border border-white rounded-[28px] max-w-xl w-full shadow-[0_32px_70px_-24px_rgba(15,23,42,0.45)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="modal-header" style={{ background: 'var(--color-critical-bg)', borderBottom: '1px solid rgba(220, 38, 38, 0.2)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span style={{ fontSize: '26px' }}>🚑</span>
+        <div className="px-6 py-4 bg-gradient-to-r from-rose-50 via-red-50 to-orange-50/60 border-b border-rose-200/70 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Ambulance className="w-5 h-5" />
+            </div>
             <div>
-              <h3 className="modal-title" style={{ color: 'var(--color-critical)', margin: 0, fontSize: '18px', fontWeight: 800 }}>
+              <h3 className="font-display text-base font-bold text-red-800">
                 {title} for {patientName}
               </h3>
-              <p style={{ fontSize: '12px', color: '#991B1B', margin: '2px 0 0 0', fontWeight: 500 }}>
+              <p className="text-xs text-red-700">
                 Immediate dispatch of nearest emergency ambulance unit to patient
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close" style={{ color: '#991B1B' }}>
-            ✕
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-1.5 rounded-lg text-red-700 hover:bg-red-100 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Form Body */}
-        <div className="modal-body" style={{ maxHeight: '72vh', overflowY: 'auto', padding: 'var(--space-4)' }}>
+        <div className="p-5 max-h-[72vh] overflow-y-auto space-y-4">
           {validationError && (
-            <div style={{
-              background: '#FEE2E2',
-              color: '#991B1B',
-              padding: '8px 12px',
-              borderRadius: '6px',
-              fontSize: '12px',
-              fontWeight: 600,
-              marginBottom: 'var(--space-3)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}>
-              <span>⚠️</span>
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{validationError}</span>
             </div>
           )}
 
-          {/* Vitals Summary Card */}
-          <div style={{
-            background: 'var(--color-gray-50)',
-            border: '1px solid var(--color-gray-200)',
-            borderRadius: 'var(--radius-md)',
-            padding: 'var(--space-3) var(--space-4)',
-            marginBottom: 'var(--space-4)'
-          }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-gray-500)', textTransform: 'uppercase', marginBottom: '8px' }}>
+          {/* Current Telemetry Snapshot */}
+          <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/70">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
               Current Patient Telemetry
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-2)', textAlign: 'center' }}>
-              <div style={{ background: 'white', padding: '8px', borderRadius: '6px', border: '1px solid var(--color-gray-200)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>HEART RATE</div>
-                <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-critical)' }}>
-                  {vitals?.heartRate ? `${vitals.heartRate} BPM` : '78 BPM'}
-                </div>
+            </p>
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="bg-white p-2.5 rounded-2xl border border-slate-200/70">
+                <p className="text-[10px] text-slate-400 font-semibold">HEART RATE</p>
+                <p className="text-sm font-bold text-rose-700 font-mono tabular-nums mt-0.5">
+                  {vitals?.heartRate != null ? `${vitals.heartRate} BPM` : '--'}
+                </p>
               </div>
-              <div style={{ background: 'white', padding: '8px', borderRadius: '6px', border: '1px solid var(--color-gray-200)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>SpO2</div>
-                <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-secondary)' }}>
-                  {vitals?.spo2 ? `${vitals.spo2}%` : '98%'}
-                </div>
+              <div className="bg-white p-2.5 rounded-2xl border border-slate-200/70">
+                <p className="text-[10px] text-slate-400 font-semibold">SpO2</p>
+                <p className="text-sm font-bold text-indigo-700 font-mono tabular-nums mt-0.5">
+                  {vitals?.spo2 != null ? `${vitals.spo2}%` : '--'}
+                </p>
               </div>
-              <div style={{ background: 'white', padding: '8px', borderRadius: '6px', border: '1px solid var(--color-gray-200)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--color-gray-500)' }}>TEMPERATURE</div>
-                <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-warning)' }}>
-                  {vitals?.temperature ? `${vitals.temperature}°C` : '36.7°C'}
-                </div>
+              <div className="bg-white p-2.5 rounded-2xl border border-slate-200/70">
+                <p className="text-[10px] text-slate-400 font-semibold">TEMPERATURE</p>
+                <p className="text-sm font-bold text-amber-700 font-mono tabular-nums mt-0.5">
+                  {vitals?.temperature != null ? `${vitals.temperature}°C` : '--'}
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Emergency Type Selection */}
-          <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
-            <label className="form-label" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', marginBottom: '6px', display: 'block' }}>
-              Emergency Type & Priority Level
+          {/* Emergency Type */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Emergency Type &amp; Priority Level
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '6px' }}>
-              {emergencyTypes.map(t => {
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {emergencyTypes.map((t) => {
                 const isSelected = emergencyType === t.value;
                 return (
                   <button
@@ -147,76 +144,70 @@ const ConfirmModal = ({
                       e.stopPropagation();
                       onEmergencyTypeChange?.(t.value);
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '7px 10px',
-                      borderRadius: '6px',
-                      border: `1.5px solid ${isSelected ? 'var(--color-critical)' : 'var(--color-gray-200)'}`,
-                      background: isSelected ? 'var(--color-critical-bg)' : '#FFFFFF',
-                      color: isSelected ? 'var(--color-critical)' : 'var(--color-gray-800)',
-                      fontSize: '11.5px',
-                      fontWeight: isSelected ? 700 : 500,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      pointerEvents: 'auto'
-                    }}
+                    className={`px-3.5 py-2.5 rounded-2xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-rose-500 bg-rose-50 text-rose-800'
+                        : 'border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
                   >
-                    <span>{t.icon}</span>
-                    <span>{t.label}</span>
+                    {t.label}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Pickup Location & Address */}
-          <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-              <label className="form-label" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', margin: 0 }}>
-                📍 Patient Pickup Address
+          {/* Pickup Address */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
+                <MapPin className="w-3.5 h-3.5 text-teal-700" />
+                <span>Patient Pickup Address</span>
               </label>
-              <span style={{ fontSize: '10.5px', color: 'var(--color-success)', fontWeight: 700, background: 'var(--color-success-bg)', padding: '1px 6px', borderRadius: '4px' }}>
-                GPS Locked: {patientLocation?.lat ? `${patientLocation.lat.toFixed(4)}, ${patientLocation.lng.toFixed(4)}` : '12.9716, 77.5946'}
+              <span className="text-[11px] font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                GPS:{' '}
+                {patientLocation?.lat
+                  ? `${patientLocation.lat.toFixed(4)}, ${patientLocation.lng.toFixed(4)}`
+                  : '12.9716, 77.5946'}
               </span>
             </div>
             <input
               type="text"
-              className="form-input"
-              placeholder="e.g. 42 Indiranagar 100ft Road, Bengaluru, Karnataka"
+              placeholder="e.g. 42 Indiranagar 100ft Road, Bengaluru"
               value={pickupAddress}
-              onChange={e => onAddressChange?.(e.target.value)}
-              style={{ fontSize: '13px', pointerEvents: 'auto' }}
+              onChange={(e) => onAddressChange?.(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
 
-          {/* Destination Hospital (Optional Selection) */}
-          <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
-            <label className="form-label" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', marginBottom: '4px', display: 'block' }}>
-              🏥 Destination Hospital
+          {/* Destination Hospital */}
+          <div>
+            <label className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 mb-1">
+              <Building2 className="w-3.5 h-3.5 text-teal-700" />
+              <span>Destination Hospital</span>
             </label>
             <select
-              className="form-input"
               value={selectedHospitalId}
-              onChange={e => onHospitalChange?.(e.target.value)}
-              style={{ fontSize: '13px', pointerEvents: 'auto' }}
+              onChange={(e) => onHospitalChange?.(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-2xl border border-slate-200/80 text-sm bg-slate-50/80 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             >
               <option value="">Auto-assign Nearest Emergency Trauma Hospital (Recommended)</option>
-              {hospitalList && hospitalList.map(h => (
-                <option key={h.id} value={h.id}>
-                  {h.name} — {h.address || 'Emergency Unit'} ({h.availableBeds != null ? `${h.availableBeds} beds` : 'Open'})
-                </option>
-              ))}
+              {hospitalList &&
+                hospitalList.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} — {h.address || 'Emergency Unit'} (
+                    {h.availableBeds != null ? `${h.availableBeds} beds` : 'Open'})
+                  </option>
+                ))}
             </select>
           </div>
 
-          {/* Reported Symptoms Checklist */}
-          <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
-            <label className="form-label" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', marginBottom: '6px', display: 'block' }}>
+          {/* Reported Symptoms */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Reported Patient Symptoms
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {defaultSymptoms.map((s, idx) => {
                 const checked = symptoms.includes(s);
                 const inputId = `symptom-${idx}-${s.replace(/\s+/g, '-')}`;
@@ -224,28 +215,18 @@ const ConfirmModal = ({
                   <label
                     key={s}
                     htmlFor={inputId}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '7px 10px',
-                      borderRadius: 'var(--radius-md)',
-                      border: `1px solid ${checked ? 'var(--color-critical)' : 'var(--color-gray-300)'}`,
-                      background: checked ? 'var(--color-critical-bg)' : 'white',
-                      cursor: 'pointer',
-                      fontSize: '11.5px',
-                      fontWeight: checked ? 700 : 400,
-                      color: checked ? 'var(--color-critical)' : 'var(--color-gray-700)',
-                      transition: 'all 0.15s ease',
-                      pointerEvents: 'auto'
-                    }}
+                    className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border text-xs cursor-pointer transition-colors ${
+                      checked
+                        ? 'border-rose-400 bg-rose-50 text-rose-800 font-semibold'
+                        : 'border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
                   >
                     <input
                       id={inputId}
                       type="checkbox"
                       checked={checked}
                       onChange={() => onSymptomToggle?.(s)}
-                      style={{ accentColor: 'var(--color-critical)', pointerEvents: 'auto' }}
+                      className="accent-red-600 cursor-pointer"
                     />
                     <span>{s}</span>
                   </label>
@@ -254,45 +235,40 @@ const ConfirmModal = ({
             </div>
           </div>
 
-          {/* Additional Incident Notes */}
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-700)', marginBottom: '4px', display: 'block' }}>
-              Incident Details & Clinical Notes
+          {/* Notes */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Incident Details &amp; Clinical Notes
             </label>
             <textarea
-              className="form-textarea"
-              style={{ minHeight: '55px', fontSize: '12.5px', pointerEvents: 'auto' }}
+              rows={2}
               placeholder="e.g. onset 10 mins ago, sudden sharp chest tightness, patient responsive..."
               value={description}
-              onChange={e => onDescriptionChange?.(e.target.value)}
+              onChange={(e) => onDescriptionChange?.(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
         </div>
 
-        {/* Modal Footer */}
-        <div className="modal-footer" style={{ borderTop: '1px solid var(--color-gray-200)', padding: 'var(--space-3) var(--space-4)' }}>
-          <button onClick={onClose} className="btn btn-secondary" disabled={isSubmitting} type="button">
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/80 flex justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="px-5 py-2.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+          >
             Cancel
           </button>
           <button
-            onClick={handleSubmit}
-            className="btn btn-critical"
-            disabled={isSubmitting}
-            style={{ fontWeight: 800, gap: '8px', pointerEvents: 'auto' }}
             type="button"
             id="request-ambulance-submit-btn"
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-[0_10px_24px_-10px_rgba(225,29,72,0.55)] cursor-pointer disabled:opacity-60"
           >
-            {isSubmitting ? (
-              <>
-                <span className="status-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px' }} />
-                <span>DISPATCHING AMBULANCE...</span>
-              </>
-            ) : (
-              <>
-                <span>🚑</span>
-                <span>REQUEST AMBULANCE</span>
-              </>
-            )}
+            <Ambulance className="w-3.5 h-3.5" />
+            <span>{isSubmitting ? 'DISPATCHING AMBULANCE...' : 'REQUEST AMBULANCE'}</span>
           </button>
         </div>
       </div>

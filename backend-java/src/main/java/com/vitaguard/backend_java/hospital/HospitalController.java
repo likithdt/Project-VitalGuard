@@ -21,7 +21,7 @@ import java.util.Optional;
 import com.vitaguard.backend_java.emergency.EmergencyWorkflowService;
 
 @RestController
-@RequestMapping("/api/hospital")
+@RequestMapping({"/api/hospital", "/api/hospitals"})
 public class HospitalController {
 
     private final HospitalRepository hospitalRepository;
@@ -106,9 +106,13 @@ public class HospitalController {
 
         // Return emergencies that are incoming (not yet resolved) for THIS hospital
         List<EmergencyRequest> emergencies = emergencyRepository.findByHospitalIdAndStatusIn(admin.getHospitalId(), List.of(
-                "HOSPITAL_ASSIGNED", "HOSPITAL_ACCEPTED", "DOCTOR_ASSIGNED", "FAMILY_NOTIFIED", "AMBULANCE_REQUESTED", "AMBULANCE_ACCEPTED",
-                "AMBULANCE_DISPATCHED", "EN_ROUTE_TO_PATIENT", "ARRIVED_AT_PATIENT", "PATIENT_PICKED_UP",
-                "EN_ROUTE_TO_HOSPITAL", "ARRIVED_AT_HOSPITAL", "AMBULANCE_NOT_REQUIRED"
+                "CREATED", "DETECTED", "SEARCHING_HOSPITAL", "PENDING_HOSPITAL_ACCEPTANCE",
+                "HOSPITAL_ASSIGNED", "HOSPITAL_ACCEPTED", "NEXT_HOSPITAL_REQUESTED",
+                "DOCTOR_PENDING", "DOCTOR_ASSIGNED", "FAMILY_NOTIFIED",
+                "AMBULANCE_REQUESTED", "AMBULANCE_NOT_REQUIRED", "AMBULANCE_UNAVAILABLE",
+                "AMBULANCE_ACCEPTED", "AMBULANCE_DISPATCHED", "AMBULANCE_EN_ROUTE",
+                "EN_ROUTE_TO_PATIENT", "ARRIVED_AT_PATIENT", "PATIENT_PICKED_UP",
+                "EN_ROUTE_TO_HOSPITAL", "ARRIVED_AT_HOSPITAL"
         ));
         return ResponseEntity.ok(enrichEmergencies(emergencies));
     }
@@ -135,9 +139,13 @@ public class HospitalController {
         stats.put("hospital", hospital);
         stats.put("total_emergencies", emergencyRepository.countByHospitalId(admin.getHospitalId()));
         stats.put("active_emergencies", emergencyRepository.findByHospitalIdAndStatusIn(admin.getHospitalId(), List.of(
-                "HOSPITAL_ASSIGNED", "HOSPITAL_ACCEPTED", "DOCTOR_ASSIGNED", "FAMILY_NOTIFIED", "AMBULANCE_REQUESTED", "AMBULANCE_ACCEPTED",
-                "AMBULANCE_DISPATCHED", "EN_ROUTE_TO_PATIENT", "ARRIVED_AT_PATIENT", "PATIENT_PICKED_UP",
-                "EN_ROUTE_TO_HOSPITAL", "ARRIVED_AT_HOSPITAL", "AMBULANCE_NOT_REQUIRED"
+                "CREATED", "DETECTED", "SEARCHING_HOSPITAL", "PENDING_HOSPITAL_ACCEPTANCE",
+                "HOSPITAL_ASSIGNED", "HOSPITAL_ACCEPTED", "NEXT_HOSPITAL_REQUESTED",
+                "DOCTOR_PENDING", "DOCTOR_ASSIGNED", "FAMILY_NOTIFIED",
+                "AMBULANCE_REQUESTED", "AMBULANCE_NOT_REQUIRED", "AMBULANCE_UNAVAILABLE",
+                "AMBULANCE_ACCEPTED", "AMBULANCE_DISPATCHED", "AMBULANCE_EN_ROUTE",
+                "EN_ROUTE_TO_PATIENT", "ARRIVED_AT_PATIENT", "PATIENT_PICKED_UP",
+                "EN_ROUTE_TO_HOSPITAL", "ARRIVED_AT_HOSPITAL"
         )).size());
         stats.put("available_beds", hospital.getAvailableBeds());
         stats.put("total_beds", hospital.getTotalBeds());

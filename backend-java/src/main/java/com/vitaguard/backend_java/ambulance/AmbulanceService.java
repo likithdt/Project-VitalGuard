@@ -35,6 +35,15 @@ public class AmbulanceService {
     private final SimpMessagingTemplate messagingTemplate;
     private final EmergencyWorkflowService emergencyWorkflowService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AmbulanceHandoffRepository handoffRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.user.NotificationService notificationService;
+
+    @org.springframework.beans.factory.annotation.Value("${vitaguard.demo.prefer-demo-accounts:false}")
+    private boolean preferDemoAccounts;
+
     // Track pending requests to prevent duplicate acceptance
     private final Map<Long, Long> pendingRequestLocks = new ConcurrentHashMap<>();
 
@@ -82,6 +91,18 @@ public class AmbulanceService {
         }
 
         distances.sort(Comparator.comparingDouble(AmbulanceDistance::distance));
+
+        if (preferDemoAccounts && emergency.getHospitalId() != null) {
+            String assignedHospitalName = hospitalRepository.findById(emergency.getHospitalId())
+                    .map(Hospital::getName)
+                    .orElse(null);
+            distances.sort((a, b) -> {
+                boolean aMatches = isAmbulanceForHospital(a.ambulance(), emergency.getHospitalId(), assignedHospitalName);
+                boolean bMatches = isAmbulanceForHospital(b.ambulance(), emergency.getHospitalId(), assignedHospitalName);
+                if (aMatches != bMatches) return aMatches ? -1 : 1;
+                return Double.compare(a.distance(), b.distance());
+            });
+        }
 
         // Request the nearest ambulance first
         for (AmbulanceDistance ad : distances) {
@@ -171,6 +192,16 @@ public class AmbulanceService {
 
         // Broadcast to general ambulance requests topic
         messagingTemplate.convertAndSend("/topic/ambulance/requests", wsPayload);
+
+        if (notificationService != null) {
+            notificationService.createForUser(
+                    driver.getId(),
+                    emergency.getId(),
+                    "critical",
+                    "Dispatch Assigned: " + getPatientName(emergency.getPatientUid()),
+                    "Respond to Emergency #" + emergency.getId() + " (" + (emergency.getSymptoms() != null ? emergency.getSymptoms() : "SOS") + "). ETA ~" + eta + " min."
+            );
+        }
     }
 
     @Transactional
@@ -282,6 +313,16 @@ public class AmbulanceService {
             
             // Call workflow service to handle status update
             emergencyWorkflowService.onAmbulanceAccepted(emergency, ambulance.getId());
+
+            if (handoffRepository != null) {
+                AmbulanceHandoff handoff = handoffRepository.findByEmergencyId(emergency.getId())
+                        .orElse(new AmbulanceHandoff(emergency.getId(), ambulance.getId()));
+                handoff.setAmbulanceId(ambulance.getId());
+                handoff.setDriverId(driverId);
+                handoff.setReceivingDoctorId(emergency.getDoctorId());
+                handoff.setUpdatedAt(LocalDateTime.now());
+                handoffRepository.save(handoff);
+            }
         }
 
         // Notify all parties
@@ -364,6 +405,18 @@ public class AmbulanceService {
         }
 
         distances.sort(Comparator.comparingDouble(AmbulanceDistance::distance));
+
+        if (preferDemoAccounts && emergency.getHospitalId() != null) {
+            String assignedHospitalName = hospitalRepository.findById(emergency.getHospitalId())
+                    .map(Hospital::getName)
+                    .orElse(null);
+            distances.sort((a, b) -> {
+                boolean aMatches = isAmbulanceForHospital(a.ambulance(), emergency.getHospitalId(), assignedHospitalName);
+                boolean bMatches = isAmbulanceForHospital(b.ambulance(), emergency.getHospitalId(), assignedHospitalName);
+                if (aMatches != bMatches) return aMatches ? -1 : 1;
+                return Double.compare(a.distance(), b.distance());
+            });
+        }
 
         for (AmbulanceDistance ad : distances) {
             AmbulanceRequest request = createRequest(emergency, ad.ambulance(), ad.distance(), ad.eta());
@@ -474,12 +527,26 @@ public class AmbulanceService {
                     case "PATIENT_PICKED_UP":
                     case "PATIENT_ONBOARD":
                         emergencyWorkflowService.onPatientPickedUp(emergency);
+                        if (handoffRepository != null) {
+                            AmbulanceHandoff ho = handoffRepository.findByEmergencyId(emergency.getId())
+                                    .orElse(new AmbulanceHandoff(emergency.getId(), ambulanceId));
+                            ho.setPickedUpAt(LocalDateTime.now());
+                            ho.setUpdatedAt(LocalDateTime.now());
+                            handoffRepository.save(ho);
+                        }
                         break;
                     case "EN_ROUTE_TO_HOSPITAL":
                         emergencyWorkflowService.onEnRouteToHospital(emergency);
                         break;
                     case "ARRIVED_AT_HOSPITAL":
                         emergencyWorkflowService.onArrivedAtHospital(emergency);
+                        if (handoffRepository != null) {
+                            AmbulanceHandoff ho = handoffRepository.findByEmergencyId(emergency.getId())
+                                    .orElse(new AmbulanceHandoff(emergency.getId(), ambulanceId));
+                            ho.setArrivedHospitalAt(LocalDateTime.now());
+                            ho.setUpdatedAt(LocalDateTime.now());
+                            handoffRepository.save(ho);
+                        }
                         break;
                     case "COMPLETED":
                         if (ambulance.getCurrentEmergencyId() != null) {
@@ -488,6 +555,15 @@ public class AmbulanceService {
                             for (AmbulanceRequest ar : activeReqs) {
                                 ar.setStatus("COMPLETED");
                                 requestRepository.save(ar);
+                            }
+                            if (handoffRepository != null) {
+                                AmbulanceHandoff ho = handoffRepository.findByEmergencyId(ambulance.getCurrentEmergencyId())
+                                        .orElse(new AmbulanceHandoff(ambulance.getCurrentEmergencyId(), ambulanceId));
+                                LocalDateTime now = LocalDateTime.now();
+                                if (ho.getArrivedHospitalAt() == null) ho.setArrivedHospitalAt(now);
+                                if (ho.getHandedOverAt() == null) ho.setHandedOverAt(now);
+                                ho.setUpdatedAt(now);
+                                handoffRepository.save(ho);
                             }
                         }
                         ambulance.setStatus("AVAILABLE");
@@ -577,6 +653,13 @@ public class AmbulanceService {
             }
         }
         return resultList;
+    }
+
+    private boolean isAmbulanceForHospital(Ambulance ambulance, Long hospitalId, String hospitalName) {
+        if (ambulance == null) return false;
+        if (hospitalId != null && hospitalId.equals(ambulance.getHospitalId())) return true;
+        return hospitalName != null && ambulance.getHospitalName() != null
+                && hospitalName.equalsIgnoreCase(ambulance.getHospitalName());
     }
 
     private String getPatientName(String patientUid) {

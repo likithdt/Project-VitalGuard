@@ -71,7 +71,21 @@ export const AuthProvider = ({ children }) => {
     return userData;
   };
 
+  const bootstrapAdmin = async (payload) => {
+    const res = await API.post('/auth/bootstrap-admin', payload);
+    const { token: jwtToken, ...userData } = res.data;
+    localStorage.setItem('token', jwtToken);
+    syncUserStorage(userData);
+    setToken(jwtToken);
+    setUser(userData);
+    return userData;
+  };
+
   const logout = () => {
+    const currentToken = localStorage.getItem('token');
+    if (currentToken) {
+      API.post('/auth/logout').catch(() => {});
+    }
     clearUserStorage();
     setToken(null);
     setUser(null);
@@ -80,16 +94,20 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const updateProfile = async (updates) => {
-    const res = await API.put('/auth/profile', updates);
-    // Reload profile
+  const refreshProfile = async () => {
     const profileRes = await API.get('/auth/profile');
+    syncUserStorage(profileRes.data);
     setUser(profileRes.data);
     return profileRes.data;
   };
 
+  const updateProfile = async (updates) => {
+    await API.put('/auth/profile', updates);
+    return refreshProfile();
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, bootstrapAdmin, logout, updateProfile, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

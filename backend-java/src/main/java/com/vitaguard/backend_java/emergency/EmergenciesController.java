@@ -40,6 +40,15 @@ public class EmergenciesController {
     private final DoctorAssessmentRepository doctorAssessmentRepository;
     private final PatientFamilyRelationshipRepository relationshipRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.ambulance.AmbulanceLocationLogRepository locationLogRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.ambulance.AmbulanceHandoffRepository handoffRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.hospital.HospitalAssignmentRepository hospitalAssignmentRepository;
+
     public EmergenciesController(
             EmergencyRequestRepository emergencyRepository,
             EmergencyEventRepository eventRepository,
@@ -326,20 +335,21 @@ public class EmergenciesController {
 
     @GetMapping("/ambulances/nearby")
     public ResponseEntity<?> getNearbyAmbulances(
-            @RequestParam Double lat,
-            @RequestParam Double lng
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng
     ) {
         String currentUid = SecurityContextHolder.getContext().getAuthentication().getName();
         User requester = userRepository.findByUid(currentUid).orElse(null);
         if (requester == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 
-        boolean isStaff = "DOCTOR".equals(requester.getRole())
-                || "HOSPITAL_ADMIN".equals(requester.getRole())
-                || "ADMIN".equals(requester.getRole());
-        if (!isStaff) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-
-        List<Ambulance> list = ambulanceRepository.findByStatus("available");
-        list.sort(Comparator.comparingDouble(a -> calculateDistance(lat, lng, a.getLatitude(), a.getLongitude())));
+        List<Ambulance> list = ambulanceRepository.findAll();
+        if (lat != null && lng != null) {
+            list.sort(Comparator.comparingDouble(a -> calculateDistance(
+                    lat, lng,
+                    a.getLatitude() != null ? a.getLatitude() : 0.0,
+                    a.getLongitude() != null ? a.getLongitude() : 0.0
+            )));
+        }
         return ResponseEntity.ok(list);
     }
 
@@ -535,6 +545,65 @@ public class EmergenciesController {
 
         workflowService.resolveEmergency(id);
         return ResponseEntity.ok(Map.of("success", true, "sos_id", id, "status", "resolved"));
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<?> getActiveEmergenciesAlias() {
+        String currentUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User requester = userRepository.findByUid(currentUid).orElse(null);
+        if (requester == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+        List<EmergencyRequest> all = emergencyRepository.findAll().stream()
+                .filter(e -> !Boolean.TRUE.equals(e.getCancelled())
+                        && !"RESOLVED".equalsIgnoreCase(e.getStatus())
+                        && !"COMPLETED".equalsIgnoreCase(e.getStatus())
+                        && !"CANCELLED".equalsIgnoreCase(e.getStatus()))
+                .toList();
+
+        String role = requester.getRole() != null ? requester.getRole().toUpperCase() : "";
+        if ("PATIENT".equals(role)) {
+            all = all.stream().filter(e -> currentUid.equals(e.getPatientUid())).toList();
+        } else if ("FAMILY_MEMBER".equals(role) && relationshipRepository != null) {
+            Set<String> linkedUids = relationshipRepository.findByFamilyUserIdAndActiveTrue(requester.getId()).stream()
+                    .filter(r -> r.getPatient() != null)
+                    .map(r -> r.getPatient().getUid())
+                    .collect(java.util.stream.Collectors.toSet());
+            all = all.stream().filter(e -> linkedUids.contains(e.getPatientUid())).toList();
+        }
+        return ResponseEntity.ok(all.stream().map(this::enrichEmergency).toList());
+    }
+
+    @GetMapping("/{id}/assignments")
+    public ResponseEntity<?> getEmergencyAssignments(@PathVariable Long id) {
+        if (!emergencyRepository.existsById(id)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Emergency not found"));
+        }
+        if (hospitalAssignmentRepository == null) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(hospitalAssignmentRepository.findByEmergencyId(id));
+    }
+
+    @GetMapping("/{id}/location-logs")
+    public ResponseEntity<?> getEmergencyLocationLogs(@PathVariable Long id) {
+        if (!emergencyRepository.existsById(id)) return ResponseEntity.notFound().build();
+        if (locationLogRepository == null) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(locationLogRepository.findByEmergencyIdOrderByRecordedAtAsc(id));
+    }
+
+    @GetMapping("/{id}/handoff")
+    public ResponseEntity<?> getEmergencyHandoff(@PathVariable Long id) {
+        if (handoffRepository == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Handoff record not found"));
+        }
+        return handoffRepository.findByEmergencyId(id)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Handoff record not found")));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<?> cancelEmergencyAlias(@PathVariable Long id) {
+        if (!emergencyRepository.existsById(id)) return ResponseEntity.notFound().build();
+        workflowService.cancelEmergency(id);
+        return ResponseEntity.ok(Map.of("success", true, "sos_id", id, "status", "cancelled"));
     }
 
     private Map<String, Object> enrichEmergency(EmergencyRequest req) {

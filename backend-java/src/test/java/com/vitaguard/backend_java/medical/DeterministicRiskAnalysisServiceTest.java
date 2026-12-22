@@ -43,4 +43,22 @@ class DeterministicRiskAnalysisServiceTest {
         assertEquals("MODERATE", result.getSeverity());
         assertTrue(result.getDetectedAnomalies().contains("Rapid SpO2 drop: -5.0%"));
     }
+
+    @Test
+    void testCustomThresholdsAndExpandedVitals() {
+        Vital current = new Vital("LKT01", 110.0, 93.0, 185.0, 110.0, 340.0, 37.8, 32.0);
+        PatientVitalThreshold thresholds = new PatientVitalThreshold(1L, "LKT01");
+        thresholds.setMaxHr(105.0);
+        thresholds.setMinSpo2(94.0);
+        thresholds.setMaxSystolicBp(140.0);
+        thresholds.setMaxGlucose(200.0);
+        thresholds.setMaxRespiratoryRate(22.0);
+
+        RiskResult result = riskService.analyzeRisk(current, null, thresholds);
+        assertEquals("CRITICAL", result.getSeverity());
+        assertTrue(result.getRiskScore() >= 80);
+        assertTrue(result.getDetectedAnomalies().stream().anyMatch(a -> a.contains("Hypertensive crisis")));
+        assertTrue(result.getDetectedAnomalies().stream().anyMatch(a -> a.contains("tachypnea")));
+        assertTrue(result.getDetectedAnomalies().stream().anyMatch(a -> a.contains("hyperglycemia")));
+    }
 }

@@ -1,23 +1,29 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { AlertCircle, MapPin, Stethoscope } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { VitalGuardMark } from '../components/Sidebar';
+
+const bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 const Signup = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
+
   const [formData, setFormData] = useState({
     email: '',
     password: '',
     role: 'PATIENT',
     fullName: '',
     age: '',
-    bloodGroup: '',
+    bloodGroup: 'O+',
+    phone: '',
     address: '',
     latitude: 12.9716,
     longitude: 77.5946,
     doctorName: '',
     doctorPhone: '',
-    doctorHospital: ''
+    doctorHospital: '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -26,467 +32,344 @@ const Signup = () => {
     const { name, value, type } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'number' ? (value === '' ? '' : parseFloat(value)) : value
+      [name]: type === 'number' ? (value === '' ? '' : parseFloat(value)) : value,
     }));
   };
 
   const handleGeoLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setFormData((prev) => ({
-            ...prev,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude
-          }));
-        },
-        () => alert('Could not fetch location. Using default coordinates.')
-      );
-    } else {
-      alert('Geolocation is not supported by your browser.');
-    }
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setFormData((prev) => ({
+          ...prev,
+          latitude: Number(pos.coords.latitude.toFixed(5)),
+          longitude: Number(pos.coords.longitude.toFixed(5)),
+        }));
+      },
+      () => {}
+    );
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     try {
       const submitData = { ...formData };
       if (submitData.age === '') delete submitData.age;
       if (submitData.latitude === '') delete submitData.latitude;
       if (submitData.longitude === '') delete submitData.longitude;
-      
+
       const userData = await register(submitData);
-      if (userData.role === 'PATIENT' || userData.role === 'FAMILY_MEMBER') {
+      if (userData.role === 'FAMILY_MEMBER') {
+        navigate('/family-dashboard');
+      } else if (userData.role === 'PATIENT') {
         navigate('/user-dashboard');
       } else {
         navigate('/healthcare-dashboard');
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Registration failed. Please try again.');
+      const msg = err?.response?.data?.error || 'Registration failed. Please check your inputs.';
+      setError(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const roleOptions = [
-    { value: 'PATIENT', label: 'Patient' },
-    { value: 'FAMILY_MEMBER', label: 'Family Member' },
-  ];
-
-  const bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      display: 'flex', 
-      justifyContent: 'center', 
-      alignItems: 'center', 
-      background: 'var(--color-bg-main)',
-      padding: 'var(--space-8) var(--space-4)',
-    }}>
-      <div style={{ 
-        width: '100%', 
-        maxWidth: '760px',
-      }}>
-        {/* Signup Card */}
-        <div className="card" style={{ 
-          padding: 'var(--space-8)', 
-          borderRadius: 'var(--glass-radius)'
-        }}>
-          {/* Header */}
-          <div style={{ textAlign: 'center', marginBottom: 'var(--space-8)' }}>
-            <div style={{ 
-              width: '56px',
-              height: '56px',
-              borderRadius: 'var(--radius-lg)',
-              margin: '0 auto var(--space-4)',
-              background: 'linear-gradient(135deg, var(--color-primary) 0%, #162E52 60%, var(--color-secondary) 100%)',
-              color: 'white',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '28px',
-              boxShadow: '0 4px 14px rgba(11, 31, 58, 0.25)'
-            }}>
-              🛡️
+    <div
+      className="min-h-screen flex flex-col items-center justify-center p-6"
+      style={{
+        background:
+          'radial-gradient(1200px 680px at 8% -10%, rgba(196, 200, 232, 0.55) 0%, transparent 62%), radial-gradient(900px 600px at 96% 6%, rgba(241, 206, 214, 0.48) 0%, transparent 58%), linear-gradient(180deg, #F3F4FA 0%, #F7F7FA 55%, #F2F0F7 100%)',
+      }}
+    >
+      <div className="w-full max-w-2xl bg-white/88 backdrop-blur-xl border border-white rounded-[32px] p-7 sm:p-9 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.2)]">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <VitalGuardMark className="w-11 h-11 shrink-0" />
+            <div>
+              <h1 className="font-display text-xl font-bold text-slate-900">
+                Create VitalGuard Account
+              </h1>
+              <p className="text-xs text-slate-500">
+                Register for continuous vitals monitoring and SOS coverage
+              </p>
             </div>
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '3px 12px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--color-teal-bg)',
-              color: 'var(--color-teal)',
-              fontSize: '11px',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              marginBottom: 'var(--space-2)'
-            }}>
-              Clinical Emergency Network
+          </div>
+          <Link
+            to="/login"
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 no-underline whitespace-nowrap"
+          >
+            Sign in instead
+          </Link>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-5 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {/* Role & Name */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="fullName" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Full Name
+              </label>
+              <input
+                id="fullName"
+                name="fullName"
+                type="text"
+                required
+                value={formData.fullName}
+                onChange={handleChange}
+                placeholder="e.g., Rahul Sharma"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
             </div>
-            <h1 style={{ 
-              fontSize: '2rem', 
-              fontWeight: 800,
-              color: 'var(--color-text-primary)',
-              letterSpacing: '-0.02em',
-              marginBottom: '6px',
-            }}>
-              Create VitalGuard Account
-            </h1>
-            <p style={{ 
-              fontSize: 'var(--font-size-sm)', 
-              color: 'var(--color-text-secondary)',
-              maxWidth: '460px',
-              margin: '0 auto'
-            }}>
-              Register for continuous biometric telemetry, automated emergency SOS dispatch, and specialist physician coordination
-            </p>
+            <div>
+              <label htmlFor="role" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Account Role
+              </label>
+              <select
+                id="role"
+                name="role"
+                value={formData.role}
+                onChange={handleChange}
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              >
+                <option value="PATIENT">Patient</option>
+                <option value="FAMILY_MEMBER">Family Guardian</option>
+              </select>
+            </div>
           </div>
 
-          {/* Error */}
-          {error && (
-            <div style={{
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--color-critical-bg)',
-              border: '1px solid var(--color-critical-border)',
-              color: 'var(--color-critical)',
-              fontSize: '13px',
-              fontWeight: 600,
-              marginBottom: 'var(--space-5)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }} role="alert">
-              <span>🚨</span>
-              <div>
-                <strong style={{ display: 'block' }}>Registration Failed</strong>
-                <span>{error}</span>
+          {/* Credentials */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Email Address
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="name@example.com"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+            <div>
+              <label htmlFor="password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Password
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                required
+                minLength={8}
+                value={formData.password}
+                onChange={handleChange}
+                placeholder="Minimum 8 characters"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+          </div>
+
+          {/* Demographics */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {formData.role === 'PATIENT' && (
+              <>
+                <div>
+                  <label htmlFor="age" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Age
+                  </label>
+                  <input
+                    id="age"
+                    name="age"
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={formData.age}
+                    onChange={handleChange}
+                    placeholder="Age"
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="bloodGroup" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Blood Group
+                  </label>
+                  <select
+                    id="bloodGroup"
+                    name="bloodGroup"
+                    value={formData.bloodGroup}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+                  >
+                    {bloodGroups.map((bg) => (
+                      <option key={bg} value={bg}>
+                        {bg}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+            <div className={formData.role === 'PATIENT' ? '' : 'sm:col-span-3'}>
+              <label htmlFor="phone" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Phone Number
+              </label>
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                value={formData.phone}
+                onChange={handleChange}
+                placeholder="+91 98765 43210"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+          </div>
+
+          {/* Address & GPS */}
+          <div>
+            <label htmlFor="address" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Residential / Dispatch Address
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="address"
+                name="address"
+                type="text"
+                required
+                value={formData.address}
+                onChange={handleChange}
+                placeholder="Street, Apartment, City, State"
+                className="flex-1 px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+              <button
+                type="button"
+                onClick={handleGeoLocation}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap"
+              >
+                <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Detect GPS</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="latitude" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Latitude
+              </label>
+              <input
+                id="latitude"
+                name="latitude"
+                type="number"
+                step="any"
+                required
+                value={formData.latitude}
+                onChange={handleChange}
+                placeholder="12.9716"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+            <div>
+              <label htmlFor="longitude" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Longitude
+              </label>
+              <input
+                id="longitude"
+                name="longitude"
+                type="number"
+                step="any"
+                required
+                value={formData.longitude}
+                onChange={handleChange}
+                placeholder="77.5946"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+            </div>
+          </div>
+
+          {/* Primary Doctor Referral (Patient Only) */}
+          {formData.role === 'PATIENT' && (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <Stethoscope className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Primary Doctor Referral</span>
+                </span>
+                <span className="text-[11px] font-medium text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
+                  Optional
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="doctorName" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Doctor Name
+                  </label>
+                  <input
+                    id="doctorName"
+                    name="doctorName"
+                    type="text"
+                    value={formData.doctorName}
+                    onChange={handleChange}
+                    placeholder="Dr. Anirudh Kulkarni"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="doctorPhone" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Doctor Phone
+                  </label>
+                  <input
+                    id="doctorPhone"
+                    name="doctorPhone"
+                    type="tel"
+                    value={formData.doctorPhone}
+                    onChange={handleChange}
+                    placeholder="+91 9880123456"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="doctorHospital" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Associated Hospital
+                  </label>
+                  <input
+                    id="doctorHospital"
+                    name="doctorHospital"
+                    type="text"
+                    value={formData.doctorHospital}
+                    onChange={handleChange}
+                    placeholder="Apollo Hospital"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs"
+                  />
+                </div>
               </div>
             </div>
           )}
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-            {/* Account Type Selector */}
-            <div className="form-group">
-              <label className="form-label">Select Account Role</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
-                {roleOptions.map((role) => {
-                  const isSelected = formData.role === role.value;
-                  return (
-                    <label 
-                      key={role.value}
-                      style={{ 
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 'var(--space-3)',
-                        padding: 'var(--space-4)',
-                        border: `2px solid ${isSelected ? 'var(--color-secondary)' : 'var(--color-gray-200)'}`,
-                        borderRadius: 'var(--radius-lg)',
-                        background: isSelected ? 'var(--color-secondary-bg)' : 'var(--color-white)',
-                        cursor: 'pointer',
-                        transition: 'all var(--transition-fast)',
-                        boxShadow: isSelected ? '0 0 0 1px var(--color-secondary)' : 'var(--shadow-xs)'
-                      }}
-                    >
-                      <input
-                        type="radio"
-                        name="role"
-                        value={role.value}
-                        checked={isSelected}
-                        onChange={handleChange}
-                        style={{ marginTop: '3px', accentColor: 'var(--color-secondary)' }}
-                      />
-                      <div>
-                        <div style={{ 
-                          fontSize: 'var(--font-size-base)', 
-                          fontWeight: 700, 
-                          color: isSelected ? 'var(--color-secondary)' : 'var(--color-text-primary)' 
-                        }}>
-                          {role.value === 'PATIENT' ? '🏥 Patient Account' : '👨‍👩‍👧‍👦 Family Guardian'}
-                        </div>
-                        <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-                          {role.value === 'PATIENT' ? 'Personal vitals monitoring, SOS trigger & health records' : 'Monitor linked family members & receive active alerts'}
-                        </div>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Personal Information */}
-            <div style={{
-              background: '#F8FAFD',
-              border: '1px solid var(--color-gray-200)',
-              borderRadius: 'var(--radius-lg)',
-              padding: 'var(--space-5)'
-            }}>
-              <h3 style={{ 
-                fontSize: 'var(--font-size-base)', 
-                fontWeight: 800,
-                color: 'var(--color-text-primary)',
-                marginBottom: 'var(--space-4)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <span>👤</span>
-                <span>Personal & Account Credentials</span>
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" htmlFor="fullName">Full Name</label>
-                  <input
-                    type="text"
-                    id="fullName"
-                    name="fullName"
-                    className="form-input"
-                    placeholder="e.g. Rahul Sharma"
-                    value={formData.fullName}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" htmlFor="email">Email Address</label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    className="form-input"
-                    placeholder="name@email.com"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" htmlFor="password">Password</label>
-                  <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    className="form-input"
-                    placeholder="•••••••• (min 8 chars)"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                    minLength={8}
-                  />
-                </div>
-
-                {formData.role === 'PATIENT' && (
-                  <>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="age">Age</label>
-                      <input
-                        type="number"
-                        id="age"
-                        name="age"
-                        className="form-input"
-                        placeholder="e.g. 45"
-                        value={formData.age}
-                        onChange={handleChange}
-                        min="1"
-                        max="120"
-                      />
-                    </div>
-
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="bloodGroup">Blood Group</label>
-                      <select
-                        id="bloodGroup"
-                        name="bloodGroup"
-                        className="form-select"
-                        value={formData.bloodGroup}
-                        onChange={handleChange}
-                      >
-                        <option value="">Select Blood Group</option>
-                        {bloodGroups.map(bg => (
-                          <option key={bg} value={bg}>{bg}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Contact & Location Information */}
-            <div style={{
-              background: '#F8FAFD',
-              border: '1px solid var(--color-gray-200)',
-              borderRadius: 'var(--radius-lg)',
-              padding: 'var(--space-5)'
-            }}>
-              <h3 style={{ 
-                fontSize: 'var(--font-size-base)', 
-                fontWeight: 800,
-                color: 'var(--color-text-primary)',
-                marginBottom: 'var(--space-4)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <span>📍</span>
-                <span>Contact & Emergency Geolocation</span>
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
-                <div className="form-group" style={{ gridColumn: '1 / -1', marginBottom: 0 }}>
-                  <label className="form-label" htmlFor="address">Physical Residence Address</label>
-                  <input
-                    type="text"
-                    id="address"
-                    name="address"
-                    className="form-input"
-                    placeholder="Street address, Apartment, City, State"
-                    value={formData.address}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="form-group" style={{ gridColumn: '1 / -1', marginBottom: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <label className="form-label" style={{ marginBottom: 0 }}>Emergency Dispatch GPS Coordinates</label>
-                    <span style={{ fontSize: '11px', color: 'var(--color-teal)', fontWeight: 700 }}>Ensures sub-minute ambulance routing</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-                    <input
-                      type="number"
-                      step="any"
-                      name="latitude"
-                      className="form-input"
-                      placeholder="Latitude (e.g. 12.9716)"
-                      value={formData.latitude}
-                      onChange={handleChange}
-                      required
-                      style={{ flex: 1, minWidth: '140px' }}
-                    />
-                    <input
-                      type="number"
-                      step="any"
-                      name="longitude"
-                      className="form-input"
-                      placeholder="Longitude (e.g. 77.5946)"
-                      value={formData.longitude}
-                      onChange={handleChange}
-                      required
-                      style={{ flex: 1, minWidth: '140px' }}
-                    />
-                    <button 
-                      type="button" 
-                      onClick={handleGeoLocation}
-                      className="btn btn-secondary"
-                      style={{ height: '42px', padding: '0 var(--space-4)', fontWeight: 700, gap: '6px' }}
-                      title="Auto-detect current GPS coordinates"
-                    >
-                      <span>🛰️</span>
-                      <span>Auto-Detect GPS</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Primary Doctor Referral (Patient only) */}
-            {formData.role === 'PATIENT' && (
-              <div style={{
-                background: '#F8FAFD',
-                border: '1px solid var(--color-gray-200)',
-                borderRadius: 'var(--radius-lg)',
-                padding: 'var(--space-5)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-                  <h3 style={{ 
-                    fontSize: 'var(--font-size-base)', 
-                    fontWeight: 800,
-                    color: 'var(--color-text-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    margin: 0
-                  }}>
-                    <span>🩺</span>
-                    <span>Primary Doctor Referral</span>
-                  </h3>
-                  <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', background: 'var(--color-white)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--color-gray-200)' }}>Optional</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor="doctorName">Doctor Name</label>
-                    <input
-                      type="text"
-                      id="doctorName"
-                      name="doctorName"
-                      className="form-input"
-                      placeholder="e.g. Dr. Anirudh Kulkarni"
-                      value={formData.doctorName}
-                      onChange={handleChange}
-                    />
-                  </div>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor="doctorPhone">Doctor Phone</label>
-                    <input
-                      type="tel"
-                      id="doctorPhone"
-                      name="doctorPhone"
-                      className="form-input"
-                      placeholder="e.g. +91 9880123456"
-                      value={formData.doctorPhone}
-                      onChange={handleChange}
-                    />
-                  </div>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor="doctorHospital">Associated Hospital</label>
-                    <input
-                      type="text"
-                      id="doctorHospital"
-                      name="doctorHospital"
-                      className="form-input"
-                      placeholder="e.g. Apollo Hospital"
-                      value={formData.doctorHospital}
-                      onChange={handleChange}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Submit */}
-            <button 
-              type="submit" 
-              className="btn btn-blue btn-lg w-full"
-              disabled={loading}
-              style={{
-                padding: '14px',
-                fontSize: '1rem',
-                fontWeight: 800,
-                marginTop: 'var(--space-2)',
-                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.28)'
-              }}
-            >
-              {loading ? 'Creating VitalGuard Account...' : '✓ Complete Registration & Open Dashboard'}
-            </button>
-          </form>
-
-          {/* Footer */}
-          <div style={{ textAlign: 'center', marginTop: 'var(--space-6)', fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
-            Already registered on VitalGuard?{' '}
-            <Link to="/login" style={{ color: 'var(--color-secondary)', fontWeight: 700, textDecoration: 'none' }}>
-              Sign In to Your Account
-            </Link>
-          </div>
-        </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 rounded-lg bg-[#0B0E14] hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {loading ? 'Creating Account...' : 'Register & Enter Portal'}
+          </button>
+        </form>
       </div>
     </div>
   );

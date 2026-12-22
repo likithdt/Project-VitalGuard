@@ -1,28 +1,21 @@
 import React, { useState, useEffect } from 'react';
+import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 
 /**
- * CancelEmergencyModal
+ * CancelEmergencyModal (Tailwind v4)
  * Confirmation dialog for cancelling an active Emergency SOS.
- * 
- * Safety requirements:
- * 1. Prominently asks: "Are you sure you want to cancel this emergency request?"
- * 2. Two actions: "Keep Emergency Active" and "Confirm Cancellation"
- * 3. Shows appropriate warning and requires explicit confirmation if accepted by hospital or ambulance.
- * 4. Shows clear error or in-progress states.
  */
-
 const CancelEmergencyModal = ({
   isOpen,
   emergency,
   onClose,
   onConfirm,
   isCancelling = false,
-  error = null
+  error = null,
 }) => {
   const [hasAcknowledged, setHasAcknowledged] = useState(false);
 
-  // Reset acknowledgment when modal opens or emergency changes
   useEffect(() => {
     if (isOpen) {
       setHasAcknowledged(false);
@@ -31,236 +24,162 @@ const CancelEmergencyModal = ({
 
   if (!isOpen || !emergency) return null;
 
-  // Determine if already accepted by hospital or ambulance
   const isAcceptedByUnits = Boolean(
     emergency.hospitalAccepted ||
-    emergency.ambulanceId ||
-    (emergency.hospitalId && !['CREATED', 'SEARCHING_HOSPITAL', 'DETECTED'].includes(emergency.status)) ||
-    ['HOSPITAL_ACCEPTED', 'DOCTOR_ASSIGNED', 'AMBULANCE_REQUESTED', 'AMBULANCE_ACCEPTED', 'AMBULANCE_DISPATCHED', 'EN_ROUTE_TO_PATIENT', 'ARRIVED_AT_PATIENT', 'PATIENT_PICKED_UP', 'EN_ROUTE_TO_HOSPITAL', 'ARRIVED_AT_HOSPITAL'].includes(emergency.status?.toUpperCase()) ||
-    (emergency.ambulanceStatus && !['STANDBY', 'NOT_REQUIRED', 'CANCELLED', 'RESOLVED'].includes(emergency.ambulanceStatus?.toUpperCase()))
+      emergency.ambulanceId ||
+      (emergency.hospitalId &&
+        !['CREATED', 'SEARCHING_HOSPITAL', 'DETECTED'].includes(emergency.status)) ||
+      [
+        'HOSPITAL_ACCEPTED',
+        'DOCTOR_ASSIGNED',
+        'AMBULANCE_REQUESTED',
+        'AMBULANCE_ACCEPTED',
+        'AMBULANCE_DISPATCHED',
+        'EN_ROUTE_TO_PATIENT',
+        'ARRIVED_AT_PATIENT',
+        'PATIENT_PICKED_UP',
+        'EN_ROUTE_TO_HOSPITAL',
+        'ARRIVED_AT_HOSPITAL',
+      ].includes(emergency.status?.toUpperCase()) ||
+      (emergency.ambulanceStatus &&
+        !['STANDBY', 'NOT_REQUIRED', 'CANCELLED', 'RESOLVED'].includes(
+          emergency.ambulanceStatus?.toUpperCase()
+        ))
   );
 
   const canSubmit = !isCancelling && (!isAcceptedByUnits || hasAcknowledged);
 
   return (
     <div
-      className="modal-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-sm"
       onClick={!isCancelling ? onClose : undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby="cancel-emergency-title"
     >
       <div
-        className="modal-card"
-        onClick={e => e.stopPropagation()}
-        style={{ maxWidth: '520px', width: '100%' }}
+        className="bg-white/95 backdrop-blur-xl border border-white rounded-[28px] max-w-lg w-full shadow-[0_32px_70px_-24px_rgba(15,23,42,0.45)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="modal-header" style={{ background: '#FEF2F2', borderBottom: '1px solid #FECACA' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '24px' }} aria-hidden="true">⚠️</span>
+        <div className="px-6 py-4 bg-gradient-to-r from-rose-50 via-red-50 to-orange-50/60 border-b border-rose-200/70 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
             <div>
               <h3
                 id="cancel-emergency-title"
-                className="modal-title"
-                style={{ color: '#DC2626', fontSize: '18px', fontWeight: 800 }}
+                className="font-display text-base font-bold text-red-800"
               >
                 Cancel Emergency Request
               </h3>
-              <p style={{ fontSize: '12px', color: '#991B1B', margin: '2px 0 0 0' }}>
+              <p className="text-xs text-red-700 font-mono">
                 Incident Reference: SOS-{emergency.id}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="btn btn-ghost btn-sm"
             disabled={isCancelling}
             aria-label="Close dialog"
-            style={{ color: '#64748B', fontSize: '16px' }}
+            className="p-1.5 rounded-lg text-red-700 hover:bg-red-100 cursor-pointer"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="modal-body" style={{ padding: '24px 20px' }}>
-          {/* Main Question */}
-          <div style={{
-            fontSize: '17px',
-            fontWeight: 800,
-            color: '#172B4D',
-            marginBottom: '12px',
-            lineHeight: 1.4
-          }}>
+        <div className="p-5 space-y-4">
+          <p className="font-display text-base font-bold text-slate-900 leading-snug">
             Are you sure you want to cancel this emergency request?
-          </div>
-
-          <p style={{
-            fontSize: '13px',
-            color: '#64748B',
-            marginBottom: '20px',
-            lineHeight: 1.5
-          }}>
-            Cancelling will halt all emergency tracking, release assigned hospital care teams, and stand down response dispatches.
+          </p>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Cancelling will halt all emergency tracking, release assigned hospital care teams, and
+            stand down response dispatches.
           </p>
 
-          {/* Emergency Summary Badge Strip */}
-          <div style={{
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
-            borderRadius: '10px',
-            padding: '12px 14px',
-            marginBottom: '18px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '8px'
-          }}>
+          <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Active Incident
-              </div>
-              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0B1F3A', marginTop: '2px' }}>
+              </p>
+              <p className="text-sm font-bold text-slate-900 font-mono mt-0.5">
                 SOS-{emergency.id}
-              </div>
+              </p>
             </div>
-
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <div className="flex items-center gap-1.5">
               <StatusBadge status={emergency.severity || 'CRITICAL'} size="sm" />
               <StatusBadge status={emergency.status || 'ACTIVE'} size="sm" />
             </div>
           </div>
 
-          {/* Warning Banner if already accepted by hospital or ambulance */}
           {isAcceptedByUnits && (
-            <div style={{
-              background: '#FFFBEB',
-              border: '1.5px solid #FDE68A',
-              borderRadius: '10px',
-              padding: '14px',
-              marginBottom: '18px'
-            }}>
-              <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '20px', flexShrink: 0 }}>🚨</span>
+            <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200/80 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400E' }}>
+                  <p className="text-xs font-bold text-amber-900">
                     Response Teams Already Dispatched
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#B45309', marginTop: '4px', lineHeight: 1.5 }}>
+                  </p>
+                  <p className="text-xs text-amber-800 mt-1 leading-relaxed">
                     An emergency response unit or hospital facility (
                     <strong>{emergency.hospitalName || 'Assigned Hospital'}</strong>
-                    {emergency.ambulanceUnitId ? ` • Ambulance ${emergency.ambulanceUnitId}` : ''}
-                    ) has already accepted this request.
-                  </div>
+                    {emergency.ambulanceUnitId ? ` • Ambulance ${emergency.ambulanceUnitId}` : ''})
+                    has already accepted this request.
+                  </p>
                 </div>
               </div>
 
-              {/* Explicit Confirmation Checkbox */}
-              <label style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '10px',
-                marginTop: '12px',
-                paddingTop: '10px',
-                borderTop: '1px dashed #FCD34D',
-                cursor: 'pointer',
-                userSelect: 'none'
-              }}>
+              <label className="flex items-start gap-2.5 pt-2.5 border-t border-amber-200 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   id="confirm-cancellation-checkbox"
                   checked={hasAcknowledged}
                   onChange={(e) => setHasAcknowledged(e.target.checked)}
-                  style={{
-                    accentColor: '#DC2626',
-                    width: '16px',
-                    height: '16px',
-                    marginTop: '2px',
-                    cursor: 'pointer'
-                  }}
+                  className="mt-0.5 w-4 h-4 accent-red-600 cursor-pointer"
                 />
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#78350F', lineHeight: 1.4 }}>
-                  I understand that response units are active and explicitly confirm this cancellation.
+                <span className="text-xs font-semibold text-amber-950 leading-snug">
+                  I understand that response units are active and explicitly confirm this
+                  cancellation.
                 </span>
               </label>
             </div>
           )}
 
-          {/* Error Message if cancellation failed */}
           {error && (
-            <div style={{
-              background: '#FEF2F2',
-              border: '1px solid #FECACA',
-              color: '#991B1B',
-              padding: '12px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              marginBottom: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }} role="alert">
-              <span>⚠️</span>
+            <div
+              role="alert"
+              className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 flex items-center gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="modal-footer" style={{
-          background: '#F8FAFC',
-          borderTop: '1px solid #E2E8F0',
-          padding: '14px 20px',
-          display: 'flex',
-          justifyContent: 'flex-end',
-          gap: '12px',
-          flexWrap: 'wrap'
-        }}>
-          {/* Action 1: Keep Emergency Active */}
+        {/* Footer */}
+        <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex flex-wrap justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="btn btn-secondary"
             disabled={isCancelling}
-            style={{
-              padding: '10px 18px',
-              fontSize: '14px',
-              fontWeight: 700,
-              minWidth: '160px'
-            }}
+            className="px-5 py-2.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
           >
             Keep Emergency Active
           </button>
-
-          {/* Action 2: Confirm Cancellation */}
           <button
             type="button"
             onClick={onConfirm}
-            className="btn btn-critical"
             disabled={!canSubmit}
-            style={{
-              padding: '10px 20px',
-              fontSize: '14px',
-              fontWeight: 800,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              minWidth: '170px',
-              justifyContent: 'center',
-              opacity: canSubmit ? 1 : 0.6,
-              cursor: canSubmit ? 'pointer' : 'not-allowed'
-            }}
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-[0_10px_24px_-10px_rgba(225,29,72,0.55)] cursor-pointer disabled:opacity-50"
           >
             {isCancelling ? (
-              <>
-                <span className="status-spinner" style={{ width: '16px', height: '16px', borderWidth: '2px' }} />
-                <span>Cancelling...</span>
-              </>
+              <span>Cancelling...</span>
             ) : (
               <>
-                <span aria-hidden="true">✕</span>
+                <X className="w-3.5 h-3.5" />
                 <span>Confirm Cancellation</span>
               </>
             )}

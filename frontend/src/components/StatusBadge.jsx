@@ -1,107 +1,196 @@
 import React from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Navigation,
+  ShieldAlert,
+  Stethoscope,
+  Truck,
+  XCircle,
+} from 'lucide-react';
 
 /**
- * StatusBadge component conforming to VitalGuard design system (Section 16)
- * CRITICAL -> red
- * HIGH -> orange
- * MODERATE -> yellow
- * LOW -> green
- * AVAILABLE -> green
- * REQUESTED -> blue
- * ACCEPTED -> blue
- * EN_ROUTE -> blue
- * ARRIVED -> green
- * RESOLVED -> gray
+ * StatusBadge - Standardized Emergency, Role, and Severity Pill (Tailwind v4)
+ * Uses canonical uppercase spaced labels (e.g. EN ROUTE TO PATIENT) with Lucide icons.
  */
-
-const getBadgeConfig = (status) => {
-  const normalized = (status || '').toString().toUpperCase().trim();
-
-  switch (normalized) {
-    case 'CRITICAL':
-      return { className: 'badge-critical', label: 'Critical', icon: '🚨' };
-    case 'HIGH':
-      return { className: 'badge-high', label: 'High', icon: '⚠️' };
-    case 'MODERATE':
-      return { className: 'badge-moderate', label: 'Moderate', icon: '⚡' };
-    case 'LOW':
-    case 'NORMAL':
-      return { className: 'badge-low', label: normalized === 'NORMAL' ? 'Normal' : 'Low', icon: '✓' };
-    case 'AVAILABLE':
-    case 'FREE':
-    case 'ON_DUTY':
-    case 'ON':
-      return { className: 'badge-available', label: normalized === 'ON' ? 'On Duty' : 'Available', icon: '✓' };
-    case 'REQUESTED':
-    case 'AMBULANCE_REQUESTED':
-      return { className: 'badge-requested', label: 'Requested', icon: '📋' };
-    case 'ACCEPTED':
-    case 'HOSPITAL_ACCEPTED':
-    case 'AMBULANCE_ACCEPTED':
-      return { className: 'badge-accepted', label: 'Accepted', icon: '✓' };
-    case 'EN_ROUTE':
-    case 'EN_ROUTE_TO_PATIENT':
-    case 'EN_ROUTE_TO_HOSPITAL':
-    case 'AMBULANCE_DISPATCHED':
-      return { className: 'badge-enroute', label: normalized.replace(/_/g, ' '), icon: '🚑' };
-    case 'ARRIVED':
-    case 'ARRIVED_AT_PATIENT':
-    case 'ARRIVED_AT_HOSPITAL':
-    case 'PATIENT_PICKED_UP':
-      return { className: 'badge-arrived', label: normalized.replace(/_/g, ' '), icon: '📍' };
-    case 'RESOLVED':
-    case 'COMPLETED':
-      return { className: 'badge-resolved', label: 'Resolved', icon: '🏁' };
-    case 'BUSY':
-    case 'OFF_DUTY':
-    case 'OFF':
-      return { className: 'badge-high', label: normalized === 'OFF' ? 'Off Duty' : 'Busy', icon: '⏳' };
-    case 'CANCELLED':
-      return { className: 'badge-critical', label: 'Cancelled', icon: '✕' };
-    case 'ACTIVE':
-      return { className: 'badge-available', label: 'Active', icon: '✓' };
-    case 'PENDING':
-    case 'PENDING_HOSPITAL_ACCEPTANCE':
-    case 'PENDING_DRIVER_ACCEPTANCE':
-      return { className: 'badge-moderate', label: normalized === 'PENDING_HOSPITAL_ACCEPTANCE' ? 'Awaiting Hospital' : normalized === 'PENDING_DRIVER_ACCEPTANCE' ? 'Awaiting Driver' : 'Pending', icon: '⏳' };
-    case 'REJECTED':
-    case 'HOSPITAL_REJECTED':
-      return { className: 'badge-critical', label: normalized === 'HOSPITAL_REJECTED' ? 'Hospital Rejected' : 'Rejected', icon: '✕' };
-    case 'NEXT_HOSPITAL_REQUESTED':
-      return { className: 'badge-high', label: 'Next Hospital Requested', icon: '🔄' };
-    case 'AMBULANCE_NOT_REQUIRED':
-      return { className: 'badge-available', label: 'Ambulance Not Required', icon: '🏥' };
-    case 'SUSPENDED':
-      return { className: 'badge-high', label: 'Suspended', icon: '⏸' };
-    case 'DEACTIVATED':
-      return { className: 'badge-resolved', label: 'Deactivated', icon: '🔒' };
-    case 'DETECTED':
-      return { className: 'badge-requested', label: 'Detected', icon: '🔍' };
-    case 'HOSPITAL_ASSIGNED':
-      return { className: 'badge-requested', label: 'Hospital Assigned', icon: '🏥' };
-    case 'DOCTOR_ASSIGNED':
-      return { className: 'badge-accepted', label: 'Doctor Assigned', icon: '👨‍⚕️' };
-    case 'DRIVER_ACCEPTED':
-      return { className: 'badge-accepted', label: 'Driver Accepted', icon: '🚑' };
-    case 'JOURNEY_STARTED':
-      return { className: 'badge-enroute', label: 'Journey Started', icon: '🚑' };
-    case 'ARRIVED_AT_PICKUP':
-      return { className: 'badge-arrived', label: 'Arrived at Pickup', icon: '📍' };
-    case 'PATIENT_ONBOARD':
-      return { className: 'badge-arrived', label: 'Patient Onboard', icon: '👤' };
-    default:
-      return { className: 'badge-resolved', label: normalized.replace(/_/g, ' ') || 'Unknown', icon: '•' };
-  }
+const STATUS_STYLES = {
+  CRITICAL: {
+    classes: 'bg-red-50 text-red-700 border-red-200',
+    icon: <ShieldAlert className="w-3 h-3 shrink-0" />,
+  },
+  DETECTED: {
+    classes: 'bg-red-50 text-red-700 border-red-200',
+    icon: <ShieldAlert className="w-3 h-3 shrink-0" />,
+  },
+  CONFIRMED_EMERGENCY: {
+    classes: 'bg-red-50 text-red-700 border-red-200',
+    icon: <ShieldAlert className="w-3 h-3 shrink-0" />,
+  },
+  HOSPITAL_REJECTED: {
+    classes: 'bg-red-50 text-red-700 border-red-200',
+    icon: <XCircle className="w-3 h-3 shrink-0" />,
+  },
+  SUSPENDED: {
+    classes: 'bg-red-50 text-red-700 border-red-200',
+    icon: <XCircle className="w-3 h-3 shrink-0" />,
+  },
+  HIGH: {
+    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    icon: <AlertTriangle className="w-3 h-3 shrink-0" />,
+  },
+  PENDING: {
+    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    icon: <Clock className="w-3 h-3 shrink-0" />,
+  },
+  PENDING_DOCTOR_REVIEW: {
+    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    icon: <Clock className="w-3 h-3 shrink-0" />,
+  },
+  PENDING_HOSPITAL_ACCEPTANCE: {
+    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    icon: <Clock className="w-3 h-3 shrink-0" />,
+  },
+  BUSY: {
+    classes: 'bg-amber-50 text-amber-800 border-amber-200',
+    icon: <Clock className="w-3 h-3 shrink-0" />,
+  },
+  MEDIUM: {
+    classes: 'bg-sky-50 text-sky-800 border-sky-200',
+    icon: <Activity className="w-3 h-3 shrink-0" />,
+  },
+  MODERATE: {
+    classes: 'bg-sky-50 text-sky-800 border-sky-200',
+    icon: <Activity className="w-3 h-3 shrink-0" />,
+  },
+  EN_ROUTE_TO_PATIENT: {
+    classes: 'bg-blue-50 text-blue-700 border-blue-200',
+    icon: <Navigation className="w-3 h-3 shrink-0" />,
+  },
+  EN_ROUTE_TO_HOSPITAL: {
+    classes: 'bg-blue-50 text-blue-700 border-blue-200',
+    icon: <Navigation className="w-3 h-3 shrink-0" />,
+  },
+  ARRIVED_AT_PATIENT: {
+    classes: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    icon: <Navigation className="w-3 h-3 shrink-0" />,
+  },
+  PATIENT_PICKED_UP: {
+    classes: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    icon: <Truck className="w-3 h-3 shrink-0" />,
+  },
+  DISPATCHED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    icon: <Truck className="w-3 h-3 shrink-0" />,
+  },
+  AMBULANCE_DISPATCHED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    icon: <Truck className="w-3 h-3 shrink-0" />,
+  },
+  AMBULANCE_REQUESTED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    icon: <Truck className="w-3 h-3 shrink-0" />,
+  },
+  DOCTOR_ASSIGNED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    icon: <Stethoscope className="w-3 h-3 shrink-0" />,
+  },
+  DOCTOR_REVIEWING: {
+    classes: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+    icon: <Stethoscope className="w-3 h-3 shrink-0" />,
+  },
+  HOSPITAL_ACCEPTED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  LOW: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  NORMAL: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  AVAILABLE: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  ACTIVE: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  VERIFIED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  ON: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  RESOLVED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  COMPLETED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  JOURNEY_COMPLETED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  SUBMITTED: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  ARRIVED_AT_HOSPITAL: {
+    classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    icon: <CheckCircle2 className="w-3 h-3 shrink-0" />,
+  },
+  CANCELLED: {
+    classes: 'bg-slate-100 text-slate-600 border-slate-200',
+    icon: <XCircle className="w-3 h-3 shrink-0" />,
+  },
+  FALSE_ALARM: {
+    classes: 'bg-slate-100 text-slate-600 border-slate-200',
+    icon: <XCircle className="w-3 h-3 shrink-0" />,
+  },
+  INACTIVE: {
+    classes: 'bg-slate-100 text-slate-600 border-slate-200',
+    icon: <XCircle className="w-3 h-3 shrink-0" />,
+  },
+  OFF: {
+    classes: 'bg-slate-100 text-slate-600 border-slate-200',
+    icon: <XCircle className="w-3 h-3 shrink-0" />,
+  },
+  OFFLINE: {
+    classes: 'bg-slate-100 text-slate-600 border-slate-200',
+    icon: <XCircle className="w-3 h-3 shrink-0" />,
+  },
+  NO_DATA: {
+    classes: 'bg-slate-100 text-slate-500 border-slate-200',
+    icon: <Clock className="w-3 h-3 shrink-0" />,
+  },
 };
 
-const StatusBadge = ({ status, label, size = 'md', showIcon = true }) => {
-  const config = getBadgeConfig(status);
-  const sizeClass = size === 'sm' ? 'badge-sm' : size === 'lg' ? 'badge-lg' : '';
+const StatusBadge = ({ status, pulse = false, size = 'md', className = '' }) => {
+  if (!status) return null;
+  const key = String(status).toUpperCase().replace(/[\s-]+/g, '_');
+  const cfg = STATUS_STYLES[key] || {
+    classes: 'bg-slate-100 text-slate-700 border-slate-200',
+    icon: <Activity className="w-3 h-3 shrink-0" />,
+  };
+  const sizeClass = size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs';
 
   return (
-    <span className={`badge ${config.className} ${sizeClass}`}>
-      {showIcon && <span aria-hidden="true" style={{ fontSize: size === 'sm' ? '10px' : '11px' }}>{config.icon}</span>}
-      <span>{label || config.label}</span>
+    <span
+      className={`status-badge inline-flex items-center gap-1.5 rounded-md border font-medium whitespace-nowrap shrink-0 ${sizeClass} ${cfg.classes} ${
+        pulse ? 'animate-pulse' : ''
+      } ${className}`}
+    >
+      {cfg.icon}
+      <span>{key.replace(/_/g, ' ')}</span>
     </span>
   );
 };

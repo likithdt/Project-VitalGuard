@@ -148,7 +148,7 @@ describe('LiveRouteTracker Component', () => {
     expect(screen.getByText(/28.8 km\/h/i)).toBeTruthy();
 
     // Verified distance travelled updated
-    expect(screen.getByText(/1.45 km/i)).toBeTruthy();
+    expect(screen.getByText(/^1\.45 km$/i)).toBeTruthy();
   });
 
   it('stops tracking, clears watch, and preserves route when Stop Live Tracking is clicked', async () => {

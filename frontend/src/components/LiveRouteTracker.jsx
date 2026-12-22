@@ -3,6 +3,7 @@ import useLiveGpsTracking from '../services/useLiveGpsTracking';
 import { getDrivingRoute, calcHaversineDistance } from '../services/routing';
 import StatusBadge from './StatusBadge';
 import API from '../services/api';
+import { useGoogleMapsReady, buildPinIcon, VITALGUARD_MAP_STYLES } from '../services/useGoogleMapsReady';
 
 /**
  * LiveRouteTracker Component
@@ -21,7 +22,7 @@ import API from '../services/api';
  *     * Estimated Arrival Time (ETA) to target hospital
  *     * Live Tracking Status (ACTIVE, STOPPED, GPS ERROR, REQUESTING)
  * - Start / Stop / Reset controls with completed route preservation
- * - Multi-provider map rendering (Leaflet + OpenStreetMap with tactical vector canvas fallback)
+ * - Multi-provider map rendering (Google Maps JavaScript API with tactical vector canvas fallback)
  */
 
 // Default emergency hospitals in Bangalore metropolitan region
@@ -77,29 +78,136 @@ const LiveRouteTracker = ({
   });
 
   const [followUser, setFollowUser] = useState(true);
-  const [mapProvider, setMapProvider] = useState('initializing'); // 'leaflet' | 'canvas'
+  const { ready: googleMapsReady, hasApiKey: mapsHasApiKey } = useGoogleMapsReady();
+  const [mapProvider, setMapProvider] = useState('initializing'); // 'google' | 'canvas'
   const [hospitals, setHospitals] = useState(DEFAULT_HOSPITALS);
-  const [selectedDestinationId, setSelectedDestinationId] = useState(() => {
-    if (initialDestination?.id) return initialDestination.id;
-    if (activeEmergency?.hospitalId) return String(activeEmergency.hospitalId);
-    return 'hosp-1'; // Default to City General Hospital
+  const [detectedLocation, setDetectedLocation] = useState(() => {
+    if (user?.latitude != null && user?.longitude != null) {
+      return { latitude: Number(user.latitude), longitude: Number(user.longitude), source: 'profile' };
+    }
+    return null;
   });
+  const [autoSelectMode, setAutoSelectMode] = useState(
+    () => !(initialDestination?.id || activeEmergency?.hospitalId)
+  );
+  const [selectedDestinationId, setSelectedDestinationId] = useState(() => {
+    if (initialDestination?.id) return String(initialDestination.id);
+    if (activeEmergency?.hospitalId) return String(activeEmergency.hospitalId);
+    return '';
+  });
+  const autoFitDoneRef = useRef(false);
+
+  // Auto-detect patient location once on mount (without starting full continuous tracking)
+  useEffect(() => {
+    let active = true;
+    if (currentCoords) return undefined;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return undefined;
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!active || !pos?.coords) return;
+        setDetectedLocation({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy != null ? Math.round(pos.coords.accuracy) : null,
+          source: 'gps',
+        });
+      },
+      () => {
+        // Permission denied or unavailable; keep profile coords if present, else stay empty
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    );
+
+    return () => { active = false; };
+  }, [currentCoords]);
+
+  // Active patient origin: live GPS tracking coords first, otherwise auto-detected/profile coords
+  const activeOrigin = useMemo(() => {
+    if (currentCoords?.latitude != null && currentCoords?.longitude != null) {
+      return {
+        latitude: Number(currentCoords.latitude),
+        longitude: Number(currentCoords.longitude),
+        heading: currentCoords.heading || 0,
+        accuracy: currentCoords.accuracy,
+        isLive: true,
+      };
+    }
+    if (detectedLocation?.latitude != null && detectedLocation?.longitude != null) {
+      return {
+        latitude: Number(detectedLocation.latitude),
+        longitude: Number(detectedLocation.longitude),
+        heading: 0,
+        accuracy: detectedLocation.accuracy ?? null,
+        isLive: false,
+      };
+    }
+    return null;
+  }, [currentCoords, detectedLocation]);
+
+  // Automatically find nearest suitable hospital (prefers hospitals with availableBeds > 0)
+  const nearestSuitable = useMemo(() => {
+    if (!activeOrigin || hospitals.length === 0) return null;
+
+    const withDistance = hospitals
+      .filter(h => h.lat != null && h.lng != null)
+      .map(h => ({
+        hospital: h,
+        distanceKm: calcHaversineDistance(
+          activeOrigin.latitude,
+          activeOrigin.longitude,
+          h.lat,
+          h.lng
+        ),
+      }))
+      .filter(item => item.distanceKm != null);
+
+    if (withDistance.length === 0) return null;
+
+    const suitable = withDistance
+      .filter(item => item.hospital.availableBeds != null && item.hospital.availableBeds > 0)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+
+    if (suitable.length > 0) {
+      return { ...suitable[0], reason: 'nearest_with_beds' };
+    }
+
+    const overall = withDistance.sort((a, b) => a.distanceKm - b.distanceKm);
+    return { ...overall[0], reason: 'nearest_overall' };
+  }, [activeOrigin, hospitals]);
+
+  // Keep selectedDestinationId synced to the nearest suitable hospital when in auto mode
+  useEffect(() => {
+    if (!autoSelectMode) return;
+    if (nearestSuitable?.hospital) {
+      setSelectedDestinationId(String(nearestSuitable.hospital.id));
+    }
+  }, [autoSelectMode, nearestSuitable]);
 
   // Target destination coordinates and metadata
   const selectedHospital = useMemo(() => {
     if (selectedDestinationId === 'none') return null;
-    return hospitals.find(h => String(h.id) === String(selectedDestinationId)) || hospitals[0] || null;
-  }, [hospitals, selectedDestinationId]);
+    if (selectedDestinationId) {
+      const match = hospitals.find(h => String(h.id) === String(selectedDestinationId));
+      if (match) return match;
+    }
+    if (autoSelectMode && nearestSuitable?.hospital) {
+      return nearestSuitable.hospital;
+    }
+    return null;
+  }, [hospitals, selectedDestinationId, autoSelectMode, nearestSuitable]);
 
-  // Route calculation to destination via OSRM
+  // Route calculation to destination via Google Routes API
   const [remainingRoute, setRemainingRoute] = useState(null);
   const [etaMinutes, setEtaMinutes] = useState(null);
   const [remainingDistanceKm, setRemainingDistanceKm] = useState(null);
 
   // Map and layer references
   const mapContainerRef = useRef(null);
-  const leafletMapRef = useRef(null);
+  const googleMapRef = useRef(null);
+  const infoWindowRef = useRef(null);
   const markersRef = useRef({ user: null, start: null, destination: null });
+  const hospitalMarkersRef = useRef(new Map());
   const polylinesRef = useRef({ travelled: null, remaining: null });
 
   // Load available hospitals from backend
@@ -108,14 +216,22 @@ const LiveRouteTracker = ({
     API.get('/hospitals')
       .then(res => {
         if (active && Array.isArray(res.data) && res.data.length > 0) {
-          const mapped = res.data.map(h => ({
-            id: String(h.id),
-            name: h.name,
-            address: h.address || 'Hospital Emergency Center',
-            lat: h.lat != null ? Number(h.lat) : 12.9800,
-            lng: h.lng != null ? Number(h.lng) : 77.6000
-          }));
-          setHospitals(mapped);
+          const mapped = res.data
+            .filter(h => h.lat != null && h.lng != null)
+            .map(h => ({
+              id: String(h.id),
+              name: h.name,
+              address: h.address || 'Bengaluru',
+              phone: h.phone || null,
+              rating: h.rating != null ? Number(h.rating) : null,
+              availableBeds: h.availableBeds != null ? Number(h.availableBeds) : null,
+              totalBeds: h.totalBeds != null ? Number(h.totalBeds) : null,
+              lat: Number(h.lat),
+              lng: Number(h.lng)
+            }));
+          if (mapped.length > 0) {
+            setHospitals(mapped);
+          }
         }
       })
       .catch(() => {
@@ -124,17 +240,17 @@ const LiveRouteTracker = ({
     return () => { active = false; };
   }, []);
 
-  // Update remaining driving route to destination when currentCoords or destination changes
+  // Update remaining driving route whenever active patient origin or destination changes
   useEffect(() => {
     let active = true;
-    if (!currentCoords || !selectedHospital) {
+    if (!activeOrigin || !selectedHospital) {
       setRemainingRoute(null);
       setEtaMinutes(null);
       setRemainingDistanceKm(null);
       return;
     }
 
-    const start = [currentCoords.latitude, currentCoords.longitude];
+    const start = [activeOrigin.latitude, activeOrigin.longitude];
     const end = [selectedHospital.lat, selectedHospital.lng];
 
     getDrivingRoute(start, end).then(res => {
@@ -146,7 +262,7 @@ const LiveRouteTracker = ({
     });
 
     return () => { active = false; };
-  }, [currentCoords, selectedHospital]);
+  }, [activeOrigin, selectedHospital]);
 
   // Notify parent of location changes if callback provided
   useEffect(() => {
@@ -156,326 +272,320 @@ const LiveRouteTracker = ({
   }, [currentCoords, onLocationUpdate]);
 
   // ==========================================================================
-  // LEAFLET MAP INITIALIZATION
+  // GOOGLE MAPS INITIALIZATION
   // ==========================================================================
-  const initLeafletMap = useCallback(() => {
-    const L = typeof window !== 'undefined' ? window.L : null;
-    if (!L || !mapContainerRef.current) {
+  const initGoogleMap = useCallback(() => {
+    const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+    if (!gmaps || !mapContainerRef.current) {
       setMapProvider('canvas');
       return false;
     }
 
-    if (leafletMapRef.current) {
-      try {
-        leafletMapRef.current.remove();
-      } catch {
-        // ignore
-      }
-      leafletMapRef.current = null;
+    if (googleMapRef.current) {
+      setMapProvider('google');
+      return true;
     }
 
-    const centerLat = currentCoords?.latitude || startCoords?.[0] || selectedHospital?.lat || 12.9716;
-    const centerLng = currentCoords?.longitude || startCoords?.[1] || selectedHospital?.lng || 77.5946;
+    const centerLat = 12.9716;
+    const centerLng = 77.5946;
 
     try {
-      const map = L.map(mapContainerRef.current, {
-        center: [centerLat, centerLng],
-        zoom: 14,
-        zoomControl: false
+      const map = new gmaps.Map(mapContainerRef.current, {
+        center: { lat: centerLat, lng: centerLng },
+        zoom: 12,
+        styles: VITALGUARD_MAP_STYLES,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        zoomControl: true,
+        zoomControlOptions: { position: gmaps.ControlPosition.LEFT_BOTTOM }
       });
 
-      // High-contrast clean OpenStreetMap road tiles
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19
-      }).addTo(map);
-
-      // Clean zoom controls in bottom-left
-      L.control.zoom({ position: 'bottomleft' }).addTo(map);
-
-      leafletMapRef.current = map;
-      setMapProvider('leaflet');
+      infoWindowRef.current = new gmaps.InfoWindow();
+      googleMapRef.current = map;
+      setMapProvider('google');
 
       setTimeout(() => {
-        try {
-          map.invalidateSize();
-        } catch {
-          // ignore
-        }
+        try { gmaps.event.trigger(map, 'resize'); } catch { /* ignore */ }
       }, 200);
 
       return true;
     } catch (err) {
-      console.warn('[LiveRouteTracker] Leaflet init error, switching to canvas:', err);
+      console.warn('[LiveRouteTracker] Google Maps init error, switching to canvas:', err);
       setMapProvider('canvas');
       return false;
     }
-  }, [currentCoords, startCoords, selectedHospital]);
+  }, []);
 
-  // Initialize map on component mount
   useEffect(() => {
-    initLeafletMap();
+    if (googleMapsReady) {
+      initGoogleMap();
+    } else {
+      setMapProvider('canvas');
+    }
     return () => {
-      if (leafletMapRef.current) {
-        try {
-          leafletMapRef.current.remove();
-        } catch {
-          // ignore
-        }
-        leafletMapRef.current = null;
-      }
+      Object.values(markersRef.current).forEach((m) => m && m.setMap && m.setMap(null));
+      hospitalMarkersRef.current.forEach((m) => m && m.setMap && m.setMap(null));
+      hospitalMarkersRef.current.clear();
+      Object.values(polylinesRef.current).forEach((p) => p && p.setMap && p.setMap(null));
+      markersRef.current = { user: null, start: null, destination: null };
+      polylinesRef.current = { travelled: null, remaining: null };
+      googleMapRef.current = null;
     };
-  }, [initLeafletMap]);
+  }, [googleMapsReady, initGoogleMap]);
+
+  // Plot all Bangalore hospitals on the Google Map
+  useEffect(() => {
+    const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+    const map = googleMapRef.current;
+    if (!gmaps || !map) return;
+
+    const escapeHtml = (val) =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const activeIds = new Set(hospitals.map((h) => String(h.id)));
+    hospitalMarkersRef.current.forEach((marker, id) => {
+      if (!activeIds.has(id)) {
+        marker.setMap(null);
+        hospitalMarkersRef.current.delete(id);
+      }
+    });
+
+    const hospitalSvgIcon = {
+      url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14">
+          <circle cx="7" cy="7" r="5" fill="#10B981" fill-opacity="0.82" stroke="#FFFFFF" stroke-width="2"/>
+        </svg>`
+      )}`,
+      scaledSize: new gmaps.Size(13, 13),
+      anchor: new gmaps.Point(6.5, 6.5),
+    };
+
+    hospitals.forEach((h) => {
+      const id = String(h.id);
+      const isSelected = selectedHospital && String(selectedHospital.id) === id;
+      const existing = hospitalMarkersRef.current.get(id);
+      if (isSelected) {
+        if (existing) existing.setMap(null);
+        return;
+      }
+
+      if (existing) {
+        existing.setMap(map);
+        return;
+      }
+
+      const marker = new gmaps.Marker({
+        position: { lat: Number(h.lat), lng: Number(h.lng) },
+        map,
+        icon: hospitalSvgIcon,
+        zIndex: 100,
+        title: h.name,
+      });
+
+      marker.addListener('click', () => {
+        const meta = [];
+        if (h.phone) meta.push(`<div>📞 ${escapeHtml(h.phone)}</div>`);
+        if (h.rating != null) meta.push(`<div>⭐ ${escapeHtml(h.rating)} / 5</div>`);
+        if (h.availableBeds != null && h.totalBeds != null) {
+          meta.push(`<div>🛏️ ${escapeHtml(h.availableBeds)} / ${escapeHtml(h.totalBeds)} beds</div>`);
+        }
+        if (infoWindowRef.current) {
+          const distFromOrigin = activeOrigin
+            ? calcHaversineDistance(activeOrigin.latitude, activeOrigin.longitude, h.lat, h.lng)
+            : null;
+          infoWindowRef.current.setContent(
+            `<div style="font-size:12px;line-height:1.45;max-width:250px;">
+              <strong>${escapeHtml(h.name)}</strong>
+              <div style="color:#475569;">${escapeHtml(h.address)}</div>
+              ${distFromOrigin != null ? `<div>📍 ${distFromOrigin} km away</div>` : ''}
+              ${meta.join('')}
+              <button id="select-hosp-${escapeHtml(id)}" style="margin-top:8px;padding:6px 12px;background:#0B0E14;color:#fff;border:none;border-radius:9999px;font-size:11px;font-weight:600;cursor:pointer;">
+                Route to this hospital
+              </button>
+            </div>`
+          );
+          infoWindowRef.current.open({ anchor: marker, map });
+          gmaps.event.addListenerOnce(infoWindowRef.current, 'domready', () => {
+            const btn = document.getElementById(`select-hosp-${id}`);
+            if (btn) {
+              btn.onclick = () => {
+                setAutoSelectMode(false);
+                setSelectedDestinationId(id);
+                infoWindowRef.current.close();
+              };
+            }
+          });
+        }
+      });
+
+      hospitalMarkersRef.current.set(id, marker);
+    });
+  }, [hospitals, selectedHospital, googleMapsReady, activeOrigin]);
 
   // ==========================================================================
-  // UPDATE LEAFLET MARKERS & POLYLINES
+  // UPDATE GOOGLE MAPS MARKERS & POLYLINES
   // ==========================================================================
   useEffect(() => {
-    const L = typeof window !== 'undefined' ? window.L : null;
-    const map = leafletMapRef.current;
-    if (!L || !map) return;
+    const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+    const map = googleMapRef.current;
+    if (!gmaps || !map) return;
 
-    const bounds = [];
+    const toLatLng = (pt) => ({ lat: Number(pt[0]), lng: Number(pt[1]) });
+    const bindPopup = (marker, html) => {
+      marker.addListener('click', () => {
+        if (infoWindowRef.current) {
+          infoWindowRef.current.setContent(html);
+          infoWindowRef.current.open({ anchor: marker, map });
+        }
+      });
+    };
 
     // 1. Start Marker
     if (startCoords) {
-      bounds.push(startCoords);
-      const startIcon = L.divIcon({
-        className: 'custom-start-marker',
-        html: `
-          <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%);">
-            <div style="
-              width: 32px;
-              height: 32px;
-              border-radius: 50%;
-              background: #0284C7;
-              border: 3px solid #FFFFFF;
-              box-shadow: 0 0 12px rgba(2, 132, 199, 0.6);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 16px;
-            ">
-              📍
-            </div>
-            <div style="
-              font-size: 10px;
-              font-weight: 800;
-              color: #0369A1;
-              background: rgba(255, 255, 255, 0.95);
-              padding: 2px 6px;
-              border-radius: 10px;
-              border: 1px solid #BAE6FD;
-              box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-              white-space: nowrap;
-              margin-top: 2px;
-            ">
-              START POINT
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
-      });
-
+      const pos = toLatLng(startCoords);
+      const icon = buildPinIcon(gmaps, { bg: '#0284C7', emoji: '📍', size: 36 });
       if (!markersRef.current.start) {
-        markersRef.current.start = L.marker(startCoords, { icon: startIcon, zIndexOffset: 500 })
-          .bindPopup(`<strong>Journey Start Point</strong><br/>GPS: ${startCoords[0].toFixed(5)}, ${startCoords[1].toFixed(5)}`)
-          .addTo(map);
+        const marker = new gmaps.Marker({ position: pos, map, icon, zIndex: 500, title: 'START POINT' });
+        bindPopup(marker, `<strong>Journey Start Point</strong><br/>GPS: ${startCoords[0].toFixed(5)}, ${startCoords[1].toFixed(5)}`);
+        markersRef.current.start = marker;
       } else {
-        markersRef.current.start.setLatLng(startCoords);
+        markersRef.current.start.setPosition(pos);
       }
     }
 
     // 2. Destination Hospital Marker
     if (selectedHospital) {
-      const destPos = [selectedHospital.lat, selectedHospital.lng];
-      bounds.push(destPos);
-      const destIcon = L.divIcon({
-        className: 'custom-dest-marker',
-        html: `
-          <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%);">
-            <div style="
-              width: 38px;
-              height: 38px;
-              border-radius: 50%;
-              background: #0B1F3A;
-              border: 3px solid #FFFFFF;
-              box-shadow: 0 0 16px rgba(11, 31, 58, 0.6);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 19px;
-            ">
-              🏥
-            </div>
-            <div style="
-              font-size: 10px;
-              font-weight: 800;
-              color: #0B1F3A;
-              background: rgba(255, 255, 255, 0.96);
-              padding: 2px 8px;
-              border-radius: 10px;
-              border: 1px solid #CBD5E1;
-              box-shadow: 0 2px 6px rgba(0,0,0,0.12);
-              white-space: nowrap;
-              margin-top: 2px;
-            ">
-              ${selectedHospital.name}
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
-      });
-
+      const pos = { lat: Number(selectedHospital.lat), lng: Number(selectedHospital.lng) };
+      const icon = buildPinIcon(gmaps, { bg: '#0B0E14', emoji: '🏥', size: 42, border: '#6EE7B7' });
+      const destHtml = `<strong>${selectedHospital.name}</strong><br/>${selectedHospital.address}${selectedHospital.phone ? `<br/>📞 ${selectedHospital.phone}` : ''}${selectedHospital.rating != null ? `<br/>⭐ ${selectedHospital.rating} / 5` : ''}<br/><em>Destination Hospital</em>`;
       if (!markersRef.current.destination) {
-        markersRef.current.destination = L.marker(destPos, { icon: destIcon, zIndexOffset: 700 })
-          .bindPopup(`<strong>${selectedHospital.name}</strong><br/>${selectedHospital.address}<br/>Destination Hospital`)
-          .addTo(map);
+        markersRef.current.destination = new gmaps.Marker({ position: pos, map, icon, zIndex: 700, title: selectedHospital.name });
       } else {
-        markersRef.current.destination.setLatLng(destPos);
-        markersRef.current.destination.setIcon(destIcon);
+        markersRef.current.destination.setPosition(pos);
+        markersRef.current.destination.setTitle(selectedHospital.name);
+        gmaps.event.clearListeners(markersRef.current.destination, 'click');
       }
+      bindPopup(markersRef.current.destination, destHtml);
     } else if (markersRef.current.destination) {
-      map.removeLayer(markersRef.current.destination);
+      markersRef.current.destination.setMap(null);
       markersRef.current.destination = null;
     }
 
-    // 3. User Live Marker (Pulsing Radar Beacon + Heading Arrow)
-    if (currentCoords) {
-      const userPos = [currentCoords.latitude, currentCoords.longitude];
-      bounds.push(userPos);
-
-      const heading = currentCoords.heading || 0;
-      const userIcon = L.divIcon({
-        className: 'custom-user-live-marker',
-        html: `
-          <div style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -100%);">
-            <div style="
-              position: relative;
-              width: 44px;
-              height: 44px;
-              border-radius: 50%;
-              background: #0D9488;
-              border: 3px solid #FFFFFF;
-              box-shadow: 0 0 20px rgba(13, 148, 136, 0.8);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 20px;
-            ">
-              <span style="display:inline-block; transform: rotate(${heading}deg); transition: transform 0.3s ease;">
-                🧭
-              </span>
-              <div style="
-                position: absolute;
-                top: -3px;
-                right: -3px;
-                width: 12px;
-                height: 12px;
-                border-radius: 50%;
-                background: #10B981;
-                border: 2px solid #FFFFFF;
-                box-shadow: 0 0 8px #10B981;
-                animation: sirenBeaconPulse 0.9s infinite alternate;
-              " />
-            </div>
-            <div style="
-              font-size: 10px;
-              font-weight: 800;
-              color: #0F766E;
-              background: rgba(255, 255, 255, 0.98);
-              padding: 2px 8px;
-              border-radius: 12px;
-              border: 1px solid #99F6E4;
-              box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
-              white-space: nowrap;
-              margin-top: 3px;
-              letter-spacing: 0.04em;
-            ">
-              YOU (LIVE GPS)
-            </div>
-          </div>
-        `,
-        iconSize: [0, 0]
+    // 3. Patient Location Marker (Live GPS or Auto-Detected)
+    if (activeOrigin) {
+      const pos = { lat: Number(activeOrigin.latitude), lng: Number(activeOrigin.longitude) };
+      const heading = activeOrigin.heading || 0;
+      const icon = buildPinIcon(gmaps, {
+        bg: activeOrigin.isLive ? '#059669' : '#4F46E5',
+        emoji: activeOrigin.isLive ? '🧭' : '📍',
+        size: 44,
+        heading,
       });
-
+      const label = activeOrigin.isLive ? 'Your Live GPS Location' : 'Detected Patient Location';
       if (!markersRef.current.user) {
-        markersRef.current.user = L.marker(userPos, { icon: userIcon, zIndexOffset: 1000 })
-          .bindPopup(`<strong>Your Live GPS Location</strong><br/>Lat: ${userPos[0].toFixed(5)}, Lng: ${userPos[1].toFixed(5)}<br/>Speed: ${currentSpeedKmH} km/h`)
-          .addTo(map);
+        const marker = new gmaps.Marker({ position: pos, map, icon, zIndex: 1000, title: label });
+        markersRef.current.user = marker;
       } else {
-        markersRef.current.user.setIcon(userIcon);
-        markersRef.current.user.setLatLng(userPos);
+        markersRef.current.user.setIcon(icon);
+        markersRef.current.user.setPosition(pos);
+        markersRef.current.user.setTitle(label);
+        gmaps.event.clearListeners(markersRef.current.user, 'click');
       }
+      bindPopup(
+        markersRef.current.user,
+        `<strong>${label}</strong><br/>Lat: ${pos.lat.toFixed(5)}, Lng: ${pos.lng.toFixed(5)}${activeOrigin.isLive ? `<br/>Speed: ${currentSpeedKmH} km/h` : ''}`
+      );
 
-      // Keep user visible on map if follow mode is active
-      if (followUser) {
-        map.panTo(userPos, { animate: true, duration: 0.7 });
+      if (activeOrigin.isLive && followUser) {
+        map.panTo(pos);
+      } else if (!autoFitDoneRef.current && selectedHospital) {
+        const bounds = new gmaps.LatLngBounds();
+        bounds.extend(pos);
+        bounds.extend({ lat: Number(selectedHospital.lat), lng: Number(selectedHospital.lng) });
+        map.fitBounds(bounds, 70);
+        autoFitDoneRef.current = true;
       }
     }
 
-    // 4. Travelled Route Polyline: Solid Medical Teal (#0D9488)
+    // 4. Travelled Route Polyline: Solid Emerald (#059669)
     if (breadcrumbs.length >= 2) {
+      const path = breadcrumbs.map(toLatLng);
       if (polylinesRef.current.travelled) {
-        polylinesRef.current.travelled.setLatLngs(breadcrumbs);
+        polylinesRef.current.travelled.setPath(path);
       } else {
-        polylinesRef.current.travelled = L.polyline(breadcrumbs, {
-          color: '#0D9488',
-          weight: 5,
-          opacity: 0.95,
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(map);
+        polylinesRef.current.travelled = new gmaps.Polyline({
+          path,
+          geodesic: true,
+          strokeColor: '#059669',
+          strokeOpacity: 0.95,
+          strokeWeight: 5,
+          map
+        });
       }
     } else if (polylinesRef.current.travelled && breadcrumbs.length === 0) {
-      map.removeLayer(polylinesRef.current.travelled);
+      polylinesRef.current.travelled.setMap(null);
       polylinesRef.current.travelled = null;
     }
 
-    // 5. Remaining Route to Destination: Dashed Vital Blue (#2563EB)
+    // 5. Remaining Route to Destination: Dashed Indigo (#4F46E5)
     if (remainingRoute && remainingRoute.length >= 2) {
+      const path = remainingRoute.map(toLatLng);
       if (polylinesRef.current.remaining) {
-        polylinesRef.current.remaining.setLatLngs(remainingRoute);
+        polylinesRef.current.remaining.setPath(path);
       } else {
-        polylinesRef.current.remaining = L.polyline(remainingRoute, {
-          color: '#2563EB',
-          weight: 4.5,
-          opacity: 0.85,
-          dashArray: '8, 8',
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(map);
+        polylinesRef.current.remaining = new gmaps.Polyline({
+          path,
+          geodesic: true,
+          strokeColor: '#4F46E5',
+          strokeOpacity: 0,
+          strokeWeight: 4,
+          icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.85, scale: 3, strokeColor: '#4F46E5' }, offset: '0', repeat: '14px' }],
+          map
+        });
       }
     } else if (polylinesRef.current.remaining) {
-      map.removeLayer(polylinesRef.current.remaining);
+      polylinesRef.current.remaining.setMap(null);
       polylinesRef.current.remaining = null;
     }
   }, [
-    currentCoords,
+    activeOrigin,
     startCoords,
     selectedHospital,
     breadcrumbs,
     remainingRoute,
     followUser,
-    currentSpeedKmH
+    currentSpeedKmH,
+    googleMapsReady
   ]);
 
   // Handle Fit Bounds action
   const handleFitBounds = () => {
     setFollowUser(false);
-    const map = leafletMapRef.current;
-    if (!map) return;
+    const gmaps = typeof window !== 'undefined' ? window.google?.maps : null;
+    const map = googleMapRef.current;
+    if (!map || !gmaps) return;
 
-    const points = [];
-    if (breadcrumbs.length > 0) points.push(...breadcrumbs);
-    else if (currentCoords) points.push([currentCoords.latitude, currentCoords.longitude]);
-    if (startCoords) points.push(startCoords);
-    if (selectedHospital) points.push([selectedHospital.lat, selectedHospital.lng]);
+    const bounds = new gmaps.LatLngBounds();
+    let count = 0;
+    if (breadcrumbs.length > 0) {
+      breadcrumbs.forEach((pt) => { bounds.extend({ lat: Number(pt[0]), lng: Number(pt[1]) }); count += 1; });
+    } else if (activeOrigin) {
+      bounds.extend({ lat: Number(activeOrigin.latitude), lng: Number(activeOrigin.longitude) });
+      count += 1;
+    }
+    if (startCoords) { bounds.extend({ lat: Number(startCoords[0]), lng: Number(startCoords[1]) }); count += 1; }
+    if (selectedHospital) { bounds.extend({ lat: Number(selectedHospital.lat), lng: Number(selectedHospital.lng) }); count += 1; }
 
-    if (points.length >= 2) {
-      map.fitBounds(points, { padding: [50, 50], maxZoom: 16 });
-    } else if (points.length === 1) {
-      map.setView(points[0], 15);
+    if (count >= 2) {
+      map.fitBounds(bounds, 50);
+    } else if (count === 1) {
+      map.setCenter(bounds.getCenter());
+      map.setZoom(15);
     }
   };
 
@@ -591,130 +701,59 @@ const LiveRouteTracker = ({
   };
 
   return (
-    <div className="live-route-tracker-card" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4, 16px)' }}>
+    <div className="live-route-tracker-card flex flex-col gap-4 p-4 sm:p-5 bg-white/60 backdrop-blur-xl rounded-[28px] border border-white/80">
       {/* Header Bar */}
-      <div style={{
-        background: 'var(--color-surface, #FFFFFF)',
-        border: '1px solid var(--color-gray-200, #E2E8F0)',
-        borderRadius: 'var(--radius-xl, 16px)',
-        padding: 'var(--space-4, 16px) var(--space-5, 20px)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 'var(--space-3, 12px)',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '24px' }}>🧭</span>
-            <div>
-              <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)', margin: 0 }}>
-                Live GPS Route Tracking
-              </h2>
-              <p style={{ fontSize: '13px', color: 'var(--color-gray-500, #64748B)', margin: '2px 0 0 0' }}>
-                Real-time satellite positioning, movement breadcrumbs & hospital route guidance
-              </p>
-            </div>
+      <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[24px] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_12px_28px_-20px_rgba(15,23,42,0.18)]">
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-lg">🧭</span>
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-900">
+              Live GPS Route Tracking
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Real-time satellite positioning, movement breadcrumbs &amp; hospital route guidance
+            </p>
           </div>
         </div>
 
         {/* Live Tracking Status Indicator & Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          {/* Status Badge */}
+        <div className="flex items-center gap-2.5 flex-wrap">
           {gpsStatus === 'ACTIVE' && (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#ECFDF5',
-              color: '#065F46',
-              border: '1.5px solid #A7F3D0',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: 800,
-              letterSpacing: '0.04em'
-            }}>
-              <span className="pulse-dot" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
+            <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide">
+              <span className="pulse-dot w-2 h-2 rounded-full bg-emerald-500 inline-block" />
               LIVE TRACKING ACTIVE
             </div>
           )}
 
           {gpsStatus === 'REQUESTING' && (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#FEF3C7',
-              color: '#92400E',
-              border: '1.5px solid #FDE68A',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: 800
-            }}>
+            <div className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full text-xs font-bold">
               🛰️ ACQUIRING GPS LOCK...
             </div>
           )}
 
           {gpsStatus === 'STOPPED' && (
-            <div style={{
-              background: '#F1F5F9',
-              color: '#475569',
-              border: '1px solid #CBD5E1',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: 700
-            }}>
+            <div className="bg-slate-100 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold">
               ⏹️ TRACKING STOPPED
             </div>
           )}
 
           {(gpsStatus === 'DENIED' || gpsStatus === 'UNAVAILABLE' || gpsStatus === 'TIMEOUT' || gpsStatus === 'ERROR') && (
-            <div style={{
-              background: '#FEF2F2',
-              color: '#991B1B',
-              border: '1px solid #FECACA',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: 800
-            }}>
+            <div className="bg-red-50 text-red-800 border border-red-200 px-3 py-1.5 rounded-full text-xs font-bold">
               ⚠️ GPS ERROR
             </div>
           )}
 
           {gpsStatus === 'IDLE' && (
-            <div style={{
-              background: '#F8FAFC',
-              color: '#64748B',
-              border: '1px solid #E2E8F0',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: 600
-            }}>
+            <div className="bg-slate-50 text-slate-500 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold">
               STANDBY
             </div>
           )}
 
-          {/* Action Trigger Buttons */}
           {!isTracking ? (
             <button
               type="button"
               onClick={startLiveTracking}
-              className="btn btn-primary"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '9px 18px',
-                fontWeight: 800,
-                fontSize: '13px',
-                borderRadius: 'var(--radius-lg, 10px)'
-              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-bold shadow-sm cursor-pointer"
             >
               <span>▶</span>
               <span>Start Live Tracking</span>
@@ -723,34 +762,18 @@ const LiveRouteTracker = ({
             <button
               type="button"
               onClick={stopLiveTracking}
-              className="btn btn-critical"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '9px 18px',
-                fontWeight: 800,
-                fontSize: '13px',
-                borderRadius: 'var(--radius-lg, 10px)'
-              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer"
             >
               <span>⏹</span>
               <span>Stop Live Tracking</span>
             </button>
           )}
 
-          {/* Clear Route Reset button (available when stopped with breadcrumbs) */}
           {!isTracking && breadcrumbs.length > 0 && (
             <button
               type="button"
               onClick={resetTracking}
-              className="btn btn-secondary"
-              style={{
-                padding: '9px 14px',
-                fontWeight: 700,
-                fontSize: '13px',
-                borderRadius: 'var(--radius-lg, 10px)'
-              }}
+              className="px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
               title="Clear recorded route breadcrumbs"
             >
               ↺ Reset
@@ -763,28 +786,17 @@ const LiveRouteTracker = ({
       {gpsError && (
         <div
           role="alert"
-          style={{
-            background: '#FEF2F2',
-            border: '1.5px solid #FECACA',
-            borderRadius: 'var(--radius-lg, 12px)',
-            padding: '12px 18px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            color: '#991B1B',
-            fontSize: '13px'
-          }}
+          className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center gap-3 text-red-800 text-xs"
         >
-          <span style={{ fontSize: '22px' }}>⚠️</span>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 800, marginBottom: '2px' }}>GPS Location Error</div>
+          <span className="text-xl">⚠️</span>
+          <div className="flex-1">
+            <div className="font-bold mb-0.5">GPS Location Error</div>
             <div>{gpsError}</div>
           </div>
           <button
             type="button"
             onClick={startLiveTracking}
-            className="btn btn-critical btn-xs"
-            style={{ whiteSpace: 'nowrap' }}
+            className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             Retry Connection
           </button>
@@ -792,36 +804,21 @@ const LiveRouteTracker = ({
       )}
 
       {/* Navigation Destination Selector & Route Targeting */}
-      <div style={{
-        background: 'var(--color-surface, #FFFFFF)',
-        border: '1px solid var(--color-gray-200, #E2E8F0)',
-        borderRadius: 'var(--radius-xl, 16px)',
-        padding: 'var(--space-3, 12px) var(--space-4, 16px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 'var(--space-3, 12px)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '18px' }}>🏥</span>
-          <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-gray-800, #1E293B)' }}>
+      <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[24px] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_12px_28px_-20px_rgba(15,23,42,0.16)]">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-lg">🏥</span>
+          <span className="text-xs font-bold text-slate-800">
             Destination Hospital:
           </span>
           <select
-            value={selectedDestinationId}
-            onChange={(e) => setSelectedDestinationId(e.target.value)}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-gray-300, #CBD5E1)',
-              background: '#FFFFFF',
-              fontSize: '13px',
-              fontWeight: 600,
-              color: 'var(--color-gray-800, #1E293B)',
-              minWidth: '240px'
+            value={selectedDestinationId || (selectedHospital ? String(selectedHospital.id) : '')}
+            onChange={(e) => {
+              setAutoSelectMode(false);
+              setSelectedDestinationId(e.target.value);
             }}
+            className="px-3.5 py-2 rounded-full border border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-800 min-w-[240px] focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           >
+            {!selectedHospital && <option value="">Detecting nearest suitable hospital...</option>}
             <option value="none">None (Free Movement Tracking)</option>
             {hospitals.map(h => (
               <option key={h.id} value={h.id}>
@@ -829,12 +826,35 @@ const LiveRouteTracker = ({
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={() => {
+              setAutoSelectMode(true);
+              autoFitDoneRef.current = false;
+              if (nearestSuitable?.hospital) {
+                setSelectedDestinationId(String(nearestSuitable.hospital.id));
+              }
+            }}
+            className={`px-3.5 py-2 rounded-full border text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              autoSelectMode
+                ? 'bg-[#0B0E14] border-[#0B0E14] text-white'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+            title="Automatically detect patient location and pick the nearest suitable hospital"
+          >
+            {autoSelectMode ? '✓ Auto: Nearest Suitable' : '🎯 Auto-Select Nearest'}
+          </button>
         </div>
 
         {selectedHospital && (
-          <div style={{ fontSize: '12px', color: 'var(--color-gray-600, #475569)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="text-xs text-slate-600 flex items-center gap-2 flex-wrap">
+            {autoSelectMode && nearestSuitable?.hospital && String(nearestSuitable.hospital.id) === String(selectedHospital.id) && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">
+                {nearestSuitable.reason === 'nearest_with_beds' ? 'Nearest with beds' : 'Nearest hospital'} · {nearestSuitable.distanceKm} km
+              </span>
+            )}
             <span>Target Coordinates:</span>
-            <code style={{ background: '#F1F5F9', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', color: '#0B1F3A', fontWeight: 700 }}>
+            <code className="bg-slate-100 px-2 py-0.5 rounded text-[11px] font-mono font-bold text-slate-900">
               {selectedHospital.lat.toFixed(4)}, {selectedHospital.lng.toFixed(4)}
             </code>
           </div>
@@ -842,84 +862,85 @@ const LiveRouteTracker = ({
       </div>
 
       {/* Telemetry Dashboard HUD (5 Metrics Cards) */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: 'var(--space-3, 12px)'
-      }}>
-        {/* Metric 1: Current Coordinates */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-[0_10px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             🌐 GPS Location
           </div>
-          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)', marginTop: '4px' }}>
-            {currentCoords ? (
+          <div className="text-sm font-semibold text-slate-900 font-mono tabular-nums mt-1.5">
+            {activeOrigin ? (
               <span>
-                {formatCoord(currentCoords.latitude, 'lat')}, {formatCoord(currentCoords.longitude, 'lng')}
+                {formatCoord(activeOrigin.latitude, 'lat')}, {formatCoord(activeOrigin.longitude, 'lng')}
               </span>
             ) : (
-              <span style={{ color: 'var(--color-gray-400, #94A3B8)' }}>Standby</span>
+              <span className="text-slate-400">Standby</span>
             )}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
-            {currentCoords?.accuracy != null ? `Accuracy ±${currentCoords.accuracy}m` : 'Satellite ready'}
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            {activeOrigin
+              ? activeOrigin.accuracy != null
+                ? `Accuracy ±${activeOrigin.accuracy}m`
+                : activeOrigin.isLive
+                ? 'Live GPS active'
+                : 'Auto-detected'
+              : 'Satellite ready'}
           </div>
         </div>
 
-        {/* Metric 2: Current Speed */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-[0_10px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             ⚡ Current Speed
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: '#0D9488', marginTop: '4px' }}>
+          <div className="text-xl font-light text-emerald-700 font-mono tabular-nums mt-1.5">
             {currentSpeedKmH != null ? `${currentSpeedKmH} km/h` : '0.0 km/h'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div className="text-[11px] text-slate-400 mt-0.5">
             {isTracking ? 'Active velocity tracking' : 'Stationary'}
           </div>
         </div>
 
-        {/* Metric 3: Distance Travelled */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-[0_10px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             📏 Distance Travelled
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-primary, #0B1F3A)', marginTop: '4px' }}>
+          <div className="text-xl font-light text-slate-900 font-mono tabular-nums mt-1.5">
             {distanceTravelledKm != null ? `${distanceTravelledKm} km` : '0.00 km'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div className="text-[11px] text-slate-400 mt-0.5">
             {breadcrumbs.length} breadcrumb points
           </div>
         </div>
 
-        {/* Metric 4: Tracking Duration */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-[0_10px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             ⏱️ Tracking Duration
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)', marginTop: '4px', fontFamily: 'monospace' }}>
+          <div className="text-xl font-light text-slate-900 font-mono tabular-nums mt-1.5">
             {formatDuration(durationSeconds)}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div className="text-[11px] text-slate-400 mt-0.5">
             {isTracking ? 'Live session timer' : 'Timer stopped'}
           </div>
         </div>
 
-        {/* Metric 5: Estimated Arrival Time (ETA) to Destination */}
-        <div className="card" style={{ padding: 'var(--space-3, 12px) var(--space-4, 16px)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-[0_10px_24px_-18px_rgba(15,23,42,0.16)]">
+          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             🏥 Destination ETA
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 800, color: '#2563EB', marginTop: '4px' }}>
+          <div className="text-xl font-light text-indigo-700 font-mono tabular-nums mt-1.5">
             {selectedHospital ? (
-              etaMinutes != null ? `${etaMinutes} mins` : 'Calculating...'
+              !activeOrigin ? '—' : etaMinutes != null ? `${etaMinutes} mins` : 'Calculating...'
             ) : (
               '—'
             )}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-gray-500, #64748B)', marginTop: '2px' }}>
+          <div className="text-[11px] text-slate-400 mt-0.5">
             {selectedHospital ? (
-              remainingDistanceKm != null ? `${remainingDistanceKm} km road distance` : selectedHospital.name
+              !activeOrigin
+                ? 'Allow location to calculate'
+                : remainingDistanceKm != null
+                ? `${remainingDistanceKm} km road distance`
+                : selectedHospital.name
             ) : (
               'Free roaming mode'
             )}
@@ -928,80 +949,50 @@ const LiveRouteTracker = ({
       </div>
 
       {/* Interactive Map Section */}
-      <div style={{
-        position: 'relative',
-        width: '100%',
-        height: '520px',
-        borderRadius: 'var(--radius-xl, 16px)',
-        overflow: 'hidden',
-        border: '1px solid var(--color-gray-200, #E2E8F0)',
-        boxShadow: '0 4px 18px rgba(0,0,0,0.06)',
-        background: '#0B1F3A'
-      }}>
-        {/* Leaflet DOM container */}
-        <div
-          ref={mapContainerRef}
-          style={{ width: '100%', height: '100%' }}
-        />
+      <div className="relative w-full h-[500px] rounded-[24px] overflow-hidden border border-white shadow-[0_18px_40px_-24px_rgba(15,23,42,0.28)] bg-[#0B0D10]">
+        <div ref={mapContainerRef} className={mapProvider === 'canvas' ? 'hidden w-full h-full' : 'block w-full h-full'} />
 
-        {/* Tactical vector canvas fallback when Leaflet is unavailable in test/offline environments */}
         {mapProvider === 'canvas' && renderTacticalCanvas()}
 
+        {!mapsHasApiKey && (
+          <div className="absolute bottom-3.5 left-3.5 z-10 bg-amber-50/95 border border-amber-300 text-amber-900 text-[11px] font-medium px-3 py-1.5 rounded-lg shadow-sm">
+            Set <code className="font-mono font-bold">VITE_GOOGLE_MAPS_API_KEY</code> in <code className="font-mono font-bold">frontend/.env</code> to load live Google Maps tiles.
+          </div>
+        )}
+
         {/* Floating Map Legend & Control Overlay */}
-        <div style={{
-          position: 'absolute',
-          top: '14px',
-          left: '14px',
-          background: 'rgba(255, 255, 255, 0.95)',
-          backdropFilter: 'blur(8px)',
-          border: '1px solid var(--color-gray-200, #E2E8F0)',
-          borderRadius: '12px',
-          padding: '8px 14px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px',
-          zIndex: 10,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-        }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--color-gray-700, #334155)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="absolute top-3.5 left-3.5 z-10 bg-white/92 backdrop-blur-xl border border-white rounded-2xl px-4 py-2.5 shadow-lg flex flex-col gap-1.5">
+          <div className="text-[11px] font-bold text-slate-700 flex items-center gap-2">
             <span>🗺️ MAP ROUTE LEGEND</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '11px', color: 'var(--color-gray-600, #475569)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '14px', height: '4px', background: '#0D9488', borderRadius: '2px', display: 'inline-block' }} />
+          <div className="flex items-center gap-3.5 text-[11px] text-slate-600">
+            <div className="flex items-center gap-1.5">
+              <span className="w-3.5 h-1 bg-emerald-600 rounded-full inline-block" />
               <span>Travelled Route</span>
             </div>
             {selectedHospital && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '14px', height: '4px', borderTop: '2px dashed #2563EB', display: 'inline-block' }} />
+              <div className="flex items-center gap-1.5">
+                <span className="w-3.5 h-1 border-t-2 border-dashed border-indigo-600 inline-block" />
                 <span>Hospital Navigation</span>
               </div>
             )}
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white shadow-xs inline-block" />
+              <span>{hospitals.length} Hospitals</span>
+            </div>
           </div>
         </div>
 
-        {/* Floating Controls (Top Right): Follow Me Toggle & Fit Route */}
-        <div style={{
-          position: 'absolute',
-          top: '14px',
-          right: '14px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          zIndex: 10
-        }}>
+        {/* Floating Controls (Top Right) */}
+        <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
           <button
             type="button"
             onClick={() => setFollowUser(!followUser)}
-            className={`btn btn-sm ${followUser ? 'btn-primary' : 'btn-secondary'}`}
-            style={{
-              background: followUser ? '#0D9488' : 'rgba(255, 255, 255, 0.95)',
-              color: followUser ? '#FFFFFF' : 'var(--color-gray-800, #1E293B)',
-              fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-            }}
+            className={`px-3.5 py-1.5 rounded-full border text-[11px] font-semibold shadow-sm cursor-pointer transition-colors ${
+              followUser
+                ? 'bg-[#0B0E14] border-[#0B0E14] text-white'
+                : 'bg-white/95 border-white text-slate-800 hover:bg-white'
+            }`}
             title="Auto-center map on moving user position"
           >
             {followUser ? '🎯 Centered on Me' : '🧭 Free Pan'}
@@ -1010,98 +1001,66 @@ const LiveRouteTracker = ({
           <button
             type="button"
             onClick={handleFitBounds}
-            className="btn btn-secondary btn-sm"
-            style={{
-              background: 'rgba(255, 255, 255, 0.95)',
-              fontSize: '11px',
-              fontWeight: 700,
-              borderRadius: '8px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-            }}
+            className="px-3.5 py-1.5 rounded-full border border-white bg-white/95 hover:bg-white text-[11px] font-semibold text-slate-800 shadow-sm cursor-pointer"
             title="Fit full route and destinations in map viewport"
           >
             🔍 Fit Full Route
           </button>
         </div>
 
-        {/* Bottom Floating Telemetry Bar */}
-        <div style={{
-          position: 'absolute',
-          bottom: '14px',
-          right: '14px',
-          background: 'rgba(255, 255, 255, 0.96)',
-          backdropFilter: 'blur(8px)',
-          border: '1px solid var(--color-gray-200, #E2E8F0)',
-          borderRadius: '12px',
-          padding: '8px 14px',
-          boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '14px',
-          zIndex: 10
-        }}>
+        {/* Bottom Floating Telemetry Bar (positioned left-center to avoid floating chatbot & zoom overlap) */}
+        <div className="absolute bottom-6 left-16 z-10 bg-white/92 backdrop-blur-xl border border-white rounded-2xl px-4 py-2.5 shadow-lg hidden sm:flex items-center gap-3.5">
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase' }}>
+            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
               Last GPS Update
             </div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-gray-900, #0F172A)' }}>
+            <div className="text-xs font-semibold text-slate-900 font-mono">
               {lastGpsTimestamp ? lastGpsTimestamp.toLocaleTimeString() : 'Awaiting GPS lock'}
             </div>
           </div>
 
-          <div style={{ width: '1px', height: '24px', background: '#E2E8F0' }} />
+          <div className="w-px h-6 bg-slate-200" />
 
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--color-gray-500, #64748B)', textTransform: 'uppercase' }}>
+            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
               Telemetry Provider
             </div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#0D9488' }}>
+            <div className="text-xs font-semibold text-emerald-700">
               Device Hardware GPS (WGS84)
             </div>
           </div>
         </div>
       </div>
 
-      {/* Completed Route Summary Panel (Shown when tracking was active and stopped) */}
+      {/* Completed Route Summary Panel */}
       {!isTracking && breadcrumbs.length >= 2 && (
-        <div style={{
-          background: '#F8FAFC',
-          border: '1.5px solid #CBD5E1',
-          borderRadius: 'var(--radius-xl, 16px)',
-          padding: 'var(--space-4, 16px) var(--space-5, 20px)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 'var(--space-3, 12px)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '26px' }}>🏁</span>
+        <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[24px] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">🏁</span>
             <div>
-              <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--color-gray-900, #0F172A)' }}>
+              <div className="text-sm font-bold text-slate-900">
                 Route Tracking Complete
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--color-gray-600, #475569)', marginTop: '2px' }}>
+              <div className="text-xs text-slate-600 mt-0.5">
                 Your route has been recorded and preserved. Total {distanceTravelledKm} km covered over {formatDuration(durationSeconds)}.
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={startLiveTracking}
-              className="btn btn-primary btn-sm"
-              style={{ fontWeight: 800 }}
+              className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
             >
               ▶ Resume Tracking
             </button>
             <button
               type="button"
               onClick={resetTracking}
-              className="btn btn-secondary btn-sm"
+              className="px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
             >
-              Clear Route & Reset
+              Clear Route &amp; Reset
             </button>
           </div>
         </div>

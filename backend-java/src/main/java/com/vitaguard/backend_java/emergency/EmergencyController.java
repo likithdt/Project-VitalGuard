@@ -40,6 +40,15 @@ public class EmergencyController {
     private final AmbulanceRequestRepository ambulanceRequestRepository;
     private final EmergencyWorkflowService workflowService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.ambulance.AmbulanceLocationLogRepository locationLogRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.ambulance.AmbulanceHandoffRepository handoffRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.vitaguard.backend_java.hospital.HospitalAssignmentRepository hospitalAssignmentRepository;
+
     public EmergencyController(
             EmergencyService emergencyService,
             EmergencyRequestRepository emergencyRepository,
@@ -119,13 +128,18 @@ public class EmergencyController {
             targetPatientUid = requesterUid;
         }
 
-        // Authorization check: requester must be patient, linked family member, or admin
-        boolean isAuthorized = requesterUid.equals(targetPatientUid) || "ADMIN".equals(requester.getRole());
+        User targetPatient = userRepository.findByUid(targetPatientUid).orElse(null);
+        if (targetPatient == null || !"PATIENT".equalsIgnoreCase(targetPatient.getRole())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Emergencies can only be triggered for PATIENT accounts."));
+        }
+
+        // Authorization check: requester must be the patient, a linked family member, or admin
+        boolean isAuthorized = (requesterUid.equals(targetPatientUid) && "PATIENT".equalsIgnoreCase(requester.getRole()))
+                || "ADMIN".equalsIgnoreCase(requester.getRole())
+                || "SYSTEM_ADMIN".equalsIgnoreCase(requester.getRole());
         if (!isAuthorized && relationshipRepository != null) {
-            User targetPatient = userRepository.findByUid(targetPatientUid).orElse(null);
-            if (targetPatient != null) {
-                isAuthorized = relationshipRepository.existsByPatientIdAndFamilyUserIdAndActiveTrue(targetPatient.getId(), requester.getId());
-            }
+            isAuthorized = relationshipRepository.existsByPatientIdAndFamilyUserIdAndActiveTrue(targetPatient.getId(), requester.getId());
         }
         if (!isAuthorized) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not authorized to request emergency for this patient"));
@@ -155,10 +169,13 @@ public class EmergencyController {
 
         // Check for duplicate active emergency on target patient
         List<EmergencyRequest> activeEmergencies = emergencyRepository.findByPatientUidAndStatusIn(targetPatientUid, List.of(
-                "CREATED", "SEARCHING_HOSPITAL", "DETECTED", "HOSPITAL_ASSIGNED", "ACCEPTED", "HOSPITAL_ACCEPTED", "DOCTOR_ASSIGNED",
-                "FAMILY_NOTIFIED", "AMBULANCE_REQUESTED", "AMBULANCE_ACCEPTED", "AMBULANCE_DISPATCHED",
-                "EN_ROUTE_TO_PATIENT", "ARRIVED_AT_PATIENT", "PATIENT_PICKED_UP", "EN_ROUTE_TO_HOSPITAL",
-                "ARRIVED_AT_HOSPITAL"
+                "CREATED", "SEARCHING_HOSPITAL", "DETECTED", "PENDING_HOSPITAL_ACCEPTANCE",
+                "HOSPITAL_ASSIGNED", "NEXT_HOSPITAL_REQUESTED", "ACCEPTED", "HOSPITAL_ACCEPTED",
+                "DOCTOR_PENDING", "DOCTOR_ASSIGNED", "FAMILY_NOTIFIED",
+                "AMBULANCE_REQUESTED", "AMBULANCE_NOT_REQUIRED", "AMBULANCE_UNAVAILABLE",
+                "AMBULANCE_ACCEPTED", "AMBULANCE_DISPATCHED", "AMBULANCE_EN_ROUTE",
+                "EN_ROUTE_TO_PATIENT", "ARRIVED_AT_PATIENT", "PATIENT_PICKED_UP",
+                "EN_ROUTE_TO_HOSPITAL", "ARRIVED_AT_HOSPITAL"
         ));
         if (!activeEmergencies.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Active emergency already exists for this patient"));
@@ -882,5 +899,74 @@ public class EmergencyController {
             return true;
         }
         return false;
+    }
+
+    @GetMapping("/{id}/location-logs")
+    public ResponseEntity<?> getEmergencyLocationLogs(@PathVariable Long id) {
+        String requesterUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User requester = userRepository.findByUid(requesterUid).orElse(null);
+        if (requester == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+        EmergencyRequest request = emergencyRepository.findById(id).orElse(null);
+        if (request == null) return ResponseEntity.notFound().build();
+        if (!checkAuthorization(requester, request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied"));
+        }
+        if (locationLogRepository == null) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(locationLogRepository.findByEmergencyIdOrderByRecordedAtAsc(id));
+    }
+
+    @GetMapping("/{id}/assignments")
+    public ResponseEntity<?> getHospitalAssignments(@PathVariable Long id) {
+        if (!emergencyRepository.existsById(id)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Emergency not found"));
+        }
+        if (hospitalAssignmentRepository == null) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(hospitalAssignmentRepository.findByEmergencyId(id));
+    }
+
+    @GetMapping("/{id}/handoff")
+    public ResponseEntity<?> getEmergencyHandoff(@PathVariable Long id) {
+        if (handoffRepository == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Handoff record not found"));
+        }
+        return handoffRepository.findByEmergencyId(id)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Handoff record not found")));
+    }
+
+    @PutMapping("/{id}/handoff")
+    public ResponseEntity<?> upsertEmergencyHandoff(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        String requesterUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User requester = userRepository.findByUid(requesterUid).orElse(null);
+        if (requester == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+        String role = requester.getRole() != null ? requester.getRole().toUpperCase() : "";
+        if (!List.of("AMBULANCE_DRIVER", "DOCTOR", "HOSPITAL_ADMIN", "SYSTEM_ADMIN", "ADMIN").contains(role)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Insufficient permissions."));
+        }
+
+        EmergencyRequest em = emergencyRepository.findById(id).orElse(null);
+        if (em == null || em.getAmbulanceId() == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Emergency or assigned ambulance not found"));
+        }
+        if (handoffRepository == null) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Handoff repository unavailable"));
+        }
+
+        com.vitaguard.backend_java.ambulance.AmbulanceHandoff handoff = handoffRepository.findByEmergencyId(id)
+                .orElse(new com.vitaguard.backend_java.ambulance.AmbulanceHandoff(id, em.getAmbulanceId()));
+        handoff.setAmbulanceId(em.getAmbulanceId());
+        if ("AMBULANCE_DRIVER".equals(role)) handoff.setDriverId(requester.getId());
+        if (requester.getDoctorId() != null || em.getDoctorId() != null) {
+            handoff.setReceivingDoctorId(requester.getDoctorId() != null ? requester.getDoctorId() : em.getDoctorId());
+        }
+        if (body.get("prehospitalVitals") != null) handoff.setPrehospitalVitals(body.get("prehospitalVitals").toString());
+        if (body.get("interventions") != null) handoff.setInterventions(body.get("interventions").toString());
+        if (body.get("handoverNotes") != null) handoff.setHandoverNotes(body.get("handoverNotes").toString());
+        if (Boolean.TRUE.equals(body.get("handedOver"))) handoff.setHandedOverAt(java.time.LocalDateTime.now());
+        handoff.setUpdatedAt(java.time.LocalDateTime.now());
+        handoffRepository.save(handoff);
+        return ResponseEntity.ok(handoff);
     }
 }

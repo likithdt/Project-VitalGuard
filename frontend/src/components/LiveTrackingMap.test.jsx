@@ -38,11 +38,11 @@ describe('LiveTrackingMap Component', () => {
     height: '450px'
   };
 
-  it('renders live tracking map frame with OpenStreetMap streaming badge and telemetry HUD', () => {
+  it('renders live tracking map frame with Google Maps streaming badge and telemetry HUD', () => {
     render(<LiveTrackingMap {...mockProps} />);
 
-    // OSM Streaming badge
-    expect(screen.getByText(/LIVE GPS STREAMING • OPENSTREETMAP/i)).toBeTruthy();
+    // Google Maps Streaming badge
+    expect(screen.getByText(/LIVE GPS STREAMING • GOOGLE MAPS/i)).toBeTruthy();
 
     // Unit ID & driver
     expect(screen.getAllByText(/AMB-102/i).length).toBeGreaterThan(0);

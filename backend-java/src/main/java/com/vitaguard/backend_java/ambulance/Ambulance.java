@@ -16,6 +16,9 @@ public class Ambulance {
     private String unitId; // e.g. AMB-01
 
     private String hospitalName; // affinity, e.g. Apollo Hospital
+    private Long hospitalId;
+    private String vehicleRegistration;
+    private String vehicleType;
     private String status = "AVAILABLE"; // AVAILABLE, REQUESTED, ACCEPTED, EN_ROUTE_TO_PATIENT, ARRIVED_AT_PATIENT, PATIENT_PICKED_UP, EN_ROUTE_TO_HOSPITAL, ARRIVED_AT_HOSPITAL, COMPLETED
     private Double latitude;
     private Double longitude;
@@ -60,4 +63,13 @@ public class Ambulance {
 
     public Long getCurrentEmergencyId() { return currentEmergencyId; }
     public void setCurrentEmergencyId(Long currentEmergencyId) { this.currentEmergencyId = currentEmergencyId; }
+
+    public Long getHospitalId() { return hospitalId; }
+    public void setHospitalId(Long hospitalId) { this.hospitalId = hospitalId; }
+
+    public String getVehicleRegistration() { return vehicleRegistration; }
+    public void setVehicleRegistration(String vehicleRegistration) { this.vehicleRegistration = vehicleRegistration; }
+
+    public String getVehicleType() { return vehicleType; }
+    public void setVehicleType(String vehicleType) { this.vehicleType = vehicleType; }
 }

@@ -100,8 +100,19 @@ class AdminSecurityTest {
                 emergencyRepository, userRepository
         );
         databaseSeeder = new DatabaseSeeder(
-                hospitalRepository, departmentRepository, doctorRepository,
-                ambulanceRepository, userRepository, relationshipRepository, passwordEncoder
+                hospitalRepository,
+                departmentRepository,
+                mock(com.vitaguard.backend_java.hospital.HospitalAdminRepository.class),
+                doctorRepository,
+                ambulanceRepository,
+                mock(com.vitaguard.backend_java.ambulance.AmbulanceDriverRepository.class),
+                userRepository,
+                mock(com.vitaguard.backend_java.user.PatientRepository.class),
+                mock(com.vitaguard.backend_java.user.FamilyMemberRepository.class),
+                mock(com.vitaguard.backend_java.admin.SystemAdminRepository.class),
+                relationshipRepository,
+                mock(com.vitaguard.backend_java.user.PatientDoctorRelationshipRepository.class),
+                passwordEncoder
         );
     }
 

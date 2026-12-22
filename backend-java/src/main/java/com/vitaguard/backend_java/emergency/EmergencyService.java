@@ -42,6 +42,12 @@ public class EmergencyService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.vitaguard.backend_java.hospital.HospitalAssignmentRepository hospitalAssignmentRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${vitaguard.demo.prefer-demo-accounts:false}")
+    private boolean preferDemoAccounts;
+
+    @org.springframework.beans.factory.annotation.Value("${vitaguard.workflow.auto-dispatch:true}")
+    private boolean autoDispatch;
+
     public EmergencyService(
             EmergencyRequestRepository emergencyRepository,
             EmergencyEventRepository eventRepository,
@@ -122,7 +128,19 @@ public class EmergencyService {
             broadcastWorkflowUpdate(request, "SEARCHING_HOSPITAL");
         }
 
-        // NO automatic ambulance dispatch! Ambulance decision requires doctor assessment.
+        if (autoDispatch) {
+            if (matchedHospital != null && workflowService != null) {
+                request = workflowService.acceptHospitalEmergency(request.getId(), matchedHospital.getId());
+            } else if (!Boolean.FALSE.equals(requiresAmbulance)) {
+                request.setRequiresAmbulance(true);
+                request.setAmbulanceDecision("REQUIRED");
+                request.setStatus("AMBULANCE_REQUESTED");
+                emergencyRepository.save(request);
+                logEvent(request.getId(), "AMBULANCE_REQUESTED", "Emergency ambulance dispatch automatically initiated.");
+                broadcastWorkflowUpdate(request, "AMBULANCE_REQUESTED");
+                ambulanceService.requestNearestAmbulance(request);
+            }
+        }
         return request;
     }
 
@@ -243,6 +261,27 @@ public class EmergencyService {
 
     private Hospital matchHospital(Double patientLat, Double patientLng, String departmentName) {
         List<Hospital> hospitals = hospitalRepository.findAll();
+        if (preferDemoAccounts) {
+            Set<Long> staffedHospitalIds = new HashSet<>();
+            for (User u : userRepository.findAll()) {
+                if ("HOSPITAL_ADMIN".equalsIgnoreCase(u.getRole())
+                        && u.getHospitalId() != null
+                        && (u.getStatus() == null || "ACTIVE".equalsIgnoreCase(u.getStatus()))) {
+                    staffedHospitalIds.add(u.getHospitalId());
+                }
+            }
+            if (!staffedHospitalIds.isEmpty()) {
+                List<Hospital> staffed = hospitals.stream()
+                        .filter(h -> staffedHospitalIds.contains(h.getId()))
+                        .toList();
+                Hospital staffedMatch = findNearestHospital(staffed, patientLat, patientLng, departmentName);
+                if (staffedMatch != null) return staffedMatch;
+            }
+        }
+        return findNearestHospital(hospitals, patientLat, patientLng, departmentName);
+    }
+
+    private Hospital findNearestHospital(List<Hospital> hospitals, Double patientLat, Double patientLng, String departmentName) {
         Hospital bestHospital = null;
         double minDistance = Double.MAX_VALUE;
 
@@ -290,9 +329,32 @@ public class EmergencyService {
 
         List<Doctor> doctors = doctorRepository.findByHospitalIdAndDepartmentNameAndOnDutyAndAvailableForEmergency(
                 request.getHospitalId(), request.getRequiredDepartment(), true, true);
+        List<Doctor> anyAvailable = doctorRepository.findByHospitalIdAndOnDuty(request.getHospitalId(), true)
+                .stream()
+                .filter(d -> Boolean.TRUE.equals(d.getAvailableForEmergency()))
+                .toList();
 
-        if (!doctors.isEmpty()) {
-            Doctor doc = doctors.get(0);
+        Doctor doc = null;
+        if (preferDemoAccounts) {
+            Set<Long> activeDoctorIds = new HashSet<>();
+            for (User u : userRepository.findAll()) {
+                if ("DOCTOR".equalsIgnoreCase(u.getRole())
+                        && u.getDoctorId() != null
+                        && (u.getStatus() == null || "ACTIVE".equalsIgnoreCase(u.getStatus()))) {
+                    activeDoctorIds.add(u.getDoctorId());
+                }
+            }
+            doc = doctors.stream().filter(d -> activeDoctorIds.contains(d.getId())).findFirst()
+                    .orElseGet(() -> anyAvailable.stream().filter(d -> activeDoctorIds.contains(d.getId())).findFirst().orElse(null));
+        }
+
+        if (doc == null && !doctors.isEmpty()) {
+            doc = doctors.get(0);
+        } else if (doc == null && !anyAvailable.isEmpty()) {
+            doc = anyAvailable.get(0);
+        }
+
+        if (doc != null) {
             doc.setAvailableForEmergency(false);
             doctorRepository.save(doc);
             request.setDoctorId(doc.getId());
@@ -308,32 +370,12 @@ public class EmergencyService {
 
             logEvent(request.getId(), "DOCTOR_ASSIGNED", "Doctor " + doc.getName() + " (" + doc.getSpecialization() + ") assigned.");
         } else {
-            // Check any doctor on duty and available at the assigned hospital
-            List<Doctor> anyAvailable = doctorRepository.findByHospitalIdAndOnDuty(request.getHospitalId(), true)
-                    .stream()
-                    .filter(Doctor::getAvailableForEmergency)
-                    .toList();
-            if (!anyAvailable.isEmpty()) {
-                Doctor doc = anyAvailable.get(0);
-                doc.setAvailableForEmergency(false);
-                doctorRepository.save(doc);
-                request.setDoctorId(doc.getId());
-                request.setStatus("DOCTOR_ASSIGNED");
-                request.setAssignedAt(LocalDateTime.now());
-                emergencyRepository.save(request);
-                hospitalRepository.findById(request.getHospitalId()).ifPresent(h -> {
-                    h.setAvailableDoctors(Math.max(0, h.getAvailableDoctors() - 1));
-                    hospitalRepository.save(h);
-                });
-                logEvent(request.getId(), "DOCTOR_ASSIGNED", "Doctor " + doc.getName() + " (" + doc.getSpecialization() + ") assigned from available hospital staff.");
-            } else {
-                // Assign to general emergency team
-                request.setDoctorId(-1L);
-                request.setStatus("DOCTOR_ASSIGNED");
-                request.setAssignedAt(LocalDateTime.now());
-                emergencyRepository.save(request);
-                logEvent(request.getId(), "DOCTOR_ASSIGNED", "Specialist doctor unavailable. Assigned to emergency duty team.");
-            }
+            // Assign to general emergency team
+            request.setDoctorId(-1L);
+            request.setStatus("DOCTOR_ASSIGNED");
+            request.setAssignedAt(LocalDateTime.now());
+            emergencyRepository.save(request);
+            logEvent(request.getId(), "DOCTOR_ASSIGNED", "Specialist doctor unavailable. Assigned to emergency duty team.");
         }
         broadcastWorkflowUpdate(request, "DOCTOR_ASSIGNED");
     }

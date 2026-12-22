@@ -23,7 +23,11 @@ public class Hospital {
     private Integer availableBeds;
     private Integer totalDoctors;
     private Integer availableDoctors;
+    private Integer totalIcuBeds;
+    private Integer availableIcuBeds;
     private Double rating;
+    private String address;
+    private String phone;
 
     @OneToMany(mappedBy = "hospital", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @JsonManagedReference
@@ -72,6 +76,18 @@ public class Hospital {
 
     public Double getRating() { return rating; }
     public void setRating(Double rating) { this.rating = rating; }
+
+    public Integer getTotalIcuBeds() { return totalIcuBeds; }
+    public void setTotalIcuBeds(Integer totalIcuBeds) { this.totalIcuBeds = totalIcuBeds; }
+
+    public Integer getAvailableIcuBeds() { return availableIcuBeds; }
+    public void setAvailableIcuBeds(Integer availableIcuBeds) { this.availableIcuBeds = availableIcuBeds; }
+
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
     public List<HospitalDepartment> getDepartments() { return departments; }
     public void setDepartments(List<HospitalDepartment> departments) { this.departments = departments; }

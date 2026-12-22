@@ -21,6 +21,9 @@ public class FamilyController {
     private final PatientFamilyRelationshipRepository relationshipRepository;
     private final EmergencyRequestRepository emergencyRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FamilyMemberRepository familyMemberRepository;
+
     public FamilyController(UserRepository userRepository,
                             PatientFamilyRelationshipRepository relationshipRepository,
                             EmergencyRequestRepository emergencyRepository) {
@@ -31,15 +34,43 @@ public class FamilyController {
 
     @PostMapping("/link")
     public ResponseEntity<?> linkFamilyMember(@RequestBody Map<String, Object> request) {
-        String patientUid = SecurityContextHolder.getContext().getAuthentication().getName();
-        User patient = userRepository.findByUid(patientUid).orElse(null);
+        String currentUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUid(currentUid).orElse(null);
 
-        if (patient == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Patient not found"));
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "User not found"));
         }
 
-        if (!"PATIENT".equals(patient.getRole())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only patients can link family members"));
+        // Flow A: FAMILY_MEMBER linking themselves to a patient by patientUid
+        if ("FAMILY_MEMBER".equals(currentUser.getRole())) {
+            String targetPatientUid = request.get("patientUid") != null ? request.get("patientUid").toString().trim() : "";
+            String relationship = request.get("relationship") != null ? request.get("relationship").toString().trim() : "Family Member";
+            if (targetPatientUid.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Patient UID is required"));
+            }
+            User patient = userRepository.findByUid(targetPatientUid).orElse(null);
+            if (patient == null || !"PATIENT".equals(patient.getRole())) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Patient UID not found"));
+            }
+            if (relationshipRepository.existsByPatientIdAndFamilyUserIdAndActiveTrue(patient.getId(), currentUser.getId())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Already linked to this patient"));
+            }
+            PatientFamilyRelationship rel = new PatientFamilyRelationship(
+                    patient, currentUser, relationship,
+                    currentUser.getPhone(),
+                    Boolean.TRUE.equals(request.get("emergencyContact"))
+            );
+            relationshipRepository.save(rel);
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                    "message", "Patient linked successfully",
+                    "relationshipId", rel.getId(),
+                    "patientUid", patient.getUid(),
+                    "relationship", rel.getRelationship()
+            ));
+        }
+
+        if (!"PATIENT".equals(currentUser.getRole())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only patients or family members can manage family links"));
         }
 
         String familyEmail = (String) request.get("email");
@@ -57,15 +88,15 @@ public class FamilyController {
         }
 
         if (!"FAMILY_MEMBER".equals(familyUser.getRole())) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "User must have FAMILY role"));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "User must have FAMILY_MEMBER role"));
         }
 
         // Check if relationship already exists
-        if (relationshipRepository.existsByPatientIdAndFamilyUserIdAndActiveTrue(patient.getId(), familyUser.getId())) {
+        if (relationshipRepository.existsByPatientIdAndFamilyUserIdAndActiveTrue(currentUser.getId(), familyUser.getId())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Family member already linked to this patient"));
         }
 
-        PatientFamilyRelationship rel = new PatientFamilyRelationship(patient, familyUser, relationship, contactPhone, emergencyContact);
+        PatientFamilyRelationship rel = new PatientFamilyRelationship(currentUser, familyUser, relationship, contactPhone, emergencyContact);
         relationshipRepository.save(rel);
 
         return ResponseEntity.ok(Map.of("message", "Family member linked successfully", "relationshipId", rel.getId()));
@@ -106,8 +137,8 @@ public class FamilyController {
         return ResponseEntity.ok(patients);
     }
 
-    @DeleteMapping("/link/{relationshipId}")
-    public ResponseEntity<?> unlinkFamilyMember(@PathVariable Long relationshipId) {
+    @DeleteMapping("/link/{idOrUid}")
+    public ResponseEntity<?> unlinkFamilyMember(@PathVariable String idOrUid) {
         String currentUid = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUid(currentUid).orElse(null);
 
@@ -115,25 +146,79 @@ public class FamilyController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        Optional<PatientFamilyRelationship> relOpt = relationshipRepository.findById(relationshipId);
-        if (relOpt.isEmpty()) {
+        // Support unlink by numeric relationshipId OR by patientUid string
+        if (idOrUid.matches("\\d+")) {
+            Long relationshipId = Long.valueOf(idOrUid);
+            Optional<PatientFamilyRelationship> relOpt = relationshipRepository.findById(relationshipId);
+            if (relOpt.isPresent()) {
+                PatientFamilyRelationship rel = relOpt.get();
+                boolean authorized = ("PATIENT".equals(currentUser.getRole()) && currentUser.getId().equals(rel.getPatient().getId()))
+                        || ("FAMILY_MEMBER".equals(currentUser.getRole()) && currentUser.getId().equals(rel.getFamilyUser().getId()));
+                if (!authorized) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Unauthorized to unlink this relationship"));
+                }
+                rel.setActive(false);
+                relationshipRepository.save(rel);
+                return ResponseEntity.ok(Map.of("success", true, "message", "Family member unlinked successfully"));
+            }
+        }
+
+        User targetPatient = userRepository.findByUid(idOrUid).orElse(null);
+        if (targetPatient == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Relationship not found"));
         }
-
-        PatientFamilyRelationship rel = relOpt.get();
-
-        // Only the patient or the family member can unlink
-        boolean authorized = "PATIENT".equals(currentUser.getRole()) && currentUser.getId().equals(rel.getPatient().getId())
-                || "FAMILY".equals(currentUser.getRole()) && currentUser.getId().equals(rel.getFamilyUser().getId());
-
-        if (!authorized) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Unauthorized to unlink this relationship"));
+        List<PatientFamilyRelationship> activeRels = relationshipRepository.findByFamilyUserIdAndActiveTrue(currentUser.getId())
+                .stream()
+                .filter(r -> r.getPatient() != null && targetPatient.getId().equals(r.getPatient().getId()))
+                .toList();
+        if (activeRels.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Relationship not found"));
         }
+        for (PatientFamilyRelationship rel : activeRels) {
+            rel.setActive(false);
+            relationshipRepository.save(rel);
+        }
+        return ResponseEntity.ok(Map.of("success", true, "message", "Family member unlinked successfully"));
+    }
 
-        rel.setActive(false);
-        relationshipRepository.save(rel);
+    @GetMapping("/members")
+    public ResponseEntity<?> listEmergencyContacts() {
+        String currentUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUid(currentUid).orElse(null);
+        if (currentUser == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (familyMemberRepository == null) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(familyMemberRepository.findByUserIdOrderByIdDesc(currentUser.getId()));
+    }
 
-        return ResponseEntity.ok(Map.of("message", "Family member unlinked successfully"));
+    @PostMapping("/members")
+    public ResponseEntity<?> addEmergencyContact(@RequestBody Map<String, Object> body) {
+        String currentUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUid(currentUid).orElse(null);
+        if (currentUser == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+        String name = body.get("name") != null ? body.get("name").toString().trim() : "";
+        String phone = body.get("phone") != null ? body.get("phone").toString().trim() : "";
+        String relationship = body.get("relationship") != null ? body.get("relationship").toString().trim() : "Family";
+        if (name.isEmpty() || phone.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Contact name and phone number are required."));
+        }
+        FamilyMember member = new FamilyMember(currentUser, name, phone, relationship);
+        member.setIsPrimary(Boolean.TRUE.equals(body.get("isPrimary")));
+        return ResponseEntity.status(HttpStatus.CREATED).body(familyMemberRepository.save(member));
+    }
+
+    @DeleteMapping("/members/{id}")
+    public ResponseEntity<?> deleteEmergencyContact(@PathVariable Long id) {
+        String currentUid = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUid(currentUid).orElse(null);
+        if (currentUser == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+
+        return familyMemberRepository.findByIdAndUserId(id, currentUser.getId())
+                .<ResponseEntity<?>>map(m -> {
+                    familyMemberRepository.delete(m);
+                    return ResponseEntity.ok(Map.of("success", true));
+                })
+                .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Contact not found")));
     }
 
     @GetMapping("/emergencies/{patientUid}")

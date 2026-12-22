@@ -35,6 +35,12 @@ public class AmbulanceController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AmbulanceLocationLogRepository locationLogRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AmbulanceHandoffRepository handoffRepository;
+
+    @org.springframework.beans.factory.annotation.Value("${vitaguard.demo.pin-ambulance-near-patient:false}")
+    private boolean pinAmbulanceNearPatient;
+
     public AmbulanceController(AmbulanceService ambulanceService,
                                AmbulanceRepository ambulanceRepository,
                                AmbulanceRequestRepository requestRepository,
@@ -556,9 +562,26 @@ public class AmbulanceController {
         if (distFromCenter > 60.0) {
             return ResponseEntity.ok(Map.of(
                 "warning", "Location outside operational service boundary; ambulance coordinates retained",
-                "latitude", ambulance.getLatitude() != null ? ambulance.getLatitude() : 12.8958,
-                "longitude", ambulance.getLongitude() != null ? ambulance.getLongitude() : 77.5989
+                "latitude", ambulance.getLatitude() != null ? ambulance.getLatitude() : 12.9680,
+                "longitude", ambulance.getLongitude() != null ? ambulance.getLongitude() : 77.5980
             ));
+        }
+
+        // Demo guard: ignore laptop Wi-Fi/IP geolocation jumps > 10 km away from active emergency
+        if (pinAmbulanceNearPatient && emergencyId != null) {
+            Optional<EmergencyRequest> erOpt = emergencyRepository.findById(emergencyId);
+            if (erOpt.isPresent() && erOpt.get().getLatitude() != null && erOpt.get().getLongitude() != null) {
+                double distFromPatient = calculateDistance(erOpt.get().getLatitude(), erOpt.get().getLongitude(), lat, lng);
+                if (distFromPatient > 10.0) {
+                    return ResponseEntity.ok(Map.of(
+                        "success", true,
+                        "warning", "Demo mode retained nearby ambulance coordinates instead of distant browser GPS",
+                        "latitude", ambulance.getLatitude() != null ? ambulance.getLatitude() : 12.9680,
+                        "longitude", ambulance.getLongitude() != null ? ambulance.getLongitude() : 77.5980,
+                        "emergencyId", emergencyId
+                    ));
+                }
+            }
         }
 
         // Update location without changing status
@@ -669,12 +692,38 @@ public class AmbulanceController {
             else if (body.get("lng") != null) lng = Double.valueOf(body.get("lng").toString());
         }
 
-        // Advance status to EN_ROUTE_TO_PATIENT
-        ambulanceService.updateAmbulanceStatus(ambulance.getId(), "EN_ROUTE_TO_PATIENT", lat, lng);
+        if (pinAmbulanceNearPatient && lat != null && lng != null && ambulance.getCurrentEmergencyId() != null) {
+            Optional<EmergencyRequest> erOpt = emergencyRepository.findById(ambulance.getCurrentEmergencyId());
+            if (erOpt.isPresent() && erOpt.get().getLatitude() != null && erOpt.get().getLongitude() != null) {
+                double distFromPatient = calculateDistance(erOpt.get().getLatitude(), erOpt.get().getLongitude(), lat, lng);
+                if (distFromPatient > 10.0) {
+                    lat = ambulance.getLatitude() != null ? ambulance.getLatitude() : 12.9680;
+                    lng = ambulance.getLongitude() != null ? ambulance.getLongitude() : 77.5980;
+                }
+            }
+        }
+
+        String targetPhase = "EN_ROUTE_TO_PATIENT";
+        if (body != null && body.get("phase") != null && !body.get("phase").toString().isBlank()) {
+            targetPhase = body.get("phase").toString().trim().toUpperCase();
+        }
+        // Advance status to target phase (default EN_ROUTE_TO_PATIENT)
+        ambulanceService.updateAmbulanceStatus(ambulance.getId(), targetPhase, lat, lng);
+
+        if (handoffRepository != null && body != null && (body.get("prehospitalVitals") != null || body.get("interventions") != null || body.get("handoverNotes") != null)) {
+            AmbulanceHandoff ho = handoffRepository.findByEmergencyId(ambulance.getCurrentEmergencyId())
+                    .orElse(new AmbulanceHandoff(ambulance.getCurrentEmergencyId(), ambulance.getId()));
+            ho.setDriverId(driver.getId());
+            if (body.get("prehospitalVitals") != null) ho.setPrehospitalVitals(body.get("prehospitalVitals").toString());
+            if (body.get("interventions") != null) ho.setInterventions(body.get("interventions").toString());
+            if (body.get("handoverNotes") != null) ho.setHandoverNotes(body.get("handoverNotes").toString());
+            ho.setUpdatedAt(java.time.LocalDateTime.now());
+            handoffRepository.save(ho);
+        }
 
         return ResponseEntity.ok(Map.of(
             "success", true,
-            "status", "EN_ROUTE_TO_PATIENT",
+            "status", targetPhase,
             "emergencyId", ambulance.getCurrentEmergencyId(),
             "ambulanceId", ambulance.getId(),
             "ambulanceUnitId", ambulance.getUnitId()
@@ -682,7 +731,7 @@ public class AmbulanceController {
     }
 
     @PostMapping({"/complete-journey", "/complete"})
-    public ResponseEntity<?> completeJourney() {
+    public ResponseEntity<?> completeJourney(@RequestBody(required = false) Map<String, Object> body) {
         String driverUid = SecurityContextHolder.getContext().getAuthentication().getName();
         User driver = userRepository.findByUid(driverUid).orElse(null);
 
@@ -699,6 +748,17 @@ public class AmbulanceController {
         }
 
         Ambulance ambulance = ambulanceOpt.get();
+        Long emergencyId = ambulance.getCurrentEmergencyId();
+        if (handoffRepository != null && emergencyId != null && body != null) {
+            AmbulanceHandoff ho = handoffRepository.findByEmergencyId(emergencyId)
+                    .orElse(new AmbulanceHandoff(emergencyId, ambulance.getId()));
+            ho.setDriverId(driver.getId());
+            if (body.get("prehospitalVitals") != null) ho.setPrehospitalVitals(body.get("prehospitalVitals").toString());
+            if (body.get("interventions") != null) ho.setInterventions(body.get("interventions").toString());
+            if (body.get("handoverNotes") != null) ho.setHandoverNotes(body.get("handoverNotes").toString());
+            ho.setUpdatedAt(java.time.LocalDateTime.now());
+            handoffRepository.save(ho);
+        }
         ambulanceService.updateAmbulanceStatus(ambulance.getId(), "COMPLETED", null, null);
 
         return ResponseEntity.ok(Map.of("success", true, "status", "COMPLETED"));
@@ -886,5 +946,11 @@ public class AmbulanceController {
         response.put("longitude", ambulance.getLongitude());
         response.put("status", ambulance.getStatus());
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}/location-logs")
+    public ResponseEntity<?> getAmbulanceLocationLogs(@PathVariable Long id) {
+        if (locationLogRepository == null) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(locationLogRepository.findByAmbulanceIdOrderByRecordedAtDesc(id));
     }
 }

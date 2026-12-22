@@ -1,10 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams, useInRouterContext } from 'react-router-dom';
+import { useSearchParams, useInRouterContext, useNavigate } from 'react-router-dom';
+import {
+  Activity,
+  ArrowUpRight,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  HeartPulse,
+  Navigation,
+  ShieldAlert,
+  Sparkles,
+  Thermometer,
+  Wind,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import API, { isActiveEmergency, useApiResource } from '../services/api';
+import API, { displayDate, isActiveEmergency, useApiResource } from '../services/api';
+import { formatRemainingTtl, isRecordFresh } from '../utils/telemetryTtl';
 import { useRealtimeRefresh } from '../services/websocket';
-import DashboardLayout from '../components/DashboardLayout';
-import VitalCard from '../components/VitalCard';
 import EmergencyTimeline from '../components/EmergencyTimeline';
 import EmergencyAlert from '../components/EmergencyAlert';
 import StatusBadge from '../components/StatusBadge';
@@ -12,19 +26,29 @@ import LiveTrackingMap from '../components/LiveTrackingMap';
 import LiveRouteTracker from '../components/LiveRouteTracker';
 import ConfirmModal from '../components/ConfirmModal';
 import CancelEmergencyModal from '../components/CancelEmergencyModal';
+import GeminiChatbotPanel from '../components/GeminiChatbot';
 import { EmptyState } from '../components/StateComponents';
+import PatientShell from '../components/patient/PatientShell';
+import {
+  DarkAreaSparkline,
+  DarkTickScale,
+  HealthScoreOrb,
+  HeartRateSparkline,
+  Spo2PulseBars,
+  TempScaleDots,
+} from '../components/patient/PatientVisuals';
 
 const getWorkflowAmbulanceStatus = (sos, tracking) => {
   if (!sos) return 'Standby';
-  if (sos.requiresAmbulance === false || sos.status === 'AMBULANCE_NOT_REQUIRED' || sos.ambulanceDecision === 'NOT_REQUIRED') {
+  if (
+    sos.requiresAmbulance === false ||
+    sos.status === 'AMBULANCE_NOT_REQUIRED' ||
+    sos.ambulanceDecision === 'NOT_REQUIRED'
+  ) {
     return 'Not Required';
   }
-  if (tracking?.status) {
-    return tracking.status.replace(/_/g, ' ');
-  }
-  if (sos.ambulanceStatus) {
-    return sos.ambulanceStatus.replace(/_/g, ' ');
-  }
+  if (tracking?.status) return tracking.status.replace(/_/g, ' ');
+  if (sos.ambulanceStatus) return sos.ambulanceStatus.replace(/_/g, ' ');
   switch (sos.status) {
     case 'CREATED':
     case 'SEARCHING_HOSPITAL':
@@ -73,19 +97,45 @@ const getWorkflowAmbulanceStatus = (sos, tracking) => {
   }
 };
 
-const UserDashboardInner = ({ searchParams, setSearchParams }) => {
-  const { user, logout } = useAuth();
-  const handleUserLogout = () => {
-    logout();
-    window.location.replace('/login');
+const getWeekDays = () => {
+  const today = new Date();
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const days = [];
+  for (let offset = -2; offset <= 3; offset++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + offset);
+    days.push({
+      key: d.toISOString().slice(0, 10),
+      dayNum: d.getDate(),
+      dayName: names[d.getDay()],
+      isToday: offset === 0,
+      hasDot: offset <= 0,
+    });
+  }
+  return {
+    monthLabel: today.toLocaleString('en-US', { month: 'short' }),
+    days,
   };
+};
+
+const UserDashboardInner = ({ searchParams, setSearchParams, onNavigate }) => {
+  const { user } = useAuth();
+  const logVitalsRef = useRef(null);
+
   const [trackedEmergencyId, setTrackedEmergencyId] = useState(null);
-  const rawTab = (typeof searchParams?.get === 'function' ? searchParams.get('tab') : searchParams?.tab) || 'overview';
-  const activeTab = (rawTab === 'chat' || rawTab === 'med-ai' || rawTab === 'advisor') ? 'chat'
-    : (rawTab === 'emergency' || rawTab === 'sos') ? 'emergency'
-    : (rawTab === 'history') ? 'history'
-    : (rawTab === 'tracking' || rawTab === 'live-tracking' || rawTab === 'route') ? 'tracking'
-    : 'overview';
+  const rawTab =
+    (typeof searchParams?.get === 'function' ? searchParams.get('tab') : searchParams?.tab) ||
+    'overview';
+  const activeTab =
+    rawTab === 'chat' || rawTab === 'med-ai' || rawTab === 'advisor'
+      ? 'chat'
+      : rawTab === 'emergency' || rawTab === 'sos'
+      ? 'emergency'
+      : rawTab === 'history'
+      ? 'history'
+      : rawTab === 'tracking' || rawTab === 'live-tracking' || rawTab === 'route'
+      ? 'tracking'
+      : 'overview';
 
   const switchTab = (tabKey) => {
     if (tabKey === 'overview') {
@@ -95,47 +145,76 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
     }
   };
 
-  // WebSocket real-time subscription
-  const { connected: wsConnected, revision, refresh, tracking: trackingData, ambulanceLocation } = useRealtimeRefresh(user?.uid, trackedEmergencyId, user?.uid, user);
+  const scrollToLogVitals = () => {
+    if (activeTab !== 'overview') {
+      switchTab('overview');
+      setTimeout(() => logVitalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    } else {
+      logVitalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
-  // Vitals history from API
+  const {
+    connected: wsConnected,
+    revision,
+    refresh,
+    tracking: trackingData,
+    ambulanceLocation,
+  } = useRealtimeRefresh(user?.uid, trackedEmergencyId, user?.uid, user);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
+
   const { data: storedVitals } = useApiResource('/vitals/history', revision);
-  const vitalsHistory = Array.isArray(storedVitals) ? storedVitals : [];
+  const vitalsHistory = (Array.isArray(storedVitals) ? storedVitals : []).filter((v) =>
+    isRecordFresh(v, nowMs)
+  );
   const latestVital = vitalsHistory[0] ?? null;
+  const vitalsResetIn = formatRemainingTtl(latestVital, nowMs);
 
-  // AI Trend analysis
-  const { data: trendAnalysis } = useApiResource(user ? `/analysis/predict/${user.uid}` : null, revision);
+  const { data: trendAnalysisRaw } = useApiResource(
+    user ? `/analysis/predict/${user.uid}` : null,
+    revision
+  );
+  const trendAnalysis = latestVital ? trendAnalysisRaw : null;
 
-  // AI Predictive Assessment & Personalized Baseline from backend
-  const [aiAssessment, setAiAssessment] = useState(null);
-  const [aiBaseline, setAiBaseline] = useState(null);
+  const [aiAssessmentRaw, setAiAssessmentRaw] = useState(null);
+  const [aiBaselineRaw, setAiBaselineRaw] = useState(null);
+  const aiAssessment = isRecordFresh(aiAssessmentRaw, nowMs) && latestVital ? aiAssessmentRaw : null;
+  const aiBaseline = latestVital ? aiBaselineRaw : null;
 
   useEffect(() => {
     if (!user?.uid) return;
     let cancelled = false;
 
     API.get(`/ai/patients/${user.uid}/assessment`)
-      .then(res => {
-        if (!cancelled && res.status === 200 && res.data) {
-          setAiAssessment(res.data);
+      .then((res) => {
+        if (!cancelled) {
+          setAiAssessmentRaw(res.status === 200 && res.data ? res.data : null);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setAiAssessmentRaw(null);
+      });
 
     API.get(`/ai/patients/${user.uid}/baseline`)
-      .then(res => {
-        if (!cancelled && res.status === 200 && res.data) {
-          setAiBaseline(res.data);
+      .then((res) => {
+        if (!cancelled) {
+          setAiBaselineRaw(res.status === 200 && res.data ? res.data : null);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setAiBaselineRaw(null);
+      });
 
     return () => {
       cancelled = true;
     };
   }, [user?.uid, revision]);
 
-  // Active Emergency queue
   const { data: activeQueue } = useApiResource('/emergency/active', revision);
   const activeSos = Array.isArray(activeQueue) ? activeQueue.find(isActiveEmergency) : null;
   const activeId = activeSos?.id ?? null;
@@ -144,28 +223,44 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
     setTrackedEmergencyId(activeId);
   }
 
-  // Assigned Hospital & Doctor
-  const { data: assignedHospital } = useApiResource(activeId != null ? `/emergencies/${activeId}/hospital` : null, revision);
-  const { data: assignedDoctor } = useApiResource(activeId != null ? `/emergencies/${activeId}/doctor` : null, revision);
+  const { data: assignedHospital } = useApiResource(
+    activeId != null ? `/emergencies/${activeId}/hospital` : null,
+    revision
+  );
+  const { data: assignedDoctor } = useApiResource(
+    activeId != null ? `/emergencies/${activeId}/doctor` : null,
+    revision
+  );
 
-  // Emergency history
   const { data: emergencyHistory } = useApiResource('/hospital/emergencies', revision);
   const pastEmergencies = Array.isArray(emergencyHistory) ? emergencyHistory : [];
   const [selectedPastSos, setSelectedPastSos] = useState(null);
   const [pastTimelineEvents, setPastTimelineEvents] = useState([]);
 
-  // Confirmation modal state
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [symptomList, setSymptomList] = useState(['Chest Pain']);
   const [symptomDesc, setSymptomDesc] = useState('');
   const [isDispatching, setIsDispatching] = useState(false);
 
-  // Cancellation modal & notification state
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [emergencyToCancel, setEmergencyToCancel] = useState(null);
   const [isCancellingSos, setIsCancellingSos] = useState(false);
   const [cancelError, setCancelError] = useState(null);
   const [cancellationNotification, setCancellationNotification] = useState(null);
+
+  const [simulating, setSimulating] = useState(false);
+  const [simStep, setSimStep] = useState('');
+  const [vitalFeedback, setVitalFeedback] = useState(null);
+
+  const [vitalForm, setVitalForm] = useState({
+    heart_rate: '',
+    spO2: '',
+    bp_systolic: '',
+    bp_diastolic: '',
+    temperature: '',
+    respiratory_rate: '',
+    glucose: '',
+  });
 
   const handleOpenCancelModal = (sos) => {
     setEmergencyToCancel(sos || activeSos);
@@ -194,149 +289,24 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         setEmergencyToCancel(null);
         setCancellationNotification({
           type: 'success',
-          message: `Emergency SOS-${targetSos.id} was successfully cancelled.`
+          message: `Emergency SOS-${targetSos.id} was successfully cancelled.`,
         });
         refresh();
       } else {
-        const msg = res.data?.message || 'Failed to cancel emergency request. Emergency remains active.';
-        setCancelError(msg);
+        setCancelError(
+          res.data?.message || 'Failed to cancel emergency request. Emergency remains active.'
+        );
       }
     } catch (err) {
-      const msg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to cancel emergency request. Emergency remains active.';
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        'Failed to cancel emergency request. Emergency remains active.';
       setCancelError(msg);
     } finally {
       setIsCancellingSos(false);
     }
-  };
-
-  // Simulation mode
-  const [simulating, setSimulating] = useState(false);
-  const [simStep, setSimStep] = useState('');
-
-  // Vital entry form
-  const [vitalForm, setVitalForm] = useState({
-    heart_rate: 78,
-    spO2: 98,
-    bp_systolic: 120,
-    bp_diastolic: 80,
-    temperature: 36.7
-  });
-
-  // Med-AI Chat Advisor state
-  const messagesEndRef = useRef(null);
-  const [chatInput, setChatInput] = useState('');
-  const [isAiTyping, setIsAiTyping] = useState(false);
-  const [chatMessages, setChatMessages] = useState([
-    {
-      id: 'init-1',
-      sender: 'AI',
-      text: `Hello ${user?.fullName?.split(' ')[0] || 'Patient'}. I am your VitalGuard Med-AI clinical advisor. I continuously analyze your live telemetry (Heart Rate: ${latestVital?.heartRate ?? 78} BPM, SpO2: ${latestVital?.spo2 ?? 98}%, Temp: ${latestVital?.temperature ?? 36.7}°C). How are you feeling today, or what symptoms would you like to discuss?`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      urgent: false
-    }
-  ]);
-
-  useEffect(() => {
-    if (activeTab === 'chat' && typeof messagesEndRef.current?.scrollIntoView === 'function') {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [chatMessages, isAiTyping, activeTab]);
-
-  const handleSendChat = (overrideText = null) => {
-    const textToSend = typeof overrideText === 'string' ? overrideText : chatInput;
-    if (!textToSend.trim()) return;
-
-    const userMsg = {
-      id: `usr-${Date.now()}`,
-      sender: 'User',
-      text: textToSend.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      urgent: false
-    };
-
-    setChatMessages(prev => [...prev, userMsg]);
-    if (!overrideText) setChatInput('');
-    setIsAiTyping(true);
-
-    const lower = textToSend.toLowerCase();
-    const hr = latestVital?.heartRate ?? 78;
-    const spo2 = latestVital?.spo2 ?? 98;
-    const temp = latestVital?.temperature ?? 36.7;
-
-    setTimeout(() => {
-      let aiText = '';
-      let isUrgent = false;
-
-      // Clinical triage heuristics
-      if (
-        lower.includes('chest') ||
-        lower.includes('crush') ||
-        lower.includes('heart attack') ||
-        lower.includes('tightness') ||
-        hr > 120 ||
-        spo2 < 90
-      ) {
-        isUrgent = true;
-        aiText = `🚨 URGENT CLINICAL ALERT: Symptoms matching acute cardiac distress or severe vital instability detected. Your current telemetry displays HR: ${hr} BPM and SpO2: ${spo2}%. Chest pain and rapid arrhythmias require immediate intervention. Do not attempt to drive yourself. Press the EMERGENCY SOS button below immediately to dispatch the nearest emergency unit.`;
-      } else if (
-        lower.includes('palpitation') ||
-        lower.includes('pulse') ||
-        lower.includes('tachycardia') ||
-        lower.includes('racing') ||
-        hr > 100
-      ) {
-        aiText = `💓 Cardiac Telemetry Evaluation: Your recorded heart rate is currently ${hr} BPM. Resting pulse above 100 BPM (tachycardia) can be caused by dehydration, anxiety, caffeine, or an arrhythmia. Sit in a comfortable position, take slow diaphragmatic breaths, and drink water. If you feel lightheaded, nauseous, or feel chest heaviness, trigger the SOS dispatcher right away.`;
-      } else if (
-        lower.includes('breath') ||
-        lower.includes('oxygen') ||
-        lower.includes('spo2') ||
-        lower.includes('wheez') ||
-        lower.includes('dyspnea')
-      ) {
-        if (spo2 < 94) {
-          isUrgent = true;
-          aiText = `🫁 Respiratory Warning: Your oxygen saturation is currently ${spo2}% (Normal baseline is ≥ 95%). Oxygen levels below 94% indicate compromised gas exchange. Please sit upright, loosen any restrictive clothing, and seek urgent clinical assistance if you struggle to speak full sentences.`;
-        } else {
-          aiText = `🫁 Respiratory Evaluation: Your current SpO2 is nominal at ${spo2}%. Normal arterial oxygen saturation remains between 95% and 100%. If shortness of breath persists despite nominal oxygenation, it may be related to bronchospasm, hyperventilation, or anxiety. Keep monitoring your vitals.`;
-        }
-      } else if (
-        lower.includes('fever') ||
-        lower.includes('temperature') ||
-        lower.includes('chills') ||
-        temp > 38.0
-      ) {
-        aiText = `🌡️ Thermal Telemetry Evaluation: Recorded body temperature is ${temp}°C. ${temp >= 38.0 ? 'A temperature above 38.0°C denotes an active pyrexic response (fever).' : 'Your temperature is currently within safe limits.'} Stay well-hydrated, monitor for stiff neck or severe headache, and log new vitals every 30 minutes to track progression.`;
-      } else if (
-        lower.includes('baseline') ||
-        lower.includes('anomaly') ||
-        lower.includes('deviation') ||
-        lower.includes('monitor')
-      ) {
-        const blHrMin = Math.round(aiBaseline?.normalHeartRateMin || 60);
-        const blHrMax = Math.round(aiBaseline?.normalHeartRateMax || 100);
-        const blSpo2 = Math.round(aiBaseline?.normalSpo2Min || 95);
-        aiText = `📊 Personalized Baseline Analysis: Your historical baseline thresholds are established as: Normal HR: ${blHrMin}-${blHrMax} BPM, SpO2 floor: ≥ ${blSpo2}%, Temperature: ${(aiBaseline?.normalTemperatureMin || 36.0).toFixed(1)}-${(aiBaseline?.normalTemperatureMax || 37.5).toFixed(1)}°C. Your current readings are within ${hr >= blHrMin && hr <= blHrMax ? 'stable physiological parameters' : 'anomalous deviation'}. Unified Risk Score: ${aiAssessment?.riskScore || 14}/100.`;
-      } else if (
-        lower.includes('sos') ||
-        lower.includes('emergency') ||
-        lower.includes('when should i')
-      ) {
-        aiText = `🚑 VitalGuard Emergency Protocol: Trigger Emergency SOS immediately if you experience: 1) Crushing or squeezing chest pain, 2) Sudden weakness, speech difficulty, or facial drooping, 3) Acute shortness of breath, 4) Heart rate exceeding 130 BPM at rest, 5) Unexplained loss of consciousness. VitalGuard automatically alerts the nearest emergency department and coordinates live ambulance dispatch.`;
-      } else {
-        aiText = `VitalGuard Med-AI Clinical Assessment: I have logged your inquiry ("${textToSend}"). Current vital parameters (HR: ${hr} BPM, SpO2: ${spo2}%, Temp: ${temp}°C) indicate ${aiAssessment?.severity === 'CRITICAL' ? 'CRITICAL INSTABILITY' : 'a stable clinical profile'}. Please remember that this is an AI-assisted triage companion and not a formal medical diagnosis. If you feel sudden discomfort, utilize the Emergency SOS trigger at any moment.`;
-      }
-
-      const aiMsg = {
-        id: `ai-${Date.now()}`,
-        sender: 'AI',
-        text: aiText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        urgent: isUrgent
-      };
-
-      setChatMessages(prev => [...prev, aiMsg]);
-      setIsAiTyping(false);
-    }, 600);
   };
 
   const getGreeting = () => {
@@ -347,8 +317,8 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
   };
 
   const handleSymptomToggle = (symptom) => {
-    setSymptomList(prev =>
-      prev.includes(symptom) ? prev.filter(s => s !== symptom) : [...prev, symptom]
+    setSymptomList((prev) =>
+      prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]
     );
   };
 
@@ -363,7 +333,7 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         alert_message: symptomList.join(', '),
         description: symptomDesc,
         symptoms: symptomList,
-        location: { lat, lng }
+        location: { lat, lng },
       });
       setIsConfirmModalOpen(false);
       switchTab('emergency');
@@ -376,15 +346,13 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
   };
 
   const confirmAndDispatchSos = async () => {
-    let lat = user?.latitude || 12.9716;
-    let lng = user?.longitude || 77.5946;
+    const lat = user?.latitude || 12.9716;
+    const lng = user?.longitude || 77.5946;
 
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
-          lat = pos.coords.latitude;
-          lng = pos.coords.longitude;
-          await executeSosTrigger(lat, lng);
+          await executeSosTrigger(pos.coords.latitude, pos.coords.longitude);
         },
         async () => {
           await executeSosTrigger(lat, lng);
@@ -405,29 +373,29 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         spO2: 98,
         temperature: 36.6,
         latitude: user?.latitude || 12.9716,
-        longitude: user?.longitude || 77.5946
+        longitude: user?.longitude || 77.5946,
       });
       refresh();
 
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, 1500));
       setSimStep('Step 2: Detecting elevated cardiac anomalies...');
       await API.post('/vitals', {
         heart_rate: 104,
         spO2: 90,
         temperature: 37.9,
         latitude: user?.latitude || 12.9716,
-        longitude: user?.longitude || 77.5946
+        longitude: user?.longitude || 77.5946,
       });
       refresh();
 
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, 1500));
       setSimStep('Step 3: Critical tachycardia crash detected. Triggering automated SOS dispatch...');
       await API.post('/vitals', {
         heart_rate: 145,
         spO2: 82,
         temperature: 39.8,
         latitude: user?.latitude || 12.9716,
-        longitude: user?.longitude || 77.5946
+        longitude: user?.longitude || 77.5946,
       });
       refresh();
 
@@ -446,21 +414,44 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
 
   const postVital = async (e) => {
     e.preventDefault();
-    try {
-      await API.post('/vitals', {
-        ...vitalForm,
-        latitude: user?.latitude || 12.9716,
-        longitude: user?.longitude || 77.5946
+    setVitalFeedback(null);
+    if (vitalForm.heart_rate === '' || vitalForm.spO2 === '' || vitalForm.temperature === '') {
+      setVitalFeedback({
+        type: 'error',
+        text: 'Please enter Heart Rate, SpO2, and Temperature.',
       });
-      alert('Vitals logged successfully.');
+      return;
+    }
+    try {
+      const payload = {
+        heart_rate: Number(vitalForm.heart_rate),
+        spO2: Number(vitalForm.spO2),
+        temperature: Number(vitalForm.temperature),
+        latitude: user?.latitude || 12.9716,
+        longitude: user?.longitude || 77.5946,
+      };
+      if (vitalForm.bp_systolic !== '' && vitalForm.bp_systolic != null) {
+        payload.bp_systolic = Number(vitalForm.bp_systolic);
+      }
+      if (vitalForm.bp_diastolic !== '' && vitalForm.bp_diastolic != null) {
+        payload.bp_diastolic = Number(vitalForm.bp_diastolic);
+      }
+      if (vitalForm.respiratory_rate !== '' && vitalForm.respiratory_rate != null) {
+        payload.respiratory_rate = Number(vitalForm.respiratory_rate);
+      }
+      if (vitalForm.glucose !== '' && vitalForm.glucose != null) {
+        payload.glucose = Number(vitalForm.glucose);
+      }
+      await API.post('/vitals', payload);
+      setVitalFeedback({ type: 'success', text: 'Vitals logged and AI telemetry updated.' });
       refresh();
     } catch {
-      alert('Failed to log vitals.');
+      setVitalFeedback({ type: 'error', text: 'Failed to log vitals.' });
     }
   };
 
   const getVitalStatus = (name, val) => {
-    if (val == null) return 'normal';
+    if (val == null) return 'nodata';
     if (name === 'hr') {
       if (val > 120 || val < 50) return 'critical';
       if (val > 100 || val < 60) return 'warning';
@@ -479,675 +470,953 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
     return 'normal';
   };
 
-  // Render Overview View (Section 3 + Med-AI Health Monitor)
   const renderOverviewTab = () => {
-    const riskScore = aiAssessment?.riskScore ?? (trendAnalysis?.risk_score || 14);
-    const severity = aiAssessment?.severity || (riskScore > 75 ? 'CRITICAL' : riskScore > 50 ? 'HIGH' : riskScore > 25 ? 'MODERATE' : 'LOW');
+    const riskScore = aiAssessment?.riskScore ?? trendAnalysis?.risk_score ?? null;
+    const severity =
+      aiAssessment?.severity ||
+      (riskScore == null
+        ? 'NO_DATA'
+        : riskScore > 75
+        ? 'CRITICAL'
+        : riskScore > 50
+        ? 'HIGH'
+        : riskScore > 25
+        ? 'MODERATE'
+        : 'LOW');
 
-    const getSeverityBadgeClass = (s) => {
-      switch (s) {
-        case 'CRITICAL': return 'badge-critical';
-        case 'HIGH': return 'badge-high';
-        case 'MODERATE': return 'badge-moderate';
-        default: return 'badge-low';
-      }
-    };
+    const healthScore = riskScore != null ? Math.max(0, Math.min(100, 100 - Math.round(riskScore))) : null;
+    const hrStatus = getVitalStatus('hr', latestVital?.heartRate ?? null);
+    const spo2Status = getVitalStatus('spo2', latestVital?.spo2 ?? null);
+    const tempStatus = getVitalStatus('temp', latestVital?.temperature ?? null);
 
-    const getGaugeColor = (s) => {
-      switch (s) {
-        case 'CRITICAL': return 'var(--color-critical)';
-        case 'HIGH': return 'var(--color-warning)';
-        case 'MODERATE': return '#eab308';
-        default: return 'var(--color-success)';
-      }
-    };
+    const hrSeries = vitalsHistory
+      .slice(0, 12)
+      .reverse()
+      .map((v) => v.heartRate)
+      .filter((v) => typeof v === 'number');
+    const spo2Series = vitalsHistory
+      .slice(0, 14)
+      .reverse()
+      .map((v) => v.spo2)
+      .filter((v) => typeof v === 'number');
+
+    const week = getWeekDays();
+
+    const aiHeadline = activeSos
+      ? 'Emergency response is live — stay calm while dispatch arrives.'
+      : severity === 'CRITICAL'
+      ? 'Critical vital anomaly detected — seek immediate assistance.'
+      : severity === 'HIGH'
+      ? 'Elevated readings detected — monitor closely or consult Med-AI.'
+      : severity === 'MODERATE'
+      ? 'Mild deviation noticed — rest, hydrate, and re-check vitals.'
+      : healthScore != null
+      ? 'Your condition is stable — all metrics are healthy.'
+      : 'Ready to monitor — record vitals or start a live simulation.';
+
+    const firstInsight = aiAssessment?.explanations
+      ? aiAssessment.explanations.split('; ')[0]
+      : 'Continuous AI risk fusion evaluates your heart rate, SpO2, and temperature in real time.';
+
+    const baselineProgress =
+      aiBaseline?.normalSpo2Min != null
+        ? Math.min(100, Math.max(20, Math.round(aiBaseline.normalSpo2Min)))
+        : latestVital?.spo2 != null
+        ? Math.min(100, Math.max(20, Math.round(latestVital.spo2)))
+        : 0;
 
     return (
-      <div>
-        {/* Top section - Section 3 */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 'var(--space-4)',
-          marginBottom: 'var(--space-6)'
-        }}>
+      <div className="space-y-4">
+        {/* Greeting + Mini Date Strip (Reference 2 Top Row) */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 px-1">
           <div>
-            <h2 style={{
-              fontSize: 'var(--font-size-3xl)',
-              fontWeight: 'var(--font-weight-extrabold)',
-              color: 'var(--color-gray-900)',
-              marginBottom: '4px'
-            }}>
+            <h1 className="font-display text-3xl sm:text-[40px] font-medium tracking-[-0.03em] text-slate-900 leading-[1.08]">
               {getGreeting()}, {user?.fullName?.split(' ')[0] || 'Patient'}
-            </h2>
-            <p style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-gray-500)' }}>
-              Your health and emergency care, all in one place.
-            </p>
-          </div>
-
-          <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => switchTab('tracking')}
-              className="btn btn-secondary btn-sm"
-              style={{ fontWeight: 700 }}
-              title="Open Live GPS Route Tracking"
-            >
-              🧭 Live Route Tracking
-            </button>
-            <button
-              onClick={() => switchTab('chat')}
-              className="btn btn-primary btn-sm"
-              title="Open Med-AI Chat Advisor"
-            >
-              🤖 Consult Med-AI Advisor
-            </button>
-            <button
-              onClick={startSimulation}
-              disabled={simulating || activeSos}
-              className="btn btn-secondary btn-sm"
-              title="Simulate critical triage telemetry"
-            >
-              ⚡ {simulating ? 'Simulating...' : 'Test Emergency Simulation'}
-            </button>
-          </div>
-        </div>
-
-        {/* Simulator active alert */}
-        {simulating && (
-          <div style={{
-            background: 'var(--color-secondary-bg)',
-            border: '1px solid var(--color-secondary-border)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '12px 16px',
-            marginBottom: 'var(--space-5)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px'
-          }}>
-            <span style={{ fontSize: '20px' }}>⚡</span>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--color-secondary)' }}>
-                Simulation Mode Active
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--color-gray-600)' }}>
-                {simStep}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Active Emergency Notification Banner if SOS is live */}
-        {activeSos && (
-          <div style={{ marginBottom: 'var(--space-6)' }}>
-            <EmergencyAlert
-              emergency={activeSos}
-              onView={() => switchTab('emergency')}
-              onCancel={() => handleOpenCancelModal(activeSos)}
-              role="patient"
-              isAccepted={true}
-            />
-          </div>
-        )}
-
-        {/* Section 3 Cards: Heart Rate, SpO2, Temperature, AI Risk Score */}
-        <div style={{ marginBottom: 'var(--space-6)' }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 'var(--space-4)'
-          }}>
-            <VitalCard
-              type="hr"
-              label="Heart Rate"
-              value={latestVital?.heartRate ?? 78}
-              unit="BPM"
-              icon="❤️"
-              status={getVitalStatus('hr', latestVital?.heartRate ?? 78)}
-            />
-
-            <VitalCard
-              type="spo2"
-              label="SpO2"
-              value={latestVital?.spo2 ?? 98}
-              unit="%"
-              icon="🫁"
-              status={getVitalStatus('spo2', latestVital?.spo2 ?? 98)}
-            />
-
-            <VitalCard
-              type="temp"
-              label="Temperature"
-              value={latestVital?.temperature ?? 36.7}
-              unit="°C"
-              icon="🌡️"
-              status={getVitalStatus('temp', latestVital?.temperature ?? 36.7)}
-            />
-
-            <VitalCard
-              type="risk"
-              label="AI Risk Score"
-              value={riskScore}
-              unit="/100"
-              icon="🤖"
-              status={severity === 'CRITICAL' ? 'critical' : severity === 'HIGH' ? 'warning' : 'normal'}
-            />
-          </div>
-        </div>
-
-        {/* Visually Prominent Emergency Action - Section 3 */}
-        {!activeSos && (
-          <div style={{ marginBottom: 'var(--space-8)' }}>
-            <button
-              onClick={handleEmergencyClick}
-              className="btn-emergency-hero"
-              aria-label="Request immediate medical assistance"
-            >
-              <div className="btn-emergency-hero-title">
-                <span>🚨</span>
-                <span>EMERGENCY SOS</span>
-              </div>
-              <div className="btn-emergency-hero-subtitle">
-                Request immediate medical assistance & hospital dispatch
-              </div>
-            </button>
-          </div>
-        )}
-
-        {/* 2-Column Section: Med-AI Predictive Health Monitor & Vital Intake Registry */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-          gap: 'var(--space-5)',
-          marginBottom: 'var(--space-6)'
-        }}>
-          {/* Med-AI Health Monitor Card */}
-          <div className="med-ai-monitor-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '20px' }}>🧠</span>
-                <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>
-                  Med-AI Predictive Health Monitor
-                </h3>
-              </div>
-              <span className={`badge ${getSeverityBadgeClass(severity)}`}>
-                {severity}
+            </h1>
+            <p className="text-sm text-slate-500 mt-1.5 flex flex-wrap items-center gap-2">
+              <span>
+                {healthScore != null
+                  ? `Wellness index is at ${healthScore}% today`
+                  : 'Your serene biometric & emergency command hub'}
               </span>
-            </div>
-
-            {/* Unified Risk Fusion Gauge */}
-            <div className="med-ai-gauge-container">
-              <div className="med-ai-gauge-header">
-                <span style={{ color: 'var(--color-gray-600)' }}>Unified Risk Fusion</span>
-                <span style={{ color: getGaugeColor(severity) }}>
-                  {riskScore} / 100
-                </span>
-              </div>
-              <div className="med-ai-gauge-track">
-                <div
-                  className="med-ai-gauge-bar"
-                  style={{
-                    width: `${Math.min(100, Math.max(5, riskScore))}%`,
-                    background: getGaugeColor(severity)
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Personalized Baseline Vitals & Deterioration Metrics */}
-            <div className="med-ai-metric-grid">
-              <div className="med-ai-metric-item">
-                <span className="med-ai-metric-label">Deterioration Prob</span>
-                <span className="med-ai-metric-value" style={{ color: aiAssessment?.deteriorationProbability > 0.3 ? 'var(--color-critical)' : 'inherit' }}>
-                  {aiAssessment?.deteriorationProbability ? (aiAssessment.deteriorationProbability * 100).toFixed(0) : '4'}%
-                </span>
-              </div>
-
-              <div className="med-ai-metric-item">
-                <span className="med-ai-metric-label">Anomaly Dev Score</span>
-                <span className="med-ai-metric-value" style={{ color: (aiAssessment?.anomalyScore || 0) > 30 ? 'var(--color-critical)' : 'inherit' }}>
-                  {aiAssessment?.anomalyScore ?? 0} / 100
-                </span>
-              </div>
-
-              <div className="med-ai-metric-item">
-                <span className="med-ai-metric-label">Baseline HR Range</span>
-                <span className="med-ai-metric-value">
-                  {Math.round(aiBaseline?.normalHeartRateMin || 60)} - {Math.round(aiBaseline?.normalHeartRateMax || 100)} BPM
-                </span>
-              </div>
-
-              <div className="med-ai-metric-item">
-                <span className="med-ai-metric-label">SpO2 Threshold</span>
-                <span className="med-ai-metric-value">
-                  &ge; {Math.round(aiBaseline?.normalSpo2Min || 95)}%
-                </span>
-              </div>
-            </div>
-
-            {/* Clinical Explanations & Insights */}
-            <div style={{ borderTop: '1px solid var(--color-gray-200)', paddingTop: '12px' }}>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-gray-500)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                AI Predictive Clinical Insights
-              </div>
-              {aiAssessment?.explanations ? (
-                <ul style={{ paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px', margin: 0, fontSize: '13px' }}>
-                  {aiAssessment.explanations.split('; ').map((item, idx) => (
-                    <li key={idx} style={{ color: item.includes('offline') || item.includes('differ') || item.includes('exceed') ? 'var(--color-critical)' : 'var(--color-gray-700)' }}>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div style={{ fontSize: '13px', color: 'var(--color-success)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>✓</span>
-                  <span>Continuous vitals telemetry aligns with nominal baseline parameters.</span>
-                </div>
+              <span className="text-slate-300">·</span>
+              <span className="font-mono text-xs text-slate-500">
+                ID {user?.uid || 'Unregistered'} · {user?.bloodGroup || 'O+'}
+              </span>
+              {vitalsResetIn && (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/75 border border-slate-200/80 text-[10px] font-mono text-slate-500"
+                    title="Sensor & simulation data automatically resets to No Data every 5 minutes"
+                  >
+                    <Clock className="w-2.5 h-2.5 text-emerald-600" />
+                    <span>Resets in {vitalsResetIn}</span>
+                  </span>
+                </>
               )}
-            </div>
-
-            {/* Action Bar */}
-            <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
-              <button
-                onClick={() => switchTab('chat')}
-                className="btn btn-secondary btn-sm w-full"
-              >
-                🤖 Consult Med-AI Chat Advisor
-              </button>
-            </div>
-
-            <p style={{ fontSize: '10px', color: 'var(--color-gray-400)', fontStyle: 'italic', margin: 0 }}>
-              AI-assisted clinical triage support. Prototype model — does not substitute emergency medical diagnosis.
             </p>
           </div>
 
-          {/* Log Vitals Card */}
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <span>✍️</span>
-                <span>Log Current Vitals</span>
-              </h3>
-              <span style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>Personal record</span>
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Minimalist Date Strip */}
+            <div className="hidden sm:flex items-center gap-3 px-4 py-2 rounded-full bg-white/60 backdrop-blur-md border border-white/80 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.2)]">
+              <span className="text-xs font-medium text-slate-400 pr-2 border-r border-slate-200/80">
+                {week.monthLabel}
+              </span>
+              <div className="flex items-center gap-3">
+                {week.days.map((d) => (
+                  <div
+                    key={d.key}
+                    className={`flex flex-col items-center px-2 py-0.5 rounded-xl transition-colors ${
+                      d.isToday ? 'text-slate-900' : 'text-slate-400'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={`text-sm tabular-nums ${
+                          d.isToday ? 'font-bold text-slate-900' : 'font-normal'
+                        }`}
+                      >
+                        {d.dayNum}
+                      </span>
+                      {d.hasDot && (
+                        <span
+                          className={`w-1 h-1 rounded-full ${
+                            d.isToday ? 'bg-rose-500' : 'bg-indigo-300'
+                          }`}
+                        />
+                      )}
+                    </div>
+                    <span className="text-[10px] font-medium leading-tight">{d.dayName}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="card-content">
-              <form onSubmit={postVital} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
-                <div className="form-group">
-                  <label className="form-label">Heart Rate (BPM)</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    value={vitalForm.heart_rate}
-                    onChange={e => setVitalForm(p => ({ ...p, heart_rate: parseInt(e.target.value) || 0 }))}
-                  />
-                </div>
 
-                <div className="form-group">
-                  <label className="form-label">SpO2 (%)</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    value={vitalForm.spO2}
-                    onChange={e => setVitalForm(p => ({ ...p, spO2: parseInt(e.target.value) || 0 }))}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Temp (°C)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    className="form-input"
-                    value={vitalForm.temperature}
-                    onChange={e => setVitalForm(p => ({ ...p, temperature: parseFloat(e.target.value) || 0 }))}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">BP Systolic</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    value={vitalForm.bp_systolic}
-                    onChange={e => setVitalForm(p => ({ ...p, bp_systolic: parseInt(e.target.value) || 0 }))}
-                  />
-                </div>
-
-                <div style={{ gridColumn: '1 / -1', marginTop: '4px' }}>
-                  <button type="submit" className="btn btn-primary w-full">
-                    💾 Record Vitals & Update AI Telemetry
-                  </button>
-                </div>
-              </form>
-            </div>
+            <button
+              type="button"
+              onClick={startSimulation}
+              disabled={simulating || Boolean(activeSos)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/85 hover:bg-white border border-white text-xs font-semibold text-slate-800 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.25)] transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              <span>{simulating ? 'Simulating...' : 'Test Emergency Simulation'}</span>
+            </button>
           </div>
         </div>
 
-        {/* Live Route Tracking Quick Access Banner */}
-        <div style={{
-          marginTop: 'var(--space-6)',
-          background: 'linear-gradient(135deg, #0B1F3A 0%, #1E3A8A 100%)',
-          borderRadius: 'var(--radius-xl, 16px)',
-          padding: 'var(--space-5, 20px) var(--space-6, 24px)',
-          color: '#FFFFFF',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 'var(--space-4, 16px)',
-          boxShadow: '0 4px 20px rgba(11, 31, 58, 0.25)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '50%',
-              background: 'rgba(255, 255, 255, 0.12)',
-              border: '1.5px solid rgba(255, 255, 255, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '24px'
-            }}>
-              🧭
-            </div>
+        {/* Simulation Active Banner */}
+        {simulating && (
+          <div className="px-5 py-3.5 rounded-2xl bg-indigo-50/90 backdrop-blur-md border border-indigo-200/80 flex items-center gap-3 shadow-xs">
+            <Zap className="w-4 h-4 text-indigo-600 shrink-0 animate-pulse" />
             <div>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#FFFFFF' }}>
-                Live GPS Route & Movement Tracking
-              </h3>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#93C5FD' }}>
-                Track your real-time GPS movement, route breadcrumbs and navigate to emergency medical centers.
+              <p className="text-xs font-bold text-indigo-950">Simulation Mode Active</p>
+              <p className="text-xs text-indigo-700">{simStep}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Active Emergency Banner */}
+        {activeSos && (
+          <EmergencyAlert
+            emergency={activeSos}
+            onView={() => switchTab('emergency')}
+            onCancel={() => handleOpenCancelModal(activeSos)}
+            role="patient"
+            isAccepted={true}
+          />
+        )}
+
+        {/* Always-Visible Prominent Emergency SOS Action Bar (Above the Fold) */}
+        {!activeSos && (
+          <button
+            type="button"
+            onClick={handleEmergencyClick}
+            aria-label="Request immediate medical assistance"
+            className="w-full group flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 px-5 sm:px-6 py-4 rounded-[26px] text-white shadow-[0_18px_38px_-14px_rgba(225,29,72,0.62)] hover:shadow-[0_22px_44px_-12px_rgba(225,29,72,0.72)] transition-all cursor-pointer"
+            style={{
+              background: 'linear-gradient(110deg, #DC2626 0%, #E11D48 52%, #BE123C 100%)',
+            }}
+          >
+            <div className="flex items-center gap-4">
+              <span className="relative w-12 h-12 rounded-2xl bg-white/18 border border-white/25 flex items-center justify-center shrink-0">
+                <span className="absolute inset-0 rounded-2xl bg-white/25 animate-ping opacity-30" />
+                <ShieldAlert className="w-6 h-6 relative z-10" />
+              </span>
+              <div className="text-left">
+                <span className="block font-display text-lg sm:text-xl font-bold tracking-tight leading-tight">
+                  EMERGENCY SOS
+                </span>
+                <span className="block text-xs sm:text-[13px] text-rose-100 mt-0.5">
+                  Tap for immediate hospital, doctor &amp; ambulance dispatch
+                </span>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-rose-700 font-display text-xs sm:text-sm font-bold tracking-wide shadow-sm group-hover:scale-[1.03] transition-transform whitespace-nowrap">
+              <span>TRIGGER SOS</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </span>
+          </button>
+        )}
+
+        {/* Hero Stage: Radial Health Orb (Ref 1) + 2x2 Bento Grid (Ref 2) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          {/* Left Hero Column — Radial Body Health Score + Calm Editorial AI Summary */}
+          <div className="lg:col-span-5 flex flex-col items-center lg:items-start justify-between py-1 px-2 space-y-4">
+            <div className="w-full flex justify-center">
+              <HealthScoreOrb
+                healthScore={healthScore}
+                severity={severity}
+                hrValue={latestVital?.heartRate ?? null}
+                spo2Value={latestVital?.spo2 ?? null}
+                tempValue={latestVital?.temperature ?? null}
+              />
+            </div>
+
+            <div className="w-full space-y-1 text-center lg:text-left">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                AI Suggested
+              </p>
+              <p className="font-display text-xl sm:text-2xl font-normal tracking-[-0.02em] text-slate-900 leading-snug">
+                {aiHeadline}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => switchTab('tracking')}
-            className="btn btn-primary"
-            style={{
-              background: '#0D9488',
-              borderColor: '#14B8A6',
-              fontWeight: 800,
-              padding: '10px 20px',
-              borderRadius: 'var(--radius-lg, 10px)'
-            }}
-          >
-            ▶ Start Live Route Tracking
-          </button>
+
+          {/* Right Column — Crisp 2x2 Bento Grid (Ref 2) */}
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Card 1: AI Insight Dusk Gradient Hero Card (Ref 2 Top-Left) */}
+            <div
+              className="relative rounded-[28px] p-5 text-white overflow-hidden flex flex-col justify-between min-h-[176px] shadow-[0_18px_40px_-22px_rgba(30,41,59,0.45)]"
+              style={{
+                background:
+                  'linear-gradient(135deg, #4E6B8A 0%, #8695A3 42%, #C9A996 100%)',
+              }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center">
+                  <Sparkles className="w-4.5 h-4.5 text-white" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchTab('chat')}
+                  aria-label="Open Med-AI Advisor"
+                  className="w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center hover:scale-105 transition-transform shadow-sm cursor-pointer"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-base font-semibold tracking-tight leading-tight">
+                    Med-AI Predictive Health Monitor
+                  </h3>
+                  <StatusBadge status={severity} size="sm" />
+                </div>
+                <p className="text-[11px] font-medium text-white/80 flex items-center gap-1.5">
+                  <span>Unified Risk Fusion</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono font-semibold text-white">
+                    {riskScore != null ? `${riskScore} / 100` : '-- / 100'}
+                  </span>
+                </p>
+                <p className="text-xs text-white/95 leading-relaxed line-clamp-2 pt-1">
+                  {firstInsight}
+                </p>
+              </div>
+
+              <div className="mt-3 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] font-medium text-white/90">
+                <span>
+                  Deterioration:{' '}
+                  <strong className="font-mono">
+                    {aiAssessment?.deteriorationProbability != null
+                      ? `${(aiAssessment.deteriorationProbability * 100).toFixed(0)}%`
+                      : '--'}
+                  </strong>
+                </span>
+                <span>
+                  Anomaly:{' '}
+                  <strong className="font-mono">
+                    {aiAssessment?.anomalyScore != null ? `${aiAssessment.anomalyScore}/100` : '--'}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Card 2: Heart Rate (White Bento + Sparkline) */}
+            <div className="rounded-[28px] p-5 bg-white/88 backdrop-blur-xl border border-white shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] flex flex-col justify-between min-h-[176px]">
+              <div className="flex items-start justify-between">
+                <div className="w-10 h-10 rounded-full bg-slate-100/90 border border-slate-200/70 flex items-center justify-center text-slate-700">
+                  <HeartPulse className="w-4.5 h-4.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={scrollToLogVitals}
+                  aria-label="Log Heart Rate"
+                  className="w-9 h-9 rounded-full bg-[#0B0E14] text-white flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="mt-4">
+                <h3 className="font-display text-base font-medium text-slate-900">Heart Rate</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {hrStatus === 'critical'
+                    ? 'Critical deviation'
+                    : hrStatus === 'warning'
+                    ? 'Elevated pulse'
+                    : hrStatus === 'nodata'
+                    ? 'Awaiting reading'
+                    : 'Resting · normal'}
+                </p>
+              </div>
+
+              <div className="mt-3 flex items-end justify-between gap-3">
+                <div className="flex items-baseline gap-1 shrink-0">
+                  <span className="font-display text-[38px] font-light tracking-[-0.03em] leading-none text-slate-900 tabular-nums">
+                    {latestVital?.heartRate != null ? latestVital.heartRate : '--'}
+                  </span>
+                  <span className="text-xs text-slate-400 font-medium">bpm</span>
+                </div>
+                <div className="flex-1 max-w-[140px]">
+                  <HeartRateSparkline values={hrSeries} status={hrStatus} />
+                </div>
+              </div>
+            </div>
+
+            {/* Card 3: Blood Oxygen SpO2 (White Bento + Pulse Bars) */}
+            <div className="rounded-[28px] p-5 bg-white/88 backdrop-blur-xl border border-white shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] flex flex-col justify-between min-h-[176px]">
+              <div className="flex items-start justify-between">
+                <div className="w-10 h-10 rounded-full bg-slate-100/90 border border-slate-200/70 flex items-center justify-center text-slate-700">
+                  <Wind className="w-4.5 h-4.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={scrollToLogVitals}
+                  aria-label="Log SpO2"
+                  className="w-9 h-9 rounded-full bg-[#0B0E14] text-white flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="mt-4">
+                <h3 className="font-display text-base font-medium text-slate-900">Blood Oxygen</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {spo2Status === 'critical'
+                    ? 'Low saturation'
+                    : spo2Status === 'warning'
+                    ? 'Below target'
+                    : spo2Status === 'nodata'
+                    ? 'Awaiting reading'
+                    : 'SpO2 · optimal'}
+                </p>
+              </div>
+
+              <div className="mt-3 flex items-end justify-between gap-3">
+                <div className="flex items-baseline gap-1 shrink-0">
+                  <span className="font-display text-[38px] font-light tracking-[-0.03em] leading-none text-slate-900 tabular-nums">
+                    {latestVital?.spo2 != null ? latestVital.spo2 : '--'}
+                  </span>
+                  <span className="text-xs text-slate-400 font-medium">%</span>
+                </div>
+                <div className="flex-1 max-w-[135px]">
+                  <Spo2PulseBars values={spo2Series} status={spo2Status} />
+                </div>
+              </div>
+            </div>
+
+            {/* Card 4: Temperature (White Bento + 5-Step Dot Scale) */}
+            <div className="rounded-[28px] p-5 bg-white/88 backdrop-blur-xl border border-white shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] flex flex-col justify-between min-h-[176px]">
+              <div className="flex items-start justify-between">
+                <div className="w-10 h-10 rounded-full bg-slate-100/90 border border-slate-200/70 flex items-center justify-center text-slate-700">
+                  <Thermometer className="w-4.5 h-4.5" />
+                </div>
+                <button
+                  type="button"
+                  onClick={scrollToLogVitals}
+                  aria-label="Log Temperature"
+                  className="w-9 h-9 rounded-full bg-[#0B0E14] text-white flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="mt-4">
+                <h3 className="font-display text-base font-medium text-slate-900">Temperature</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {tempStatus === 'critical'
+                    ? 'Thermal anomaly'
+                    : tempStatus === 'warning'
+                    ? 'Slightly elevated'
+                    : tempStatus === 'nodata'
+                    ? 'Awaiting reading'
+                    : 'Ready · balanced'}
+                </p>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <div className="flex items-baseline gap-1 shrink-0">
+                  <span className="font-display text-[38px] font-light tracking-[-0.03em] leading-none text-slate-900 tabular-nums">
+                    {latestVital?.temperature != null ? latestVital.temperature : '--'}
+                  </span>
+                  <span className="text-xs text-slate-400 font-medium">°C</span>
+                </div>
+                <TempScaleDots value={latestVital?.temperature ?? null} status={tempStatus} />
+              </div>
+            </div>
+          </div>
         </div>
+
+        {/* High-Contrast Obsidian Telemetry Dock (Reference 2 Dark Bottom Section) */}
+        <section
+          className="relative rounded-[32px] bg-[#0B0D10] text-white p-5 sm:p-7 shadow-[0_30px_70px_-30px_rgba(11,13,16,0.6)] overflow-hidden"
+          aria-label="Telemetry & Quick Command Dock"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Dark Glass Card 1: Personal Baseline */}
+            <div
+              className="rounded-[24px] p-5 border border-white/12 flex flex-col justify-between min-h-[195px]"
+              style={{
+                background:
+                  'linear-gradient(155deg, rgba(105,143,140,0.34) 0%, rgba(25,35,38,0.65) 100%)',
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
+                  <HeartPulse className="w-4.5 h-4.5 text-teal-200" />
+                </div>
+                <div>
+                  <h4 className="font-display text-sm font-semibold text-white">
+                    Personal Baseline
+                  </h4>
+                  <p className="text-[11px] text-white/60">
+                    HR{' '}
+                    {aiBaseline?.normalHeartRateMin != null &&
+                    aiBaseline?.normalHeartRateMax != null
+                      ? `${Math.round(aiBaseline.normalHeartRateMin)}–${Math.round(
+                          aiBaseline.normalHeartRateMax
+                        )} bpm`
+                      : 'Awaiting calibration'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-end justify-between">
+                <div className="flex items-baseline gap-1">
+                  <span className="font-display text-[38px] font-light tracking-[-0.03em] leading-none tabular-nums">
+                    {baselineProgress || '--'}
+                  </span>
+                  <span className="text-xs text-white/60">%</span>
+                </div>
+                <div className="text-right text-[11px] text-white/65">
+                  <div>SpO2 Threshold</div>
+                  <div className="font-semibold text-white font-mono">
+                    {aiBaseline?.normalSpo2Min != null
+                      ? `≥ ${Math.round(aiBaseline.normalSpo2Min)}%`
+                      : '≥ 95%'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2">
+                <div className="h-2.5 rounded-full bg-white/12 p-0.5 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-teal-300 to-emerald-200 transition-all duration-500"
+                    style={{ width: `${baselineProgress}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-white/60">
+                  <span>Sensor {wsConnected ? 'Connected' : 'Standby'}</span>
+                  <button
+                    type="button"
+                    onClick={scrollToLogVitals}
+                    className="text-white/90 hover:text-white font-medium cursor-pointer"
+                  >
+                    Record Vitals →
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Dark Glass Card 2: AI Risk Fusion */}
+            <div
+              className="rounded-[24px] p-5 border border-white/12 flex flex-col justify-between min-h-[195px]"
+              style={{
+                background:
+                  'linear-gradient(155deg, rgba(132,148,96,0.36) 0%, rgba(28,33,22,0.68) 100%)',
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
+                  <Activity className="w-4.5 h-4.5 text-lime-200" />
+                </div>
+                <div>
+                  <h4 className="font-display text-sm font-semibold text-white">
+                    AI Risk &amp; Insights
+                  </h4>
+                  <p className="text-[11px] text-white/60">
+                    Med-AI pick · {severity === 'NO_DATA' ? 'Standby' : severity}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-end justify-between">
+                <div className="flex items-baseline gap-1">
+                  <span className="font-display text-[38px] font-light tracking-[-0.03em] leading-none tabular-nums">
+                    {healthScore != null ? healthScore : '--'}
+                  </span>
+                  <span className="text-xs text-white/60">%</span>
+                </div>
+                <div className="text-right text-[11px] text-white/65">
+                  <div>Target</div>
+                  <div className="font-semibold text-white font-mono">80%+</div>
+                </div>
+              </div>
+
+              <div className="mt-3 space-y-2">
+                <DarkTickScale score={healthScore ?? 0} optimal={80} />
+                <div className="flex items-center justify-between text-[11px] text-white/60">
+                  <span>Health score</span>
+                  <button
+                    type="button"
+                    onClick={() => switchTab('chat')}
+                    className="text-white/90 hover:text-white font-medium cursor-pointer"
+                  >
+                    Consult Med-AI Chat Advisor →
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Dark Glass Card 3: Live GPS & Dispatch Route */}
+            <div
+              className="rounded-[24px] p-5 border border-white/12 flex flex-col justify-between min-h-[195px]"
+              style={{
+                background:
+                  'linear-gradient(155deg, rgba(164,120,98,0.38) 0%, rgba(36,28,26,0.72) 100%)',
+              }}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center">
+                  <Navigation className="w-4.5 h-4.5 text-orange-200" />
+                </div>
+                <div>
+                  <h4 className="font-display text-sm font-semibold text-white">
+                    Live GPS Route
+                  </h4>
+                  <p className="text-[11px] text-white/60">
+                    {activeSos
+                      ? getWorkflowAmbulanceStatus(activeSos, trackingData)
+                      : 'Dispatch & hospital tracking'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-end justify-between">
+                <div className="flex items-baseline gap-1">
+                  <span className="font-display text-[30px] font-light tracking-[-0.02em] leading-none">
+                    {activeSos ? 'LIVE' : 'READY'}
+                  </span>
+                </div>
+                <div className="text-right text-[11px] text-white/65">
+                  <div>Hospital</div>
+                  <div className="font-semibold text-white truncate max-w-[125px]">
+                    {assignedHospital?.name || 'Auto-matched'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 space-y-2">
+                <DarkAreaSparkline
+                  id="gpsAreaGrad"
+                  values={hrSeries.length >= 2 ? hrSeries : [46, 40, 36, 33, 28, 25, 22, 19, 17, 15]}
+                  stroke="#F4B89B"
+                />
+                <div className="flex items-center justify-between text-[11px] text-white/60">
+                  <span>{activeSos ? 'Tracking active' : 'GPS standby'}</span>
+                  <button
+                    type="button"
+                    onClick={() => switchTab('tracking')}
+                    className="text-white/90 hover:text-white font-medium cursor-pointer"
+                  >
+                    Start Live Route Tracking →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Log Current Vitals — Clean Airy Frosted Bento Card */}
+        <section
+          ref={logVitalsRef}
+          className="rounded-[28px] bg-white/88 backdrop-blur-xl border border-white p-6 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] space-y-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-lg font-semibold text-slate-900">
+                Log Current Vitals
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Record readings manually to immediately refresh your body health orb and AI risk
+                engine.
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-slate-100 text-[11px] font-medium text-slate-600">
+              Personal record
+            </span>
+          </div>
+
+          {vitalFeedback && (
+            <div
+              className={`px-4 py-2.5 rounded-2xl border text-xs font-semibold ${
+                vitalFeedback.type === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-700'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
+              {vitalFeedback.text}
+            </div>
+          )}
+
+          <form
+            onSubmit={postVital}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end"
+          >
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                Heart Rate (BPM)
+              </label>
+              <input
+                type="number"
+                placeholder="72"
+                value={vitalForm.heart_rate}
+                onChange={(e) => setVitalForm((p) => ({ ...p, heart_rate: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                SpO2 (%)
+              </label>
+              <input
+                type="number"
+                placeholder="98"
+                value={vitalForm.spO2}
+                onChange={(e) => setVitalForm((p) => ({ ...p, spO2: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                Temp (°C)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                placeholder="36.6"
+                value={vitalForm.temperature}
+                onChange={(e) => setVitalForm((p) => ({ ...p, temperature: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                BP Systolic
+              </label>
+              <input
+                type="number"
+                placeholder="120"
+                value={vitalForm.bp_systolic}
+                onChange={(e) => setVitalForm((p) => ({ ...p, bp_systolic: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                Resp. Rate
+              </label>
+              <input
+                type="number"
+                placeholder="16"
+                value={vitalForm.respiratory_rate}
+                onChange={(e) =>
+                  setVitalForm((p) => ({ ...p, respiratory_rate: e.target.value }))
+                }
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                Glucose (mg/dL)
+              </label>
+              <input
+                type="number"
+                placeholder="100"
+                value={vitalForm.glucose}
+                onChange={(e) => setVitalForm((p) => ({ ...p, glucose: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/80 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="text-xs text-slate-500">
+                {aiAssessment?.explanations ? (
+                  <span>
+                    Latest AI note:{' '}
+                    <strong className="text-slate-700 font-medium">
+                      {aiAssessment.explanations.split('; ')[0]}
+                    </strong>
+                  </span>
+                ) : (
+                  <span>No vitals recorded yet — waiting for hardware sensor or manual entry.</span>
+                )}
+              </div>
+              <button
+                type="submit"
+                className="px-6 py-2.5 rounded-full bg-[#0B0E14] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+              >
+                Record Vitals &amp; Update AI Telemetry
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
     );
   };
 
-  // Render Med-AI Chat Advisor Tab
+  const evaluateLocalFallback = (textToSend) => {
+    const lower = String(textToSend || '').toLowerCase();
+    const hr = latestVital?.heartRate ?? null;
+    const spo2 = latestVital?.spo2 ?? null;
+    const temp = latestVital?.temperature ?? null;
+    const telemetrySummary =
+      hr != null || spo2 != null || temp != null
+        ? `HR ${hr ?? '--'} BPM · SpO2 ${spo2 ?? '--'}% · Temp ${temp ?? '--'}°C`
+        : 'No vitals recorded yet';
+
+    if (
+      lower.includes('chest') ||
+      lower.includes('crush') ||
+      lower.includes('heart attack') ||
+      lower.includes('tightness') ||
+      (hr != null && hr > 120) ||
+      (spo2 != null && spo2 < 90)
+    ) {
+      return {
+        urgent: true,
+        text: `🚨 URGENT CLINICAL ALERT: Symptoms matching acute cardiac distress or severe vital instability detected. Current telemetry: ${telemetrySummary}. Press the EMERGENCY SOS button immediately to dispatch emergency services.`,
+      };
+    }
+    if (
+      lower.includes('palpitation') ||
+      lower.includes('pulse') ||
+      lower.includes('tachycardia') ||
+      lower.includes('racing') ||
+      (hr != null && hr > 100)
+    ) {
+      return {
+        urgent: false,
+        text:
+          hr != null
+            ? `💓 Cardiac Telemetry Evaluation: Your recorded heart rate is ${hr} BPM. Sit comfortably, take slow breaths, and hydrate. If you feel dizzy or chest heaviness, trigger Emergency SOS immediately.`
+            : '💓 Cardiac Telemetry Evaluation: No heart rate reading is recorded yet. Connect your sensor or log vitals, and trigger Emergency SOS immediately if you feel dizzy or chest heaviness.',
+      };
+    }
+    if (
+      lower.includes('breath') ||
+      lower.includes('oxygen') ||
+      lower.includes('spo2') ||
+      lower.includes('wheez')
+    ) {
+      return {
+        urgent: spo2 != null && spo2 < 94,
+        text:
+          spo2 != null
+            ? `🫁 Respiratory Evaluation: Your SpO2 is ${spo2}%. Normal baseline is ≥ 95%. Seek urgent assistance if saturation drops below 94% or breathing becomes labored.`
+            : '🫁 Respiratory Evaluation: No SpO2 reading is recorded yet. Seek urgent assistance immediately if breathing becomes labored.',
+      };
+    }
+    return {
+      urgent: false,
+      text: `🩺 Telemetry Summary: ${telemetrySummary}. Configure GEMINI_API_KEY in the backend environment for full Gemini Med-AI streaming guidance.`,
+    };
+  };
+
   const renderChatTab = () => (
-    <div className="med-ai-chat-card">
-      {/* Med-AI Header */}
-      <div className="med-ai-chat-header">
-        <div className="med-ai-chat-header-title">
-          <div className="med-ai-chat-avatar-badge" aria-hidden="true">
-            🤖
-          </div>
-          <div className="med-ai-header-text">
-            <h3>
-              <span>Clinical Med-AI Chat Advisor</span>
-              <span style={{ fontSize: '10px', background: 'rgba(16, 185, 129, 0.25)', color: '#a7f3d0', padding: '2px 8px', borderRadius: '12px' }}>
-                LIVE READY
-              </span>
-            </h3>
-            <p>Intelligent clinical triage, symptom analysis & emergency guidance</p>
-          </div>
-        </div>
-
-        {/* Live Telemetry Pill */}
-        <div className="med-ai-telemetry-pill">
-          <span>❤️ {latestVital?.heartRate ?? 78} BPM</span>
-          <span>🫁 {latestVital?.spo2 ?? 98}%</span>
-          <span>🌡️ {latestVital?.temperature ?? 36.7}°C</span>
-        </div>
-      </div>
-
-      {/* Safety Triage Disclaimer Banner */}
-      <div className="med-ai-safety-banner">
-        <div>
-          <strong>Medical Notice:</strong> Med-AI analyzes telemetry for clinical advisory support only. For chest crushing pain or severe distress, trigger immediate SOS.
-        </div>
-        <button
-          onClick={handleEmergencyClick}
-          className="btn btn-critical btn-xs"
-          style={{ whiteSpace: 'nowrap' }}
-        >
-          🚨 Immediate SOS
-        </button>
-      </div>
-
-      {/* Quick Prompts Chips */}
-      <div className="med-ai-quick-prompts">
-        {[
-          '🚨 Evaluate my current cardiac vitals',
-          '💓 I feel racing heart palpitations',
-          '🫁 Shortness of breath when resting',
-          '🌡️ High fever and dizziness advice',
-          '📊 Explain my personalized baseline',
-          '🚑 When should I trigger emergency SOS?'
-        ].map((prompt, idx) => (
-          <button
-            key={idx}
-            className="med-ai-prompt-chip"
-            onClick={() => handleSendChat(prompt)}
-          >
-            {prompt}
-          </button>
-        ))}
-      </div>
-
-      {/* Messages Scroll Area */}
-      <div className="med-ai-messages-list">
-        {chatMessages.map((msg) => (
-          <div key={msg.id} className={`med-ai-msg-row ${msg.sender === 'AI' ? 'ai' : 'user'}`}>
-            <div className={`med-ai-msg-avatar ${msg.sender === 'AI' ? 'ai' : 'user'}`} aria-hidden="true">
-              {msg.sender === 'AI' ? '🤖' : '👤'}
-            </div>
-            <div className="med-ai-bubble">
-              <div style={{ whiteSpace: 'pre-line' }}>{msg.text}</div>
-
-              {msg.urgent && (
-                <button
-                  onClick={handleEmergencyClick}
-                  className="med-ai-bubble-urgent-btn"
-                >
-                  🚨 TRIGGER EMERGENCY SOS DISPATCH NOW
-                </button>
-              )}
-
-              <div className="med-ai-bubble-meta">
-                <span>{msg.timestamp}</span>
-                {msg.sender === 'AI' && <span>• VitalGuard Med-AI</span>}
-              </div>
-            </div>
-          </div>
-        ))}
-
-        {isAiTyping && (
-          <div className="med-ai-msg-row ai">
-            <div className="med-ai-msg-avatar ai" aria-hidden="true">🤖</div>
-            <div className="med-ai-typing-indicator">
-              <span>Med-AI is analyzing clinical telemetry</span>
-              <div className="med-ai-dot" />
-              <div className="med-ai-dot" />
-              <div className="med-ai-dot" />
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Bottom Input Area */}
-      <div className="med-ai-input-bar">
-        <input
-          type="text"
-          className="med-ai-input-field"
-          placeholder="Describe symptoms or ask about vital signs (e.g., chest tightness, heart palpitations)..."
-          value={chatInput}
-          onChange={e => setChatInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleSendChat()}
-        />
-        <button
-          onClick={() => handleSendChat()}
-          className="btn btn-primary"
-          style={{ borderRadius: 'var(--radius-full)', padding: '10px 22px' }}
-        >
-          Send
-        </button>
-        <button
-          onClick={handleEmergencyClick}
-          className="btn btn-critical"
-          style={{ borderRadius: 'var(--radius-full)', padding: '10px 16px' }}
-          title="Trigger emergency SOS"
-        >
-          🚨 SOS
-        </button>
-      </div>
-    </div>
+    <GeminiChatbotPanel
+      variant="glass"
+      patientUid={user?.uid}
+      latestVital={latestVital}
+      title="Clinical Med-AI Chat Advisor"
+      subtitle="Intelligent clinical triage, symptom analysis & emergency guidance"
+      onTriggerSos={handleEmergencyClick}
+      fallbackEvaluator={evaluateLocalFallback}
+    />
   );
 
-  // Render Emergency Tab (Section 4)
   const renderEmergencyTab = () => {
     if (!activeSos) {
       return (
-        <div style={{ maxWidth: '640px', margin: '0 auto' }}>
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <span>🚨</span>
-                <span>Immediate Medical SOS</span>
+        <div className="max-w-xl mx-auto">
+          <div className="rounded-[28px] bg-white/88 backdrop-blur-xl border border-white p-8 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.2)] text-center space-y-5">
+            <div className="w-14 h-14 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
+              <ShieldAlert className="w-7 h-7" />
+            </div>
+            <div>
+              <h3 className="font-display text-xl font-semibold text-slate-900">
+                Immediate Medical SOS
               </h3>
-            </div>
-            <div className="card-content">
-              <p style={{ color: 'var(--color-gray-600)', marginBottom: 'var(--space-5)', textAlign: 'center' }}>
-                If you or someone nearby is experiencing acute symptoms, initiate an emergency dispatch immediately.
+              <p className="text-sm text-slate-500 mt-1.5">
+                If you or someone nearby is experiencing acute symptoms, initiate automatic
+                hospital, doctor &amp; ambulance dispatch immediately.
               </p>
-
-              <button
-                onClick={handleEmergencyClick}
-                className="btn-emergency-hero"
-                style={{ padding: 'var(--space-6)' }}
-              >
-                <span style={{ fontSize: '20px' }}>🚨 TRIGGER EMERGENCY SOS DISPATCH</span>
-                <span style={{ fontSize: '13px', opacity: 0.9, marginTop: '4px' }}>
-                  Connects to Hospital Emergency Dispatch Center
-                </span>
-              </button>
             </div>
+            <button
+              type="button"
+              onClick={handleEmergencyClick}
+              className="w-full p-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-[0_14px_30px_-10px_rgba(225,29,72,0.55)] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors"
+            >
+              <span className="font-display text-base font-bold tracking-wide">
+                TRIGGER EMERGENCY SOS DISPATCH
+              </span>
+              <span className="text-xs text-rose-100">
+                Connects automatically to nearest hospital &amp; ambulance
+              </span>
+            </button>
           </div>
         </div>
       );
     }
 
-    // Active Emergency View (Section 4)
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-        {/* Section 4: Premium Emergency Status Card */}
-        <div className="active-emergency-status-card">
-          <div className="emergency-status-row">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-3)', width: '100%' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '22px' }}>🚨</span>
-                  <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--color-critical)' }}>
-                    ACTIVE EMERGENCY (SOS-{activeSos.id})
-                  </span>
-                  <StatusBadge status={activeSos.severity || 'CRITICAL'} size="sm" />
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--color-gray-500)', marginTop: '4px' }}>
-                  Incident registered: {new Date(activeSos.createdAt || Date.now()).toLocaleTimeString()}
-                </div>
+      <div className="space-y-5">
+        {/* Active Emergency Summary Strip */}
+        <div className="rounded-[28px] bg-white/90 backdrop-blur-xl border border-rose-200/80 p-6 shadow-[0_18px_40px_-24px_rgba(225,29,72,0.28)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+                  <ShieldAlert className="w-4.5 h-4.5" />
+                </span>
+                <span className="font-display text-lg font-bold text-slate-900">
+                  ACTIVE EMERGENCY (SOS-{activeSos.id})
+                </span>
+                <StatusBadge status={activeSos.severity || 'CRITICAL'} size="sm" />
               </div>
-
-              {/* Cancel Emergency action on Active Emergency Card */}
-              <button
-                type="button"
-                onClick={() => handleOpenCancelModal(activeSos)}
-                className="btn btn-cancel-emergency"
-                aria-label="Cancel Emergency"
-              >
-                <span aria-hidden="true" style={{ fontWeight: 800 }}>✕</span>
-                <span>Cancel Emergency</span>
-              </button>
+              <p className="text-xs text-slate-500 mt-1.5 font-mono pl-11">
+                Incident registered:{' '}
+                {new Date(activeSos.createdAt || Date.now()).toLocaleTimeString()}
+              </p>
             </div>
 
-            <div style={{ display: 'flex', gap: 'var(--space-6)', flexWrap: 'wrap', width: '100%' }}>
-              <div className="emergency-status-item">
-                <span className="emergency-status-label">Risk Score</span>
-                <span className="emergency-status-value" style={{ color: 'var(--color-critical)' }}>
-                  {activeSos.riskScore != null ? `${activeSos.riskScore} / 100` : 'Assessing...'}
-                </span>
-              </div>
+            <button
+              type="button"
+              onClick={() => handleOpenCancelModal(activeSos)}
+              aria-label="Cancel Emergency"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer shadow-sm"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Cancel Emergency</span>
+            </button>
+          </div>
 
-              <div className="emergency-status-item">
-                <span className="emergency-status-label">Assigned Hospital</span>
-                <span className="emergency-status-value">
-                  {assignedHospital?.name || activeSos.hospitalName || 'Searching Hospital...'}
-                </span>
-              </div>
-
-              <div className="emergency-status-item">
-                <span className="emergency-status-label">Specialist Doctor</span>
-                <span className="emergency-status-value">
-                  {assignedDoctor?.name ? `Dr. ${assignedDoctor.name}` : (activeSos.doctorName ? (activeSos.doctorName.startsWith('Dr.') ? activeSos.doctorName : `Dr. ${activeSos.doctorName}`) : (activeSos.status === 'DOCTOR_ASSIGNED' ? 'Doctor Assigned' : activeSos.status === 'DOCTOR_PENDING' ? 'Awaiting Doctor Assignment' : 'Awaiting Assignment'))}
-                </span>
-              </div>
-
-              <div className="emergency-status-item">
-                <span className="emergency-status-label">Ambulance</span>
-                <span className="emergency-status-value" style={{ color: 'var(--color-secondary)' }}>
-                  {getWorkflowAmbulanceStatus(activeSos, trackingData)}
-                </span>
-              </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-slate-100 text-xs">
+            <div className="p-3 rounded-2xl bg-slate-50/80">
+              <p className="text-[11px] font-medium text-slate-500">Risk Score</p>
+              <p className="mt-1 text-base font-bold text-rose-600 font-mono">
+                {activeSos.riskScore != null ? `${activeSos.riskScore} / 100` : 'Assessing...'}
+              </p>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50/80">
+              <p className="text-[11px] font-medium text-slate-500">Assigned Hospital</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">
+                {assignedHospital?.name || activeSos.hospitalName || 'Searching Hospital...'}
+              </p>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50/80">
+              <p className="text-[11px] font-medium text-slate-500">Specialist Doctor</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">
+                {assignedDoctor?.name
+                  ? `Dr. ${assignedDoctor.name}`
+                  : activeSos.doctorName
+                  ? activeSos.doctorName.startsWith('Dr.')
+                    ? activeSos.doctorName
+                    : `Dr. ${activeSos.doctorName}`
+                  : activeSos.status === 'DOCTOR_ASSIGNED'
+                  ? 'Doctor Assigned'
+                  : 'Awaiting Assignment'}
+              </p>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50/80">
+              <p className="text-[11px] font-medium text-slate-500">Ambulance</p>
+              <p className="mt-1 text-sm font-semibold text-indigo-700">
+                {getWorkflowAmbulanceStatus(activeSos, trackingData)}
+              </p>
             </div>
           </div>
         </div>
 
-        {/* Section 4: Large Google Map Live Ambulance Tracking */}
-        <div className="dashboard-map-grid">
-          <div>
-            <div style={{ marginBottom: 'var(--space-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 800, color: 'var(--color-gray-900)' }}>
-                🗺️ Live Ambulance Tracking
+        {/* Map + Timeline */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-2 rounded-[28px] bg-white/88 backdrop-blur-xl border border-white p-4 shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)] space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Live Ambulance Tracking
               </h3>
-              <span style={{ fontSize: '12px', color: 'var(--color-secondary)', fontWeight: 600 }}>
-                📍 Patient • 🚑 Ambulance • 🏥 Hospital
+              <span className="text-xs text-slate-500 font-medium">
+                Patient · Ambulance · Hospital
               </span>
             </div>
-
-            <LiveTrackingMap
-              patientLocation={[activeSos.latitude, activeSos.longitude]}
-              hospitalLocation={assignedHospital ? [assignedHospital.lat, assignedHospital.lng] : (activeSos.hospitalLat && activeSos.hospitalLng ? [activeSos.hospitalLat, activeSos.hospitalLng] : [12.9800, 77.6000])}
-              ambulanceLocation={ambulanceLocation ? [ambulanceLocation.latitude, ambulanceLocation.longitude] : (trackingData?.latitude != null ? [trackingData.latitude, trackingData.longitude] : (activeSos.ambulanceLat && activeSos.ambulanceLng ? [activeSos.ambulanceLat, activeSos.ambulanceLng] : null))}
-              ambulanceStatus={ambulanceLocation?.status || trackingData?.status || activeSos.status}
-              ambulanceUnitId={ambulanceLocation?.unitId || trackingData?.ambulanceUnitId || activeSos.ambulanceUnitId || 'AMB-102'}
-              driverName={trackingData?.driverName || activeSos.driverName}
-              hospitalName={assignedHospital?.name || activeSos.hospitalName || 'Destination Hospital'}
-              hospitalAddress={activeSos.hospitalAddress || 'Emergency Medical Center'}
-              pickupAddress={activeSos.pickupAddress || 'Patient Incident Location'}
-              emergencyId={activeSos.id}
-              emergency={activeSos}
-              height="440px"
-            />
+            <div className="rounded-2xl overflow-hidden">
+              <LiveTrackingMap
+                patientLocation={[activeSos.latitude, activeSos.longitude]}
+                hospitalLocation={
+                  assignedHospital
+                    ? [assignedHospital.lat, assignedHospital.lng]
+                    : activeSos.hospitalLat && activeSos.hospitalLng
+                    ? [activeSos.hospitalLat, activeSos.hospitalLng]
+                    : [12.98, 77.6]
+                }
+                ambulanceLocation={
+                  ambulanceLocation
+                    ? [ambulanceLocation.latitude, ambulanceLocation.longitude]
+                    : trackingData?.latitude != null
+                    ? [trackingData.latitude, trackingData.longitude]
+                    : activeSos.ambulanceLat && activeSos.ambulanceLng
+                    ? [activeSos.ambulanceLat, activeSos.ambulanceLng]
+                    : null
+                }
+                ambulanceStatus={trackingData?.status || ambulanceLocation?.status || activeSos.status}
+                ambulanceUnitId={
+                  ambulanceLocation?.unitId ||
+                  trackingData?.ambulanceUnitId ||
+                  activeSos.ambulanceUnitId ||
+                  'Awaiting Dispatch'
+                }
+                driverName={trackingData?.driverName || activeSos.driverName}
+                hospitalName={
+                  assignedHospital?.name || activeSos.hospitalName || 'Destination Hospital'
+                }
+                hospitalAddress={activeSos.hospitalAddress || 'Emergency Medical Center'}
+                pickupAddress={activeSos.pickupAddress || 'Patient Incident Location'}
+                emergencyId={activeSos.id}
+                emergency={activeSos}
+                height="440px"
+              />
+            </div>
           </div>
 
-          {/* Section 4: Emergency Response Timeline */}
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <span>📋</span>
-                <span>Response Progress</span>
-              </h3>
+          <div className="rounded-[28px] bg-white/88 backdrop-blur-xl border border-white overflow-hidden flex flex-col shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)]">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="font-display text-sm font-bold text-slate-900">Response Progress</h3>
               <StatusBadge status={trackingData?.status || activeSos.status} size="sm" />
             </div>
-            <div className="card-content" style={{ maxHeight: '440px', overflowY: 'auto' }}>
+            <div className="p-5 overflow-y-auto max-h-[440px]">
               <EmergencyTimeline
                 currentStatus={trackingData?.status || activeSos.status}
                 timestamps={trackingData?.timestamps}
@@ -1155,100 +1424,57 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
             </div>
           </div>
         </div>
-
-        {/* Live Route Tracking Quick Access Banner */}
-        <div style={{
-          marginTop: 'var(--space-6)',
-          background: 'linear-gradient(135deg, #0B1F3A 0%, #1E3A8A 100%)',
-          borderRadius: 'var(--radius-xl, 16px)',
-          padding: 'var(--space-5, 20px) var(--space-6, 24px)',
-          color: '#FFFFFF',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 'var(--space-4, 16px)',
-          boxShadow: '0 4px 20px rgba(11, 31, 58, 0.25)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '50%',
-              background: 'rgba(255, 255, 255, 0.12)',
-              border: '1.5px solid rgba(255, 255, 255, 0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '24px'
-            }}>
-              🧭
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#FFFFFF' }}>
-                Live GPS Route & Movement Tracking
-              </h3>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#93C5FD' }}>
-                Track your real-time GPS movement, route breadcrumbs and navigate to emergency medical centers.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => switchTab('tracking')}
-            className="btn btn-primary"
-            style={{
-              background: '#0D9488',
-              borderColor: '#14B8A6',
-              fontWeight: 800,
-              padding: '10px 20px',
-              borderRadius: 'var(--radius-lg, 10px)'
-            }}
-          >
-            ▶ Start Live Route Tracking
-          </button>
-        </div>
       </div>
     );
   };
 
-  // Render History Tab
   const renderHistoryTab = () => (
-    <div className="card">
-      <div className="card-header">
-        <h3 className="card-title">
-          <span>📋</span>
-          <span>Past Emergency Incident Logs</span>
-        </h3>
-        <span style={{ fontSize: '12px', color: 'var(--color-gray-500)' }}>
+    <div className="rounded-[28px] bg-white/88 backdrop-blur-xl border border-white overflow-hidden shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)]">
+      <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 className="font-display text-lg font-semibold text-slate-900">
+            Past Emergency Incident Logs
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">Complete timeline of recorded events</p>
+        </div>
+        <span className="px-3 py-1 rounded-full bg-slate-100 text-xs font-mono text-slate-600">
           {pastEmergencies.length} records
         </span>
       </div>
 
-      <div className="card-content">
+      <div className="p-6 space-y-5">
         {pastEmergencies.length > 0 ? (
-          <div className="table-wrapper">
-            <table className="data-table">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr>
-                  <th>SOS ID</th>
-                  <th>Date & Time</th>
-                  <th>Severity</th>
-                  <th>Department</th>
-                  <th>Status</th>
-                  <th>Action</th>
+                <tr className="border-b border-slate-200 text-slate-400 font-semibold uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-4">SOS ID</th>
+                  <th className="py-3 px-4">Date &amp; Time</th>
+                  <th className="py-3 px-4">Severity</th>
+                  <th className="py-3 px-4">Department</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100">
                 {pastEmergencies.map((pe) => (
-                  <tr key={pe.id}>
-                    <td style={{ fontWeight: 800 }}>SOS-{pe.id}</td>
-                    <td>{new Date(pe.createdAt || Date.now()).toLocaleString()}</td>
-                    <td><StatusBadge status={pe.severity} size="sm" /></td>
-                    <td>{pe.requiredDepartment || 'General'}</td>
-                    <td><StatusBadge status={pe.status} size="sm" /></td>
-                    <td>
+                  <tr key={pe.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900">SOS-{pe.id}</td>
+                    <td className="py-3.5 px-4 font-mono text-slate-600">
+                      {displayDate(pe.createdAt)}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <StatusBadge status={pe.severity} size="sm" />
+                    </td>
+                    <td className="py-3.5 px-4 text-slate-700">
+                      {pe.requiredDepartment || 'General'}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <StatusBadge status={pe.status} size="sm" />
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
                       <button
+                        type="button"
                         onClick={async () => {
                           setSelectedPastSos(pe);
                           try {
@@ -1258,7 +1484,7 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
                             setPastTimelineEvents([]);
                           }
                         }}
-                        className="btn btn-secondary btn-sm"
+                        className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                       >
                         View Timeline
                       </button>
@@ -1270,17 +1496,25 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
           </div>
         ) : (
           <EmptyState
-            icon="📋"
+            icon={<ClipboardList className="w-5 h-5" />}
             title="No historical events recorded."
             message="Your emergency incident history will appear here once recorded."
           />
         )}
 
         {selectedPastSos && (
-          <div style={{ marginTop: 'var(--space-6)', borderTop: '1px solid var(--color-gray-200)', paddingTop: 'var(--space-4)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
-              <h4 style={{ fontWeight: 800 }}>Timeline for SOS-{selectedPastSos.id}</h4>
-              <button onClick={() => setSelectedPastSos(null)} className="btn btn-ghost btn-sm">Close</button>
+          <div className="pt-5 border-t border-slate-100 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="font-display text-sm font-bold text-slate-900">
+                Timeline for SOS-{selectedPastSos.id}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setSelectedPastSos(null)}
+                className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Close
+              </button>
             </div>
             <EmergencyTimeline
               currentStatus={selectedPastSos.status}
@@ -1298,79 +1532,64 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
   );
 
   const renderTrackingTab = () => (
-    <LiveRouteTracker
-      user={user}
-      activeEmergency={activeSos}
-      initialDestination={assignedHospital ? {
-        id: String(assignedHospital.id),
-        name: assignedHospital.name,
-        lat: assignedHospital.lat,
-        lng: assignedHospital.lng,
-        address: assignedHospital.address
-      } : null}
-    />
+    <div className="rounded-[28px] overflow-hidden shadow-[0_14px_34px_-22px_rgba(15,23,42,0.18)]">
+      <LiveRouteTracker
+        user={user}
+        activeEmergency={activeSos}
+        initialDestination={
+          assignedHospital
+            ? {
+                id: String(assignedHospital.id),
+                name: assignedHospital.name,
+                lat: assignedHospital.lat,
+                lng: assignedHospital.lng,
+                address: assignedHospital.address,
+              }
+            : null
+        }
+      />
+    </div>
   );
 
-  const getPageTitle = () => {
-    if (activeTab === 'chat') return 'Patient Health Command — Med-AI Advisor';
-    if (activeTab === 'history') return 'Patient Health Command — Incident History';
-    if (activeTab === 'emergency') return 'Patient Health Command — Active Emergency';
-    if (activeTab === 'tracking') return 'Patient Health Command — Live GPS Route Tracking';
-    return 'Patient Dashboard';
-  };
-
   return (
-    <DashboardLayout
-      title={getPageTitle()}
-      user={user}
+    <PatientShell
+      activeTab={activeTab}
+      onSelectTab={switchTab}
+      onNavigate={onNavigate}
+      onQuickSos={handleEmergencyClick}
+      hasActiveSos={Boolean(activeSos)}
       wsConnected={wsConnected}
-      activeSubtab={activeTab}
-      onSelectSubtab={switchTab}
-      onLogout={handleUserLogout}
+      showFloatingChat={activeTab !== 'chat'}
+      patientContext={{ latestVital, patientUid: user?.uid }}
     >
-      {/* Cancellation Success / Error Notification Banner */}
       {cancellationNotification && (
         <div
           role="status"
           aria-live="polite"
-          style={{
-            background: cancellationNotification.type === 'success' ? 'var(--color-success-bg, #ECFDF5)' : 'var(--color-critical-bg, #FEF2F2)',
-            border: `1.5px solid ${cancellationNotification.type === 'success' ? 'var(--color-success-border, #A7F3D0)' : 'var(--color-critical-border, #FECACA)'}`,
-            borderRadius: 'var(--radius-lg, 12px)',
-            padding: '12px 18px',
-            marginBottom: 'var(--space-4, 16px)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px',
-            animation: 'fadeIn 0.25s ease-out'
-          }}
+          className={`mb-5 px-5 py-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs backdrop-blur-md ${
+            cancellationNotification.type === 'success'
+              ? 'bg-emerald-50/90 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50/90 border-rose-200 text-rose-900'
+          }`}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '20px' }}>
-              {cancellationNotification.type === 'success' ? '✓' : '⚠️'}
-            </span>
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <div>
-              <div style={{
-                fontSize: '13px',
-                fontWeight: 800,
-                color: cancellationNotification.type === 'success' ? 'var(--color-success, #059669)' : 'var(--color-critical, #DC2626)'
-              }}>
-                {cancellationNotification.type === 'success' ? 'Emergency Request Cancelled' : 'Cancellation Warning'}
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--color-gray-700, #334155)', marginTop: '2px' }}>
-                {cancellationNotification.message}
-              </div>
+              <p className="font-bold">
+                {cancellationNotification.type === 'success'
+                  ? 'Emergency Request Cancelled'
+                  : 'Cancellation Warning'}
+              </p>
+              <p>{cancellationNotification.message}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setCancellationNotification(null)}
-            className="btn btn-ghost btn-sm"
-            style={{ color: 'var(--color-gray-500)', fontSize: '16px' }}
             aria-label="Dismiss notification"
+            className="p-1 rounded-full hover:bg-black/5 cursor-pointer"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -1381,13 +1600,12 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
       {activeTab === 'history' && renderHistoryTab()}
       {activeTab === 'tracking' && renderTrackingTab()}
 
-      {/* Emergency Confirmation Modal */}
       <ConfirmModal
         isOpen={isConfirmModalOpen}
         onClose={() => setIsConfirmModalOpen(false)}
         onConfirm={confirmAndDispatchSos}
         patientLocation={{ lat: user?.latitude || 12.9716, lng: user?.longitude || 77.5946 }}
-        vitals={latestVital || { heartRate: 78, spo2: 98, temperature: 36.7 }}
+        vitals={latestVital}
         symptoms={symptomList}
         onSymptomToggle={handleSymptomToggle}
         description={symptomDesc}
@@ -1395,7 +1613,6 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         isSubmitting={isDispatching}
       />
 
-      {/* Cancel Emergency Confirmation Modal */}
       <CancelEmergencyModal
         isOpen={isCancelModalOpen}
         emergency={emergencyToCancel || activeSos}
@@ -1404,13 +1621,21 @@ const UserDashboardInner = ({ searchParams, setSearchParams }) => {
         isCancelling={isCancellingSos}
         error={cancelError}
       />
-    </DashboardLayout>
+    </PatientShell>
   );
 };
 
 const UserDashboardWithRouter = (props) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  return <UserDashboardInner {...props} searchParams={searchParams} setSearchParams={setSearchParams} />;
+  const navigate = useNavigate();
+  return (
+    <UserDashboardInner
+      {...props}
+      searchParams={searchParams}
+      setSearchParams={setSearchParams}
+      onNavigate={navigate}
+    />
+  );
 };
 
 const UserDashboardWithoutRouter = (props) => {
@@ -1420,7 +1645,16 @@ const UserDashboardWithoutRouter = (props) => {
   const setSearchParams = (next) => {
     setParamsState(new URLSearchParams(next));
   };
-  return <UserDashboardInner {...props} searchParams={params} setSearchParams={setSearchParams} />;
+  return (
+    <UserDashboardInner
+      {...props}
+      searchParams={params}
+      setSearchParams={setSearchParams}
+      onNavigate={(path) => {
+        if (typeof window !== 'undefined') window.location.assign(path);
+      }}
+    />
+  );
 };
 
 const UserDashboard = (props) => {
